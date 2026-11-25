@@ -30,6 +30,7 @@ import {
   setImageAttributes,
   setMarkAttributes,
 } from '@v/tiptap-extensions/operations/vfm';
+import { setFootnote } from '../theme-support';
 
 /**
  * What submitting a panel's form did: the panel closes once it applied or
@@ -112,7 +113,7 @@ export function openFootnoteForm(editor: Editor) {
       if (!text) {
         return 'dismissed';
       }
-      editor.commands.setInlineFootnote(text);
+      setFootnote(editor, text);
       return 'applied';
     },
   };

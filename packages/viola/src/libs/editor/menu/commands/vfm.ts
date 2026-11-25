@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 
-import { findSelectedInline, hasDocumentNotation } from '@v/tiptap-extensions';
+import { CROSS_REFERENCE, hasDocumentNotation } from '@v/tiptap-extensions';
 import {
   attributedMarkOf,
   sectionLevelAt,
@@ -29,6 +29,12 @@ import {
 import { MathPanel } from '../../../../components/content-editor/panels/math-panel';
 import { RubyPanel } from '../../../../components/content-editor/panels/ruby-panel';
 import { m } from '../../../../generated/paraglide/messages';
+import {
+  canSetFootnote,
+  selectedFootnote,
+  setFootnote,
+  unsetFootnote,
+} from '../../theme-support';
 import { registerEditorMenuCommand } from '../registry';
 import { isInCodeBlock, splitKeywords } from './utils';
 
@@ -37,7 +43,8 @@ import { isInCodeBlock, splitKeywords } from './utils';
 const isTextSelection = (editor: Editor) =>
   !isInCodeBlock(editor) &&
   !selectedNodeOf(editor.state, 'math') &&
-  !selectedNodeOf(editor.state, 'footnoteReference');
+  !selectedNodeOf(editor.state, 'footnoteReference') &&
+  !selectedNodeOf(editor.state, CROSS_REFERENCE);
 
 registerEditorMenuCommand({
   id: 'insert.ruby',
@@ -76,7 +83,7 @@ registerEditorMenuCommand({
     'note',
   ],
   icon: FootnoteIcon,
-  isEnabled: (editor) => editor.can().setInlineFootnote('-'),
+  isEnabled: (editor) => canSetFootnote(editor, '-'),
   panel: FootnotePanel,
 });
 
@@ -111,12 +118,15 @@ registerEditorMenuCommand({
   surfaces: ['selection'],
   label: m.editor_command_footnote,
   icon: FootnoteIcon,
-  isActive: (editor) =>
-    findSelectedInline(editor.state, 'inlineFootnote') !== null,
-  isEnabled: (editor) => editor.can().toggleInlineFootnote(),
+  isActive: (editor) => selectedFootnote(editor) !== null,
+  isEnabled: (editor) =>
+    selectedFootnote(editor) !== null || canSetFootnote(editor),
   isVisible: isTextSelection,
   run: ({ editor }) => {
-    editor.chain().focus().toggleInlineFootnote().run();
+    editor.commands.focus();
+    if (!unsetFootnote(editor)) {
+      setFootnote(editor);
+    }
   },
 });
 
