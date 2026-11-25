@@ -18,6 +18,10 @@ import { commonMarkNotations } from './markdown/notations/commonmark';
 import { gfmNotations, htmlMarkNotations } from './markdown/notations/gfm';
 import { rawNotation } from './markdown/notations/raw';
 import {
+  allThemeNotations,
+  themeBaseNotations,
+} from './markdown/notations/theme';
+import {
   VFM_2_SYNTAX,
   type VfmSyntax,
   vfmNotations,
@@ -63,6 +67,11 @@ export {
   upgradeDocumentNotations,
 } from './markdown/extension';
 export type { NotationDefinition } from './markdown/notation';
+export {
+  CROSS_REFERENCE,
+  knownIds,
+  referencedId,
+} from './markdown/notations/theme';
 export {
   formatAttributes,
   type InlineAttributes,
@@ -170,6 +179,8 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
           }),
           ...htmlMarkNotations,
           ...vfmNotations(vfm),
+          ...themeBaseNotations,
+          ...allThemeNotations(),
           rawNotation,
           ...(this.options.notations ?? []),
         ],
