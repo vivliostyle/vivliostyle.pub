@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { followsLink } from './theme';
+import { followsLink } from './cross-reference';
 
 // Stand for the DOM, which the tests have none of.
 function element(link: object | null): Element {

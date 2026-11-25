@@ -30,7 +30,7 @@ import {
   setImageAttributes,
   setMarkAttributes,
 } from '@v/tiptap-extensions/operations/vfm';
-import { PAGE_FOOTNOTE } from '../theme-support';
+import { PAGE_FOOTNOTE } from '../styled-elements';
 
 /**
  * What submitting a panel's form did: the panel closes once it applied or
