@@ -11,6 +11,7 @@ import { FileMediaHandler } from './file-media-handler';
 import { PubGapcursor } from './gap-cursor';
 import { imageExtensions } from './images';
 import { InlineBoundaries } from './inline-boundaries';
+import { HtmlElementCommands } from './markdown/declare';
 import { PubMarkdown, type PubMarkdownOptions } from './markdown/extension';
 import type { NotationDefinition } from './markdown/notation';
 import { commonMarkNotations } from './markdown/notations/commonmark';
@@ -46,6 +47,11 @@ export {
   parseCustomDragPayload,
   serializeCustomDragPayload,
 } from './custom-drag-handler';
+export {
+  type DeclaredElement,
+  declaredElementOf,
+  OTHER_ATTRIBUTES,
+} from './markdown/declare';
 export {
   currentNotations,
   type DocumentRecord,
@@ -170,6 +176,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
         documentRecord: this.options.documentRecord,
         onSetMarkdown: this.options.onSetMarkdown,
       }),
+      HtmlElementCommands,
       Dropcursor.configure({}),
       PubGapcursor,
       ChainSafeClearNodes,
