@@ -42,6 +42,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
       'format.link',
       'format.ruby',
       'format.footnote',
+      'format.page-footnote',
       'format.tcy',
       'format.upright',
       'format.sesame',
@@ -50,6 +51,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
       'math.edit',
       'footnote-reference.edit',
       'cross-reference.edit',
+      'element.unwrap',
     ],
   },
   triggers: [
@@ -88,6 +90,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
             'insert.link',
             'insert.ruby',
             'insert.math',
+            'insert.page-footnote',
             'insert.cross-reference',
             'insert.section-end',
           ],
