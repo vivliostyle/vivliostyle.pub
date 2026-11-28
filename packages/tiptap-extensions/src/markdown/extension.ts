@@ -1,10 +1,15 @@
 import { type Editor, Extension } from '@tiptap/core';
-import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
+import {
+  Fragment,
+  type Mark,
+  type Node as ProseMirrorNode,
+} from '@tiptap/pm/model';
 import { Plugin, type Transaction } from '@tiptap/pm/state';
 
 import { withoutInclusiveMark } from '../typed-marks';
-import { changedNodes, isRemote } from './changes';
+import { changedNodes, isLoading, isRemote, markLoading } from './changes';
 import type { NotationDefinition } from './notation';
+import { RAW_INLINE, rawBlockElements } from './parse';
 import {
   MarkdownPipeline,
   notationSignature,
@@ -187,7 +192,7 @@ function documentPipeline(
  * they lack.
  */
 function documentWrites(editor: Editor): {
-  writer: MarkdownPipeline['writer'];
+  pipeline: MarkdownPipeline;
   lostAttributes: ReadonlySet<string>;
 } | null {
   const storage = storageOf(editor);
@@ -203,14 +208,77 @@ function documentWrites(editor: Editor): {
       .notations.filter((it) => !kept.has(it.name))
       .flatMap((it) => it.attributes ?? []),
   );
-  return { writer: pipeline.writer, lostAttributes };
+  return { pipeline, lostAttributes };
+}
+
+function childrenOfNode(node: ProseMirrorNode): ProseMirrorNode[] {
+  const children: ProseMirrorNode[] = [];
+  node.forEach((child) => {
+    children.push(child);
+  });
+  return children;
+}
+
+/**
+ * What the markdown the editor writes of a node means to the document's
+ * definitions, so that VFM reads it as the node all the same: an inline
+ * node is that markdown kept raw, and a block is what the definitions read
+ * of it, where the syntax they lack is raw or text written back as it is.
+ */
+function asDocumentReads(
+  editor: Editor,
+  documentPipeline: MarkdownPipeline,
+  node: ProseMirrorNode,
+  parent: ProseMirrorNode,
+): ProseMirrorNode[] | null {
+  const { schema } = editor;
+  const { paragraph } = schema.nodes;
+  const raw = schema.marks[RAW_INLINE];
+  const wrapper = node.isInline
+    ? paragraph
+    : schema.topNodeType.contentMatch.matchType(node.type)
+      ? null
+      : parent.type;
+  try {
+    const doc = schema.topNodeType.create(
+      null,
+      wrapper
+        ? wrapper.create(
+            wrapper === parent.type ? parent.attrs : null,
+            node.isInline ? node.mark([]) : node,
+          )
+        : node,
+    );
+    const { markdown } = currentPipeline(editor).serializeWithResult(doc, {
+      baseline: '',
+    });
+    if (node.isInline) {
+      const text = markdown.trim();
+      return raw && text
+        ? [schema.text(text, raw.create().addToSet(node.marks))]
+        : null;
+    }
+    const read = documentPipeline.parse(markdown).doc;
+    if (!wrapper) {
+      return childrenOfNode(read);
+    }
+    const [only, ...rest] = childrenOfNode(read);
+    return only?.type === wrapper && rest.length === 0
+      ? childrenOfNode(only)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Turns what the document's definitions cannot write into what they can,
- * wherever this client changed the document, as by pasting HTML: an inline
- * node becomes its content or its text, a mark is taken off, and an
- * attribute of a definition the document lacks is cleared.
+ * wherever this client changed the document, as by pasting HTML: a node,
+ * or one with an attribute of a definition the document lacks, becomes
+ * what they read of its markdown, and a mark becomes the source its
+ * definition writes around the text, or is taken off or loses the
+ * attribute. Where that does not fit, a node becomes its content or its
+ * text, and the attribute is cleared.
  */
 function dissolveUnwritable(editor: Editor): Plugin {
   return new Plugin({
@@ -222,19 +290,27 @@ function dissolveUnwritable(editor: Editor): Plugin {
       if (!writes) {
         return null;
       }
-      const { writer, lostAttributes } = writes;
-      const lost = (attrs: Record<string, unknown>) =>
-        [...lostAttributes].filter((name) => attrs[name] != null);
-      const cleared = (attrs: Record<string, unknown>) => ({
+      const { pipeline, lostAttributes } = writes;
+      const { writer } = pipeline;
+      const lost = (type: string, attrs: Record<string, unknown>) =>
+        Object.keys(attrs).filter(
+          (name) =>
+            attrs[name] != null &&
+            (lostAttributes.has(name) || lostAttributes.has(`${type}:${name}`)),
+        );
+      const cleared = (type: string, attrs: Record<string, unknown>) => ({
         ...attrs,
-        ...Object.fromEntries(lost(attrs).map((name) => [name, null])),
+        ...Object.fromEntries(lost(type, attrs).map((name) => [name, null])),
       });
       const { tr } = state;
       const found = changedNodes(
         state.doc,
         transactions,
-        (node) => !node.isBlock,
+        (node) => node !== state.doc,
       );
+      const notations = optionsOf(editor).notations;
+      const dissolveMark = (name: string) =>
+        notations.find((it) => it.dissolveMarks?.[name])?.dissolveMarks?.[name];
       for (const { pos } of found) {
         const node = tr.doc.nodeAt(pos);
         if (!node) {
@@ -242,22 +318,130 @@ function dissolveUnwritable(editor: Editor): Plugin {
         }
         for (const mark of node.marks) {
           if (!writer.writesMark(mark.type.name)) {
+            if (node.isText && dissolveMark(mark.type.name)) {
+              continue;
+            }
             removeMark(tr, pos, node, mark);
-          } else if (lost(mark.attrs).length > 0) {
+          } else if (lost(mark.type.name, mark.attrs).length > 0) {
             removeMark(tr, pos, node, mark);
-            addMark(tr, pos, node, mark.type.create(cleared(mark.attrs)));
+            addMark(
+              tr,
+              pos,
+              node,
+              mark.type.create(cleared(mark.type.name, mark.attrs)),
+            );
           }
         }
         const current = tr.doc.nodeAt(pos) ?? node;
-        if (!current.isText && !writer.writesNode(current.type.name)) {
-          tr.replaceWith(pos, pos + current.nodeSize, contentOf(current));
-        } else if (!current.isText && lost(current.attrs).length > 0) {
-          tr.setNodeMarkup(pos, undefined, cleared(current.attrs));
+        const type = current.type.name;
+        const unwritable = !current.isText && !writer.writesNode(type);
+        if (
+          current.isText ||
+          (!unwritable && lost(type, current.attrs).length === 0)
+        ) {
+          continue;
+        }
+        const $pos = tr.doc.resolve(pos);
+        const index = $pos.index();
+        const fits = (content: readonly ProseMirrorNode[] | null) =>
+          content !== null &&
+          $pos.parent.canReplace(index, index + 1, Fragment.from(content));
+        const read = asDocumentReads(editor, pipeline, current, $pos.parent);
+        if (fits(read)) {
+          tr.replaceWith(pos, pos + current.nodeSize, read ?? []);
+          continue;
+        }
+        if (unwritable) {
+          const content = current.isBlock
+            ? blockContentOf(current)
+            : contentOf(current);
+          if (fits(content)) {
+            tr.replaceWith(pos, pos + current.nodeSize, content);
+          }
+        } else {
+          tr.setNodeMarkup(pos, undefined, cleared(type, current.attrs));
         }
       }
+      dissolveMarks(
+        tr,
+        found
+          .filter(({ node }) => node.isTextblock)
+          .map(({ pos }) => tr.mapping.map(pos)),
+        (name) => !writer.writesMark(name),
+        dissolveMark,
+      );
       return tr.docChanged ? tr : null;
     },
   });
+}
+
+/**
+ * Writes the marks the document's definitions cannot write, in the given
+ * textblocks, as the source their definitions write around the text.
+ */
+function dissolveMarks(
+  tr: Transaction,
+  textblocks: readonly number[],
+  unwritable: (name: string) => boolean,
+  dissolve: (
+    name: string,
+  ) => ((mark: Mark) => { open: string; close: string }) | undefined,
+): void {
+  const raw = tr.doc.type.schema.marks[RAW_INLINE];
+  for (const pos of [...new Set(textblocks)].sort((a, b) => b - a)) {
+    const textblock = tr.doc.nodeAt(pos);
+    if (!textblock?.isTextblock) {
+      continue;
+    }
+    const runs: {
+      from: number;
+      to: number;
+      mark: Mark;
+      first: readonly Mark[];
+      last: readonly Mark[];
+    }[] = [];
+    const children: { node: ProseMirrorNode; from: number }[] = [];
+    textblock.forEach((child, offset) => {
+      children.push({ node: child, from: pos + 1 + offset });
+    });
+    children.forEach(({ node, from }, index) => {
+      const previous = children[index - 1]?.node.marks ?? [];
+      for (const mark of node.marks) {
+        if (
+          !unwritable(mark.type.name) ||
+          !dissolve(mark.type.name) ||
+          mark.isInSet(previous)
+        ) {
+          continue;
+        }
+        let last = index;
+        while (mark.isInSet(children[last + 1]?.node.marks ?? [])) {
+          last++;
+        }
+        runs.push({
+          from,
+          to: children[last].from + children[last].node.nodeSize,
+          mark,
+          first: mark.removeFromSet(node.marks),
+          last: mark.removeFromSet(children[last].node.marks),
+        });
+      }
+    });
+    for (const run of runs.sort((a, b) => b.from - a.from)) {
+      const source = dissolve(run.mark.type.name)?.(run.mark);
+      if (!source) {
+        continue;
+      }
+      const text = (value: string, marks: readonly Mark[]) =>
+        tr.doc.type.schema.text(
+          value,
+          raw ? raw.create().addToSet(marks) : marks,
+        );
+      tr.removeMark(run.from, run.to, run.mark);
+      tr.insert(run.to, text(source.close, run.last));
+      tr.insert(run.from, text(source.open, run.first));
+    }
+  }
 }
 
 function removeMark(
@@ -286,6 +470,26 @@ function addMark(
   }
 }
 
+/**
+ * A block as the blocks it holds, or as a paragraph of its text: a block
+ * that is markdown of its own, like a table of contents, is that markdown.
+ */
+function blockContentOf(node: ProseMirrorNode): ProseMirrorNode[] {
+  const { paragraph } = node.type.schema.nodes;
+  if (!node.isLeaf && !node.inlineContent) {
+    const children: ProseMirrorNode[] = [];
+    node.forEach((child) => {
+      children.push(child);
+    });
+    return children;
+  }
+  if (node.inlineContent && paragraph) {
+    return [paragraph.create(null, node.content)];
+  }
+  const [text] = contentOf(node);
+  return paragraph ? [paragraph.create(null, text ?? null)] : [];
+}
+
 /** An inline node as the content it holds, or as its text. */
 function contentOf(node: ProseMirrorNode): ProseMirrorNode[] {
   const { schema } = node.type;
@@ -305,6 +509,83 @@ function contentOf(node: ProseMirrorNode): ProseMirrorNode[] {
     | undefined;
   const text = toText?.({ node }) ?? '';
   return text ? [schema.text(text, node.marks)] : [];
+}
+
+/**
+ * Throws where two definitions have the same name, which documents record
+ * them by, or make marks or nodes of the same type, one of which would be
+ * lost: a definition may come from data the user wrote.
+ */
+function checkNames(notations: readonly NotationDefinition[]): void {
+  const names = new Set<string>();
+  const types = new Map<string, string>();
+  for (const notation of notations) {
+    if (names.has(notation.name)) {
+      throw new Error(`Two definitions are named ${notation.name}`);
+    }
+    names.add(notation.name);
+    for (const extension of notation.extensions ?? []) {
+      const other = types.get(extension.name);
+      if (other !== undefined) {
+        throw new Error(
+          `The definitions ${other} and ${notation.name} both make ${extension.name}`,
+        );
+      }
+      types.set(extension.name, notation.name);
+    }
+  }
+}
+
+/**
+ * Makes the element of raw blocks that came to be the tags of a declared
+ * element around blocks, wherever this client changed the document, as by
+ * deleting a block that kept them apart: their markdown reads as the
+ * element, which the document then holds too.
+ */
+function structureRawElements(editor: Editor): Plugin {
+  return new Plugin({
+    appendTransaction: (all, _, state) => {
+      const transactions = all.slice(all.findLastIndex(isLoading) + 1);
+      if (!transactions.some((tr) => tr.docChanged && !isRemote(tr))) {
+        return null;
+      }
+      const record = optionsOf(editor).documentRecord?.(editor);
+      const signature = record
+        ? record.notations
+        : storageOf(editor).documentNotations;
+      const { pipeline } = documentPipeline(editor, signature);
+      const specs = pipeline.parser.htmlElements.filter(
+        (spec) => spec.kind === 'block',
+      );
+      if (specs.length === 0) {
+        return null;
+      }
+      const containers = [
+        { pos: -1, node: state.doc },
+        ...changedNodes(
+          state.doc,
+          transactions,
+          (node) => !node.isTextblock && !node.isLeaf && !node.isInline,
+        ),
+      ];
+      const { tr } = state;
+      for (const { pos, node } of containers.sort((a, b) => b.pos - a.pos)) {
+        const found = rawBlockElements(node, specs);
+        for (const { from, to, node: element } of found.reverse()) {
+          let start = pos + 1;
+          for (let i = 0; i < from; i++) {
+            start += node.child(i).nodeSize;
+          }
+          let end = start;
+          for (let i = from; i <= to; i++) {
+            end += node.child(i).nodeSize;
+          }
+          tr.replaceWith(start, end, element);
+        }
+      }
+      return tr.docChanged ? tr : null;
+    },
+  });
 }
 
 export const PubMarkdown = Extension.create<
@@ -331,20 +612,22 @@ export const PubMarkdown = Extension.create<
   },
 
   addExtensions() {
+    checkNames(this.options.notations);
     return this.options.notations
       .flatMap((notation) => notation.extensions ?? [])
       .map(withoutInclusiveMark);
   },
 
   addProseMirrorPlugins() {
-    return [dissolveUnwritable(this.editor)];
+    return [dissolveUnwritable(this.editor), structureRawElements(this.editor)];
   },
 
   addCommands() {
     return {
       setMarkdown:
         (markdown, options) =>
-        ({ commands, dispatch, editor }) => {
+        ({ commands, dispatch, editor, tr }) => {
+          markLoading(tr);
           const { doc } = currentPipeline(editor).parse(markdown);
           const done = commands.setContent(doc.toJSON(), {
             emitUpdate: options?.emitUpdate ?? true,

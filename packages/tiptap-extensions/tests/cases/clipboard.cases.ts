@@ -496,7 +496,11 @@ export const clipboardSuites: CaseSuite[] = [
       {
         name: 'a note',
         given: 'あ‸',
-        steps: [paste({ html: '<span class="footnote">注</span>い' })],
+        steps: [
+          paste({
+            html: '<span class="footnote" role="doc-footnote">注</span>い',
+          }),
+        ],
         expect: 'あ^[注]い‸',
       },
       {
@@ -717,15 +721,15 @@ export const clipboardSuites: CaseSuite[] = [
     title: 'Pasting VFM into a document whose definitions lack it',
     cases: [
       {
-        name: 'pasted HTML becomes what the document can hold',
+        name: 'pasted HTML is kept as its markdown, raw',
         given: 'あ‸',
         steps: [
           recordWithoutVfm,
           paste({
-            html: `<p>${RUBY_HTML}<span class="math inline" data-math-typeset="true">\\(x\\)</span><span class="footnote">注</span><strong data-vfm-attributes="{&quot;class&quot;:&quot;x&quot;}">太字</strong></p>`,
+            html: `<p>${RUBY_HTML}<span class="math inline" data-math-typeset="true">\\(x\\)</span><span class="footnote" role="doc-footnote">注</span><strong data-vfm-attributes="{&quot;class&quot;:&quot;x&quot;}">太字</strong></p>`,
           }),
         ],
-        expect: 'あ漢字$x$注**太字**‸',
+        expect: 'あ{漢字|かんじ}$x$^[注]**太字**‸',
       },
     ],
   },

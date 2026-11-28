@@ -17,12 +17,15 @@ import {
 } from '@v/tiptap-extensions/operations/link';
 import {
   attributedMarkOf,
+  hasFootnoteDefinition,
   isMathSource,
   nextFootnoteLabel,
+  selectedHeading,
   selectedNodeOf,
   selectedRuby,
   setMarkAttributes,
 } from '@v/tiptap-extensions/operations/vfm';
+import { PAGE_FOOTNOTE } from '../styled-elements';
 
 /**
  * What submitting a panel's form did: the panel closes once it applied or
@@ -111,24 +114,48 @@ export function openFootnoteForm(editor: Editor) {
   };
 }
 
+export function openPageFootnoteForm(editor: Editor) {
+  return {
+    apply({ text }: { text: string }): FormOutcome {
+      if (!text) {
+        return 'dismissed';
+      }
+      editor.commands.setHtmlElement(PAGE_FOOTNOTE, null, text);
+      return 'applied';
+    },
+  };
+}
+
 export function openFootnoteReferenceForm(editor: Editor) {
   const reference = selectedNodeOf(editor.state, 'footnoteReference');
   const initialLabel = reference
     ? String(reference.attrs.label ?? '')
     : nextFootnoteLabel(editor.state.doc);
+  // Only a new reference gets a definition with it, where the document can
+  // hold one.
+  const definable =
+    !reference && editor.can().insertFootnoteDefinition(initialLabel, 'x');
   return {
     initialLabel,
-    apply({ label = initialLabel }: { label?: string }): FormOutcome<'label'> {
+    definable,
+    apply({
+      label = initialLabel,
+      text,
+    }: {
+      label?: string;
+      text?: string;
+    }): FormOutcome<'label'> {
       if (reference && label === initialLabel) {
         return 'dismissed';
       }
-      if (
-        !isWritableFootnoteLabel(label) ||
-        !editor.commands.setFootnoteReference(label)
-      ) {
+      if (!isWritableFootnoteLabel(label)) {
         return { invalid: 'label' };
       }
-      return 'applied';
+      const chain = editor.chain().setFootnoteReference(label);
+      if (definable && !hasFootnoteDefinition(editor.state.doc, label)) {
+        chain.insertFootnoteDefinition(label, text?.trim());
+      }
+      return chain.run() ? 'applied' : { invalid: 'label' };
     },
   };
 }
@@ -201,6 +228,29 @@ export function openAttributesForm(editor: Editor) {
       if (
         (text && !attributes) ||
         !setMarkAttributes(editor, target, attributes)
+      ) {
+        return { invalid: 'attributes' };
+      }
+      return 'applied';
+    },
+  };
+}
+
+export function openHeadingAttributesForm(editor: Editor) {
+  const initialText = attributesText(
+    selectedHeading(editor.state)?.attrs.attributes,
+  );
+  return {
+    initialText,
+    apply({ text: field }: { text: string }): FormOutcome<'attributes'> {
+      const text = field.trim();
+      if (text === initialText) {
+        return 'dismissed';
+      }
+      const attributes = text ? parseAttributes(`{${text}}`) : null;
+      if (
+        (text && !attributes) ||
+        !editor.commands.setHeadingAttributes(attributes)
       ) {
         return { invalid: 'attributes' };
       }

@@ -354,6 +354,62 @@ export const savingSuites: CaseSuite[] = [
     ],
   },
   {
+    title: 'what is kept of lines markdown reads lazily',
+    cases: [
+      {
+        name: 'a lazy line of a quote',
+        given: '> a\nlazy‸',
+        steps: ['X'],
+        expect: '> a\nlazyX‸',
+        fails:
+          'A rewritten paragraph gives its lazy lines the prefix of the container',
+      },
+      {
+        name: 'a lazy line of a list item',
+        given: '- a\nlazy‸',
+        steps: ['X'],
+        expect: '- a\nlazyX‸',
+        fails:
+          'A rewritten paragraph gives its lazy lines the prefix of the container',
+      },
+    ],
+  },
+  {
+    title: 'display math that markdown cannot hold',
+    cases: [
+      {
+        name: 'in a heading that cannot be setext',
+        given: '### 見出し‸',
+        steps: [
+          run('insert display math with line breaks', (editor) => {
+            editor.commands.insertContent({
+              type: 'math',
+              attrs: { latex: '\ny\n', display: true },
+            });
+          }),
+        ],
+        expect: '### 見出し$$ y $$',
+        fails:
+          'An ATX heading is one line, and a line break in math cannot be written as a reference: the save is refused',
+      },
+      {
+        name: 'two side by side',
+        given: 'a$$x$$‸',
+        steps: [
+          run('insert display math right after it', (editor) => {
+            editor.commands.insertContent({
+              type: 'math',
+              attrs: { latex: 'y', display: true },
+            });
+          }),
+        ],
+        expect: 'a$$x$$$$y$$‸',
+        fails:
+          'VFM reads `$$x$$$$y$$` as one math, so no markdown holds two side by side: the save is refused',
+      },
+    ],
+  },
+  {
     title: 'line breaks at the edges of raw markdown',
     cases: [
       {
@@ -378,6 +434,19 @@ export const savingSuites: CaseSuite[] = [
           press('Backspace'),
         ],
         expect: 'a\n\n<div class="note">',
+      },
+    ],
+  },
+  {
+    title: 'code that holds a line break',
+    cases: [
+      {
+        name: 'before what would start a block',
+        given: 'a`x‸`c',
+        steps: [insert('\n- y')],
+        expect: 'a`x\n- y‸`c',
+        fails:
+          'The line after the break starts a list, which can interrupt a paragraph, and code has no escapes: the save is refused',
       },
     ],
   },

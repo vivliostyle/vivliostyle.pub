@@ -3,9 +3,9 @@ import { Underline } from '@tiptap/extension-underline';
 import type { Mark } from '@tiptap/pm/model';
 import remarkGfm from 'remark-gfm';
 
+import { declareNotation } from '../declare';
 import type { MdastNodeOf } from '../mdast';
 import {
-  declareNotation,
   defineNotation,
   type NotationDefinition,
   type ParseContext,
@@ -60,8 +60,9 @@ function isDottedAutolink(
 }
 
 /**
- * GitHub Flavored Markdown as VFM reads it. Tables, task list checkboxes and
- * footnote definitions have no definition yet and are kept as raw markdown.
+ * GitHub Flavored Markdown as VFM reads it. Tables have no definition yet
+ * and are kept as raw markdown; task lists and footnote definitions are
+ * the VFM bundle's.
  */
 export function gfmNotations({
   singleTilde,

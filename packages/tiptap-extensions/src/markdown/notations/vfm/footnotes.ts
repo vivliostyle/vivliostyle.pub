@@ -473,8 +473,10 @@ export const FootnoteReference = Node.create({
   },
 
   addInputRules() {
+    const enabled = () => hasDocumentNotation(this.editor, this.name);
     return [
-      referenceRules(() => hasDocumentNotation(this.editor, this.name)).input,
+      referenceRules(enabled).input,
+      blockStartReferenceRules(enabled).input,
     ];
   },
 
@@ -490,9 +492,21 @@ const referenceRules = (enabled: () => boolean) =>
     enabled,
     find: /(?<!\\)\[\^([^\s\]]+)\]$/,
     build: ({ state, from, match }) =>
-      // At the start of a block it would begin the note's definition, which
-      // has no node yet.
+      // At the start of a block it may begin the note's definition, which
+      // the `:` after it tells.
       match[1] && state.doc.resolve(from).parentOffset > 0
+        ? (state.schema.nodes.footnoteReference?.create({
+            label: match[1],
+          }) ?? null)
+        : null,
+  });
+
+const blockStartReferenceRules = (enabled: () => boolean) =>
+  inlineSourceRules({
+    enabled,
+    find: /^\[\^([^\s\]]+)\](?<after>[^:])$/,
+    build: ({ state, from, match }) =>
+      match[1] && state.doc.resolve(from).parentOffset === 0
         ? (state.schema.nodes.footnoteReference?.create({
             label: match[1],
           }) ?? null)
@@ -505,8 +519,9 @@ export const InlineFootnote = Node.create({
   inline: true,
   content: 'inline*',
 
+  // A note without the role is the theme's, written as its element.
   parseHTML() {
-    return [{ tag: 'span.footnote' }];
+    return [{ tag: 'span.footnote[role="doc-footnote"]', priority: 70 }];
   },
 
   // As VFM's gcpm footnote mode renders it: the note stays where it is
