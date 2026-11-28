@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 
 import { type BlockFormat, getBlockFormat } from '@v/tiptap-extensions';
 import {
+  CodeBlockIcon,
   FileQuestionMarkIcon,
   Heading1Icon,
   Heading2Icon,
@@ -12,7 +13,6 @@ import {
   ListIcon,
   ListOrderedIcon,
   PilcrowIcon,
-  SquareCodeIcon,
   TextQuoteIcon,
 } from '@v/ui/icon';
 import { m } from '../../../../generated/paraglide/messages';
@@ -126,7 +126,7 @@ registerBlockCommand({
     'code',
     '```',
   ],
-  icon: SquareCodeIcon,
+  icon: CodeBlockIcon,
   shortcut: 'Mod-Alt-c',
 });
 

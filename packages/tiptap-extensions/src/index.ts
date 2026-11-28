@@ -20,6 +20,7 @@ import {
   type VfmSyntax,
   vfmNotations,
 } from './markdown/notations/vfm/notations';
+import { TypedMarks } from './typed-marks';
 
 export {
   type BlockFormat,
@@ -61,6 +62,7 @@ export {
 } from './markdown/notations/vfm/attributes';
 export {
   type FoundNode,
+  findInlineAtCaret,
   findSelectedInline,
 } from './markdown/notations/vfm/commands';
 export {
@@ -151,7 +153,10 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
       PubMarkdown.configure({
         notations: [
           ...commonMarkNotations({ image, inlineImage }),
-          ...gfmNotations({ singleTilde: vfm.singleTildeStrikethrough }),
+          ...gfmNotations({
+            singleTilde: vfm.singleTildeStrikethrough,
+            dottedDomains: vfm.dottedAutolinkDomains,
+          }),
           ...htmlMarkNotations,
           ...vfmNotations(vfm),
           rawNotation,
@@ -165,6 +170,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
       ChainSafeClearNodes,
       BlockFormatting,
       InlineBoundaries,
+      TypedMarks,
       FileMediaHandler.configure({
         allowedMimeTypes: IMAGE_MIME_TYPES,
         onDrop: onFileDrop,

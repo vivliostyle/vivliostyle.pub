@@ -1,9 +1,14 @@
-import { InputRule, mergeAttributes, nodeInputRule } from '@tiptap/core';
+import {
+  type Attributes,
+  InputRule,
+  mergeAttributes,
+  nodeInputRule,
+} from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 
 import { changedNodes, isLoading, isRemote } from './markdown/changes';
 import { hasDocumentNotation } from './markdown/extension';
@@ -23,6 +28,33 @@ function resolveSource(src: unknown, basePath: string | undefined): unknown {
   return typeof src === 'string' && src && !ABSOLUTE_URL_RE.test(src)
     ? join('/vivliostyle', basePath ?? '', src)
     : src;
+}
+
+// What the editor copies is rendered with the path it shows.
+function sourceFromHTML(
+  src: string | null,
+  basePath: string | undefined,
+): string | null {
+  return src?.startsWith('/vivliostyle/')
+    ? relative(join('/vivliostyle', basePath ?? ''), src)
+    : src;
+}
+
+function htmlAttributes(
+  parent: Attributes,
+  basePath: () => string | undefined,
+): Attributes {
+  return {
+    ...parent,
+    // Markdown holds no size but in the attributes after the image.
+    width: { ...parent.width, parseHTML: () => null },
+    height: { ...parent.height, parseHTML: () => null },
+    src: {
+      ...parent.src,
+      parseHTML: (element) =>
+        sourceFromHTML(element.getAttribute('src'), basePath()),
+    },
+  };
 }
 
 function imageAttributes(
@@ -142,6 +174,10 @@ export function imageExtensions(basePath: string | undefined) {
       return { basePath };
     },
 
+    addAttributes() {
+      return htmlAttributes(this.parent?.() ?? {}, () => this.storage.basePath);
+    },
+
     parseHTML() {
       return [
         ...(this.parent?.() ?? []),
@@ -153,7 +189,10 @@ export function imageExtensions(basePath: string | undefined) {
               return false;
             }
             return {
-              src: img.getAttribute('src'),
+              src: sourceFromHTML(
+                img.getAttribute('src'),
+                this.storage.basePath,
+              ),
               alt:
                 element.querySelector('figcaption')?.textContent ??
                 img.getAttribute('alt'),
@@ -222,6 +261,10 @@ export function imageExtensions(basePath: string | undefined) {
 
     addStorage() {
       return { basePath };
+    },
+
+    addAttributes() {
+      return htmlAttributes(this.parent?.() ?? {}, () => this.storage.basePath);
     },
 
     // An image in text is read as one, where the document has them: the

@@ -1,6 +1,7 @@
 import { Node } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin } from '@tiptap/pm/state';
+import { type EditorState, Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Extension as FromMarkdownExtension } from 'mdast-util-from-markdown';
 import { codes } from 'micromark-util-symbol';
 import type {
@@ -14,22 +15,22 @@ import { hasDocumentNotation } from '../../extension';
 import type { UnknownMdastNode } from '../../mdast';
 import {
   currentNode,
-  enterNode,
   isLineEnding,
   OpenDelimiters,
   syntaxPlugin,
   tokenType,
 } from '../../micromark';
 import { defineNotation } from '../../notation';
-import { takesAttributes } from './attributes';
+import { isAttributableMdast, takesAttributes } from './attributes';
 import {
-  findSelectedInline,
+  findInlineAtCaret,
   insertInline,
   unwrap,
   wrapSelection,
 } from './commands';
 import { inlineSourceRules } from './input-rules';
 import { inlineNodeRules } from './normalize';
+import { enterSeparated, SEPARATOR } from './separator';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -161,8 +162,14 @@ function tokenizeRuby(
 
 const rubyFromMarkdown: FromMarkdownExtension = {
   enter: {
+    // VFM would read the ruby right after the element as its attributes.
     [types.ruby](token) {
-      enterNode(this, { type: 'ruby', rubyText: '', children: [] }, token);
+      enterSeparated(
+        this,
+        { type: 'ruby', rubyText: '', children: [] },
+        token,
+        isAttributableMdast,
+      );
     },
   },
   exit: {
@@ -247,6 +254,9 @@ export const Ruby = Node.create({
           return base;
         },
       },
+      // Of a ruby that cannot be one, only the base is text.
+      { tag: 'rt', ignore: true },
+      { tag: 'rp', ignore: true },
     ];
   },
 
@@ -272,7 +282,7 @@ export const Ruby = Node.create({
           if (!isWritableRubyText(rubyText)) {
             return false;
           }
-          const found = findSelectedInline(state, this.name);
+          const found = findInlineAtCaret(state, this.name);
           if (found) {
             dispatch?.(
               tr.setNodeMarkup(found.pos, undefined, {
@@ -312,7 +322,7 @@ export const Ruby = Node.create({
           if (!hasDocumentNotation(editor, this.name)) {
             return false;
           }
-          const found = findSelectedInline(state, this.name);
+          const found = findInlineAtCaret(state, this.name);
           if (!found) {
             return false;
           }
@@ -331,17 +341,44 @@ export const Ruby = Node.create({
   },
 
   // A ruby without a base has no markdown, so it goes with its last
-  // character, and code cannot hold a ruby.
+  // character, and code cannot hold a ruby. VFM reads no ruby in a ruby.
   addProseMirrorPlugins() {
     return [
       inlineNodeRules(this.name, {
         marks: ['code'],
         needsContent: true,
+        notInside: [this.name],
       }),
       new Plugin({ props: { transformPastedHTML: splitRubies } }),
+      new Plugin({ props: { decorations: selectedRubies } }),
     ];
   },
 });
+
+/**
+ * Marks with `data-selected` every ruby whose whole base the selection
+ * covers. The ruby text cannot hold the browser's selection, so this is
+ * what shows it selected along with its base, as math is.
+ */
+export function selectedRubies(state: EditorState): DecorationSet {
+  const { from, to, empty } = state.selection;
+  if (empty) {
+    return DecorationSet.empty;
+  }
+  const found: Decoration[] = [];
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (
+      node.type.name === 'ruby' &&
+      from <= pos + 1 &&
+      to >= pos + node.nodeSize - 1
+    ) {
+      found.push(
+        Decoration.node(pos, pos + node.nodeSize, { 'data-selected': '' }),
+      );
+    }
+  });
+  return DecorationSet.create(state.doc, found);
+}
 
 const rubyRules = (enabled: () => boolean) =>
   inlineSourceRules({
@@ -413,7 +450,7 @@ export const rubyNotation = defineNotation({
   nodes: {
     ruby: (node, context) => {
       const separator = takesAttributes(context.lineBefore, context.adjacent)
-        ? '{}'
+        ? SEPARATOR
         : '';
       return `${separator}{${baseOf(context.inline(node, { singleLine: true }))}|${String(node.attrs.rubyText ?? '')}}`;
     },

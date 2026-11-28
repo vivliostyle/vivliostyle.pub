@@ -8,14 +8,22 @@ import {
   hasDocumentNotation,
 } from '@v/tiptap-extensions';
 import {
+  attributedMarkOf,
+  sectionLevelAt,
+  selectedHeading,
+  selectedListItem,
+  selectedNodeOf,
+  selectedRuby,
+} from '@v/tiptap-extensions/operations/vfm';
+import {
+  AttributesIcon,
   CaptionsIcon,
-  LanguagesIcon,
+  FootnoteIcon,
+  FootnoteReferenceIcon,
   ListTodoIcon,
+  RadicalIcon,
+  RubyIcon,
   SeparatorHorizontalIcon,
-  SigmaIcon,
-  StickyNoteIcon,
-  SuperscriptIcon,
-  TagIcon,
 } from '@v/ui/icon';
 import {
   AttributesPanel,
@@ -29,14 +37,6 @@ import {
 import { MathPanel } from '../../../../components/content-editor/panels/math-panel';
 import { RubyPanel } from '../../../../components/content-editor/panels/ruby-panel';
 import { m } from '../../../../generated/paraglide/messages';
-import {
-  attributedMarkOf,
-  sectionLevelAt,
-  selectedHeading,
-  selectedListItem,
-  selectedNodeOf,
-  selectedRuby,
-} from '../../vfm';
 import { registerEditorMenuCommand } from '../registry';
 import { isInCodeBlock, splitKeywords } from './utils';
 
@@ -55,7 +55,7 @@ registerEditorMenuCommand({
     ...splitKeywords(m.editor_command_insert_ruby_keywords()),
     'ruby',
   ],
-  icon: LanguagesIcon,
+  icon: RubyIcon,
   isEnabled: (editor) => editor.can().insertRuby({ base: '-', rubyText: '-' }),
   panel: RubyPanel,
 });
@@ -69,7 +69,7 @@ registerEditorMenuCommand({
     'math',
     '$',
   ],
-  icon: SigmaIcon,
+  icon: RadicalIcon,
   isEnabled: (editor) => editor.can().setMath({ latex: 'x', display: false }),
   panel: MathPanel,
 });
@@ -83,7 +83,7 @@ registerEditorMenuCommand({
     'footnote',
     'note',
   ],
-  icon: StickyNoteIcon,
+  icon: FootnoteIcon,
   isEnabled: (editor) => editor.can().setInlineFootnote('-'),
   panel: FootnotePanel,
 });
@@ -97,7 +97,7 @@ registerEditorMenuCommand({
     'footnote',
     'reference',
   ],
-  icon: SuperscriptIcon,
+  icon: FootnoteReferenceIcon,
   isEnabled: (editor) => editor.can().setFootnoteReference('1'),
   panel: FootnoteReferencePanel,
 });
@@ -106,7 +106,7 @@ registerEditorMenuCommand({
   id: 'format.ruby',
   surfaces: ['selection'],
   label: m.editor_command_ruby,
-  icon: LanguagesIcon,
+  icon: RubyIcon,
   isActive: (editor) => selectedRuby(editor.state) !== null,
   isEnabled: (editor) =>
     selectedRuby(editor.state) !== null || editor.can().setRuby('-'),
@@ -118,20 +118,13 @@ registerEditorMenuCommand({
   id: 'format.footnote',
   surfaces: ['selection'],
   label: m.editor_command_footnote,
-  icon: StickyNoteIcon,
+  icon: FootnoteIcon,
   isActive: (editor) =>
     findSelectedInline(editor.state, 'inlineFootnote') !== null,
-  isEnabled: (editor) =>
-    editor.can().unsetInlineFootnote() || editor.can().setInlineFootnote(),
+  isEnabled: (editor) => editor.can().toggleInlineFootnote(),
   isVisible: isTextSelection,
   run: ({ editor }) => {
-    const chain = editor.chain().focus();
-    if (findSelectedInline(editor.state, 'inlineFootnote')) {
-      chain.unsetInlineFootnote();
-    } else {
-      chain.setInlineFootnote();
-    }
-    chain.run();
+    editor.chain().focus().toggleInlineFootnote().run();
   },
 });
 
@@ -139,7 +132,7 @@ registerEditorMenuCommand({
   id: 'format.attributes',
   surfaces: ['selection'],
   label: m.editor_command_attributes,
-  icon: TagIcon,
+  icon: AttributesIcon,
   isActive: (editor) =>
     Boolean(attributedMarkOf(editor.state)?.mark.attrs.attributes),
   isEnabled: (editor) => hasDocumentNotation(editor, 'inlineAttributes'),
@@ -152,7 +145,7 @@ registerEditorMenuCommand({
   id: 'math.edit',
   surfaces: ['selection'],
   label: m.editor_command_math,
-  icon: SigmaIcon,
+  icon: RadicalIcon,
   isVisible: (editor) => selectedNodeOf(editor.state, 'math') !== null,
   value: (editor) =>
     String(selectedNodeOf(editor.state, 'math')?.attrs.latex ?? '').trim(),
@@ -163,7 +156,7 @@ registerEditorMenuCommand({
   id: 'footnote-reference.edit',
   surfaces: ['selection'],
   label: m.editor_command_footnote_reference,
-  icon: SuperscriptIcon,
+  icon: FootnoteReferenceIcon,
   isVisible: (editor) =>
     selectedNodeOf(editor.state, 'footnoteReference') !== null,
   value: (editor) =>
@@ -192,7 +185,7 @@ registerEditorMenuCommand({
   id: 'heading.attributes',
   surfaces: ['selection'],
   label: m.editor_command_heading_attributes,
-  icon: TagIcon,
+  icon: AttributesIcon,
   isActive: (editor) =>
     Boolean(selectedHeading(editor.state)?.attrs.attributes),
   isEnabled: (editor) =>
