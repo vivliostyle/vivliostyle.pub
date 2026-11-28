@@ -441,7 +441,12 @@ function ToolbarButton({
       // described by its title.
       aria-label={value === undefined ? label : undefined}
       aria-pressed={command.panel ? undefined : active}
-      title={commandTitle(command)}
+      // The value is truncated to fit the toolbar.
+      title={
+        value === undefined
+          ? commandTitle(command)
+          : `${commandTitle(command)}\n${value}`
+      }
       disabled={!enabled}
       // Keeps the editor focused so the selection survives the click.
       onMouseDown={(event) => event.preventDefault()}
