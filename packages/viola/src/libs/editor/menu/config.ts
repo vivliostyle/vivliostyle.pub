@@ -23,6 +23,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
           'block.heading-1',
           'block.heading-2',
           'block.heading-3',
+          'block.heading-4',
           'block.blockquote',
           'block.bullet-list',
           'block.ordered-list',
@@ -59,6 +60,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
             'block.heading-1',
             'block.heading-2',
             'block.heading-3',
+            'block.heading-4',
           ],
         },
         {
