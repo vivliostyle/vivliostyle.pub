@@ -82,12 +82,16 @@ describe('the boundaries of inline nodes with content', () => {
     const state = stateOf('a<span class="footnote">注</span>b');
     expect(state.doc.firstChild?.child(1).type.name).toBe('htmlFootnote');
     expect(widgets(state).map((it) => it.pos)).toEqual([2, 5]);
-    expect(
+    const move = (pos: number, forward: boolean) =>
       crossing(
-        state.apply(state.tr.setSelection(TextSelection.create(state.doc, 4))),
-        true,
-      ),
-    ).toBe(5);
+        state.apply(
+          state.tr.setSelection(TextSelection.create(state.doc, pos)),
+        ),
+        forward,
+      );
+    // a|<span class="footnote">注</span>b  ->  a<span …>注</span>|b
+    expect(move(2, true)).toBe(5);
+    expect(move(5, false)).toBe(2);
   });
 
   it('are not part of the document', () => {
