@@ -5,11 +5,12 @@ import {
   setDocumentNotations,
 } from '../../src/markdown/extension';
 import { vfmNotations } from '../../src/markdown/notations/vfm/notations';
+import { attributedMarkOf, setMarkAttributes } from '../../src/operations/vfm';
 import { press, run } from '../../testing/steps';
 import type { CaseSuite } from '../../testing/vitest';
 
 const VFM = new Set(vfmNotations().map((it) => it.name));
-const recordWithoutVfm = run(
+export const recordWithoutVfm = run(
   'record the document as made without VFM',
   (editor: Editor) => {
     setDocumentNotations(
@@ -145,9 +146,75 @@ export const vfmSuites: CaseSuite[] = [
       },
       {
         name: 'editing the base',
-        given: '{漢‸|かんじ}',
-        steps: ['字'],
-        expect: '{漢字‸|かんじ}',
+        given: '{漢‸字|かんじ}',
+        steps: ['の'],
+        expect: '{漢の‸字|かんじ}',
+      },
+      {
+        name: 'a caret put at the end of the base rests after the ruby',
+        given: 'a{漢字‸|かんじ}b',
+        steps: ['X'],
+        expect: 'a{漢字|かんじ}X‸b',
+      },
+      {
+        name: 'a caret put at the start of the base rests before the ruby',
+        given: 'a{‸漢字|かんじ}b',
+        steps: ['X'],
+        expect: 'aX‸{漢字|かんじ}b',
+      },
+      {
+        name: 'one press of the right arrow steps into the base',
+        given: 'a‸{漢字|かんじ}b',
+        steps: [press('ArrowRight'), 'X'],
+        expect: 'a{漢X‸字|かんじ}b',
+      },
+      {
+        name: 'one press of the left arrow steps into the base',
+        given: 'a{漢字|かんじ}‸b',
+        steps: [press('ArrowLeft'), 'X'],
+        expect: 'a{漢X‸字|かんじ}b',
+      },
+      {
+        name: 'one press of the right arrow from the last character of the base steps out of the ruby',
+        given: 'a{漢‸字|かんじ}b',
+        steps: [press('ArrowRight'), 'X'],
+        expect: 'a{漢字|かんじ}X‸b',
+      },
+      {
+        name: 'one press of the left arrow from the first character of the base steps out of the ruby',
+        given: 'a{漢‸字|かんじ}b',
+        steps: [press('ArrowLeft'), 'X'],
+        expect: 'aX‸{漢字|かんじ}b',
+      },
+      {
+        name: 'one press of the right arrow steps over a ruby of one character',
+        given: 'a‸{漢|かん}b',
+        steps: [press('ArrowRight'), 'X'],
+        expect: 'a{漢|かん}X‸b',
+      },
+      {
+        name: 'Backspace right after a ruby takes off the last character of its base',
+        given: 'a{漢字|かんじ}‸b',
+        steps: [press('Backspace')],
+        expect: 'a{漢|かんじ}‸b',
+      },
+      {
+        name: 'Delete right before a ruby takes off the first character of its base',
+        given: 'a‸{漢字|かんじ}b',
+        steps: [press('Delete')],
+        expect: 'a‸{字|かんじ}b',
+      },
+      {
+        name: 'Backspace right after a ruby takes off its only character with the ruby',
+        given: 'a{漢|かん}‸b',
+        steps: [press('Backspace')],
+        expect: 'a‸b',
+      },
+      {
+        name: 'Backspace right after a ruby takes off a whole grapheme',
+        given: 'a{漢👍🏽|かん}‸b',
+        steps: [press('Backspace')],
+        expect: 'a{漢|かん}‸b',
       },
       {
         name: 'a pipe typed into the base is escaped',
@@ -168,11 +235,10 @@ export const vfmSuites: CaseSuite[] = [
         expect: 'x{a&#x7C;|b}‸',
       },
       {
-        name: 'braces typed next to ruby are escaped',
+        name: 'braces typed next to ruby that make no ruby are not escaped',
         given: '{a|b}‸',
-        steps: [' {c|d', press('ArrowRight')],
-        expect: '{a|b} \\{c\\|d‸',
-        only: 'browser',
+        steps: [' {c|d'],
+        expect: '{a|b} {c|d‸',
       },
       {
         name: 'changing the ruby text',
@@ -184,7 +250,16 @@ export const vfmSuites: CaseSuite[] = [
           }),
         ],
         expect: '{漢字|カンジ}',
-        only: 'browser',
+      },
+      {
+        name: 'changing the ruby text right after the ruby',
+        given: '{漢|かん}‸',
+        steps: [
+          run('set the ruby text', (editor) => {
+            editor.commands.setRuby('カン');
+          }),
+        ],
+        expect: '{漢|カン}‸',
       },
       {
         name: 'making a ruby of the selection',
@@ -194,8 +269,53 @@ export const vfmSuites: CaseSuite[] = [
             editor.commands.setRuby('かんじ');
           }),
         ],
-        expect: 'a {漢字|かんじ} b',
+        expect: 'a {‸漢字‸|かんじ} b',
         doc: 'doc(paragraph("a ", ruby("漢字"), " b"))',
+      },
+      {
+        name: 'no ruby of a selection that holds a ruby',
+        given: '‸a {漢字|かんじ} b‸',
+        steps: [
+          run('make a ruby', (editor) => {
+            if (editor.commands.setRuby('x')) {
+              throw new Error('The ruby was made');
+            }
+          }),
+        ],
+        expect: '‸a {漢字|かんじ} b‸',
+      },
+      {
+        name: 'making a ruby again changes its text',
+        given: 'a ‸漢字‸ b',
+        steps: [
+          run('make a ruby', (editor) => {
+            editor.commands.setRuby('かんじ');
+          }),
+          run('make a ruby', (editor) => {
+            editor.commands.setRuby('カンジ');
+          }),
+        ],
+        expect: 'a {‸漢字‸|カンジ} b',
+      },
+      {
+        name: 'inserting a ruby',
+        given: 'a‸ b',
+        steps: [
+          run('insert a ruby', (editor) => {
+            editor.commands.insertRuby({ base: '漢字', rubyText: 'かんじ' });
+          }),
+        ],
+        expect: 'a{漢字|かんじ}‸ b',
+      },
+      {
+        name: 'changing the ruby text of a ruby selected around it',
+        given: 'a ‸{漢字|かんじ}‸ b',
+        steps: [
+          run('set the ruby text', (editor) => {
+            editor.commands.setRuby('カンジ');
+          }),
+        ],
+        expect: 'a ‸{漢字|カンジ}‸ b',
       },
       {
         name: 'removing a ruby keeps its base',
@@ -218,6 +338,83 @@ export const vfmSuites: CaseSuite[] = [
   {
     title: 'VFM math',
     cases: [
+      {
+        name: 'an empty comment between math is no content',
+        given: '$x$<!---->$y$ と $$a$$<!---->$$b$$',
+        doc: 'doc(paragraph(math, math, " と ", math, math))',
+      },
+      {
+        name: 'a comment with text between math stays raw',
+        given: '$x$<!-- c -->$y$',
+        doc: 'doc(paragraph(math, rawInline("<!-- c -->"), math))',
+      },
+      {
+        name: 'an empty comment next to other content stays raw',
+        given: 'a<!---->$y$ $x$<!---->a',
+        doc: 'doc(paragraph("a", rawInline("<!---->"), math, " ", math, rawInline("<!---->"), "a"))',
+      },
+      {
+        // VFM would read the `$` of both as one.
+        name: 'math right after math is written after an empty comment',
+        given: '$x$a‸$y$',
+        steps: [press('Backspace')],
+        expect: '$x$<!---->$y$',
+        doc: 'doc(paragraph(math, math))',
+      },
+      {
+        name: 'display math right after inline math is written after an empty comment',
+        given: '$x$a‸$$y$$',
+        steps: [press('Backspace')],
+        expect: '$x$<!---->$$y$$',
+      },
+      {
+        name: 'inline math right after display math is written after an empty comment',
+        given: '$$x$$a‸$y$',
+        steps: [press('Backspace')],
+        expect: '$$x$$<!---->$y$',
+      },
+      {
+        name: 'changing math selected around it',
+        given: 'a ‸$x$‸ b',
+        steps: [
+          run('set the math', (editor) => {
+            editor.commands.setMath({ latex: 'y', display: false });
+          }),
+        ],
+        expect: 'a $y$ b',
+      },
+      {
+        name: 'inserting display math',
+        given: '‸',
+        steps: [
+          run('insert math', (editor) => {
+            editor.commands.setMath({ latex: 'x^2', display: true });
+          }),
+        ],
+        expect: '$$x^2$$‸',
+      },
+      {
+        name: 'math inserted right after math is written after an empty comment',
+        given: '$x$‸',
+        steps: [
+          run('insert math', (editor) => {
+            editor.commands.setMath({ latex: 'y', display: false });
+          }),
+        ],
+        expect: '$x$<!---->$y$',
+      },
+      {
+        name: 'the comment goes when the math before it does',
+        given: 'a‸$x$<!---->$y$',
+        steps: [press('Delete')],
+        expect: 'a‸$y$',
+      },
+      {
+        name: 'the comment stays when the text next to it is edited',
+        given: '$x$<!---->$y$ a‸',
+        steps: ['b'],
+        expect: '$x$<!---->$y$ ab‸',
+      },
       { name: 'inline math', given: '$x^2$ と' },
       { name: 'display math', given: '$$\ny=1\n$$' },
       {
@@ -245,6 +442,12 @@ export const vfmSuites: CaseSuite[] = [
             ],
           },
         ],
+      },
+      {
+        name: 'Backspace right after inline math takes it off whole',
+        given: 'a$x^2$‸b',
+        steps: [press('Backspace')],
+        expect: 'a‸b',
       },
       {
         name: 'editing next to inline math keeps the escapes in it',
@@ -352,6 +555,19 @@ export const vfmSuites: CaseSuite[] = [
   {
     title: 'VFM attributes',
     cases: [
+      {
+        name: 'attributes given to a link',
+        given: 'a [‸b‸](u) c',
+        steps: [
+          run('give the link attributes', (editor) => {
+            const target = attributedMarkOf(editor.state);
+            if (!target || !setMarkAttributes(editor, target, { class: 'x' })) {
+              throw new Error('The attributes were not given');
+            }
+          }),
+        ],
+        expect: 'a ‸[b](u){.x}‸ c',
+      },
       { name: 'heading attributes', given: '# 見出し {#id .cls}' },
       {
         name: 'heading attributes are attributes',
@@ -620,6 +836,21 @@ export const vfmSuites: CaseSuite[] = [
         doc: 'doc(paragraph("a", footnoteReference, "{漢字|かんじ}"))',
       },
       {
+        name: 'an empty comment between an element and a ruby is no content',
+        given: '[リンク](u)<!---->{漢字|かんじ} **a**<!---->{仮名|かな}',
+        doc: 'doc(paragraph(link("リンク"), ruby("漢字"), " ", bold("a"), ruby("仮名")))',
+      },
+      {
+        name: 'empty attributes between an element and a ruby still keep them apart',
+        given: '[リンク](u){}{漢字|かんじ}',
+        doc: 'doc(paragraph(link("リンク"), ruby("漢字")))',
+      },
+      {
+        name: 'an empty comment before a ruby after text or math stays raw',
+        given: 'a<!---->{漢字|かんじ} $x$<!---->{仮名|かな}',
+        doc: 'doc(paragraph("a", rawInline("<!---->"), ruby("漢字"), " ", math, rawInline("<!---->"), ruby("仮名")))',
+      },
+      {
         name: 'ruby right after a reference',
         given: 'a[^1]‸',
         steps: [
@@ -629,18 +860,114 @@ export const vfmSuites: CaseSuite[] = [
             content: [text('漢字')],
           }),
         ],
-        expect: 'a[^1]{}{漢字|かんじ}‸',
+        expect: 'a[^1]<!---->{漢字|かんじ}‸',
       },
       {
         name: 'editing a note',
-        given: 'x^[a‸] y',
+        given: 'x^[a‸c] y',
         steps: ['b'],
+        expect: 'x^[ab‸c] y',
+      },
+      {
+        name: 'text typed into an empty note stays in it',
+        given: 'x^[‸] y',
+        steps: ['ab'],
         expect: 'x^[ab‸] y',
       },
       {
+        name: 'a caret put at the end of a note rests after it',
+        given: '本文^[注の*内容*‸]が続く。',
+        steps: ['X'],
+        expect: '本文^[注の*内容*]X‸が続く。',
+      },
+      {
+        name: 'a caret put at the start of a note rests before it',
+        given: '本文^[‸注の*内容*]が続く。',
+        steps: ['X'],
+        expect: '本文X‸^[注の*内容*]が続く。',
+      },
+      {
+        name: 'one press of the right arrow from the last character of a note steps out of it',
+        given: '本文^[注の*内‸容*]が続く。',
+        steps: [press('ArrowRight'), 'X'],
+        expect: '本文^[注の*内容*]X‸が続く。',
+      },
+      {
+        name: 'one press of the left arrow from the first character of a note steps out of it',
+        given: '本文^[注‸の*内容*]が続く。',
+        steps: [press('ArrowLeft'), 'X'],
+        expect: '本文X‸^[注の*内容*]が続く。',
+      },
+      {
+        name: 'one press of the left arrow steps into a note past its last character',
+        given: '本文^[注の*内容*]‸が続く。',
+        steps: [press('ArrowLeft'), 'X'],
+        expect: '本文^[注の*内X‸容*]が続く。',
+      },
+      {
+        name: 'Delete of the last character of a note leaves the caret after it',
+        given: 'x^[ab‸c] y',
+        steps: [press('Delete'), 'd'],
+        expect: 'x^[ab]d‸ y',
+      },
+      {
+        name: 'Backspace of the first character of a note leaves the caret before it',
+        given: 'x^[a‸bc] y',
+        steps: [press('Backspace'), 'd'],
+        expect: 'xd‸^[bc] y',
+      },
+      {
+        name: 'Backspace right after a note takes off its last character',
+        given: 'x^[ab]‸ y',
+        steps: [press('Backspace')],
+        expect: 'x^[a]‸ y',
+      },
+      {
+        name: 'Delete right before a note takes off its first character',
+        given: 'x‸^[ab] y',
+        steps: [press('Delete')],
+        expect: 'x‸^[b] y',
+      },
+      {
+        name: 'Backspace right after a note takes off a line break at its end',
+        given: '本文^[注\\\n]‸です。',
+        steps: [press('Backspace')],
+        expect: '本文^[注]‸です。',
+      },
+      {
+        name: 'Backspace right after a note takes off a ruby in it a character at a time',
+        given: 'x^[a{漢字|かんじ}]‸ y',
+        steps: [press('Backspace')],
+        expect: 'x^[a{漢|かんじ}]‸ y',
+      },
+      {
+        name: 'Backspace right after a note takes off its only character with the note',
+        given: 'x^[a]‸ y',
+        steps: [press('Backspace')],
+        expect: 'x‸ y',
+      },
+      {
+        name: 'Delete right before a note takes off its only character with the note',
+        given: 'x‸^[a] y',
+        steps: [press('Delete')],
+        expect: 'x‸ y',
+      },
+      {
+        name: 'Backspace right after a note takes off a ruby that is all it holds with the note',
+        given: 'x^[{漢|かん}]‸ y',
+        steps: [press('Backspace')],
+        expect: 'x‸ y',
+      },
+      {
+        name: 'Backspace right after an empty note takes it off',
+        given: 'x^[]‸ y',
+        steps: [press('Backspace')],
+        expect: 'x‸ y',
+      },
+      {
         name: 'line breaks at the end of a note',
-        given: '本文^[注‸]です。',
-        steps: [press('Shift-Enter'), press('Shift-Enter')],
+        given: '本文^[注‸X]です。',
+        steps: [press('Shift-Enter'), press('Shift-Enter'), press('Delete')],
         expect: '本文^[注  \n\\\n]です。',
         doc: 'doc(paragraph("本文", inlineFootnote("注", hardBreak, hardBreak), "です。"))',
       },
@@ -651,9 +978,9 @@ export const vfmSuites: CaseSuite[] = [
       },
       {
         name: 'a bracket typed into a note is escaped',
-        given: 'x^[a‸] y',
+        given: 'x^[a‸b] y',
         steps: [']'],
-        expect: 'x^[a\\]‸] y',
+        expect: 'x^[a\\]‸b] y',
       },
       {
         name: 'a parenthesis typed after a reference is escaped',
@@ -669,7 +996,131 @@ export const vfmSuites: CaseSuite[] = [
             editor.commands.setInlineFootnote();
           }),
         ],
-        expect: 'a ^[note] b',
+        expect: 'a ^[‸note‸] b',
+      },
+      {
+        name: 'making a note of the selection and taking it off again',
+        given: 'a ‸note‸ b',
+        steps: [
+          run('make a note', (editor) => {
+            editor.commands.setInlineFootnote();
+          }),
+          run('take the note off', (editor) => {
+            editor.commands.unsetInlineFootnote();
+          }),
+        ],
+        expect: 'a ‸note‸ b',
+      },
+      {
+        name: 'toggling a note of the selection twice',
+        given: 'a ‸note‸ b',
+        steps: [
+          run('toggle a note', (editor) => {
+            editor.commands.toggleInlineFootnote();
+          }),
+          run('toggle a note', (editor) => {
+            editor.commands.toggleInlineFootnote();
+          }),
+        ],
+        expect: 'a ‸note‸ b',
+      },
+      {
+        name: 'toggling a note of part of a note takes the note off',
+        given: 'a ^[n‸ot‸e] b',
+        steps: [
+          run('toggle a note', (editor) => {
+            editor.commands.toggleInlineFootnote();
+          }),
+        ],
+        expect: 'a n‸ot‸e b',
+      },
+      {
+        name: 'no note toggled at a caret',
+        given: 'a ‸b',
+        steps: [
+          run('toggle a note', (editor) => {
+            if (editor.commands.toggleInlineFootnote()) {
+              throw new Error('The note was made');
+            }
+          }),
+        ],
+        expect: 'a ‸b',
+      },
+      {
+        name: 'no note of a selection that holds a note',
+        given: '‸a ^[b] c‸',
+        steps: [
+          run('make a note', (editor) => {
+            if (editor.commands.setInlineFootnote()) {
+              throw new Error('The note was made');
+            }
+          }),
+        ],
+        expect: '‸a ^[b] c‸',
+      },
+      {
+        name: 'no note in a note selected around it',
+        given: 'a ‸^[b]‸ c',
+        steps: [
+          run('make a note', (editor) => {
+            if (editor.commands.setInlineFootnote()) {
+              throw new Error('The note was made');
+            }
+          }),
+        ],
+        expect: 'a ‸^[b]‸ c',
+      },
+      {
+        name: 'taking off a note selected around it',
+        given: 'a ‸^[b]‸ c',
+        steps: [
+          run('take the note off', (editor) => {
+            editor.commands.unsetInlineFootnote();
+          }),
+        ],
+        expect: 'a ‸b‸ c',
+      },
+      {
+        name: 'toggling a note selected around it takes it off',
+        given: 'a ‸^[b]‸ c',
+        steps: [
+          run('toggle a note', (editor) => {
+            editor.commands.toggleInlineFootnote();
+          }),
+        ],
+        expect: 'a ‸b‸ c',
+      },
+      {
+        name: 'no note toggled of a selection that holds a note',
+        given: '‸a ^[b] c‸',
+        steps: [
+          run('toggle a note', (editor) => {
+            if (editor.commands.toggleInlineFootnote()) {
+              throw new Error('The note was toggled');
+            }
+          }),
+        ],
+        expect: '‸a ^[b] c‸',
+      },
+      {
+        name: 'inserting a note with text',
+        given: 'a ‸b',
+        steps: [
+          run('insert a note', (editor) => {
+            editor.commands.setInlineFootnote('n');
+          }),
+        ],
+        expect: 'a ^[n]‸b',
+      },
+      {
+        name: 'changing the label of a reference selected around it',
+        given: 'a‸[^1]‸ b',
+        steps: [
+          run('set the label', (editor) => {
+            editor.commands.setFootnoteReference('x');
+          }),
+        ],
+        expect: 'a[^x] b',
       },
       {
         name: 'inserting a reference',
@@ -822,7 +1273,7 @@ export const vfmSuites: CaseSuite[] = [
             content: [text('漢字')],
           }),
         ],
-        expect: '**重要**{}{漢字|かんじ}‸',
+        expect: '**重要**<!---->{漢字|かんじ}‸',
       },
       {
         name: 'strong emphasis with attributes where its delimiters cannot close',
@@ -845,7 +1296,7 @@ export const vfmSuites: CaseSuite[] = [
           }),
           '{漢字|かんじ}',
         ],
-        expect: '[リンク](u){}{漢字|かんじ}‸',
+        expect: '[リンク](u)<!---->{漢字|かんじ}‸',
         doc: 'doc(paragraph(link("リンク"), ruby("漢字")))',
       },
       {
@@ -853,7 +1304,7 @@ export const vfmSuites: CaseSuite[] = [
         given: '`c` ‸{漢字|かんじ}',
         steps: [press('Backspace')],
         // The selection's mark would come between them.
-        expect: '`c`{}{漢字|かんじ}',
+        expect: '`c`<!---->{漢字|かんじ}',
       },
       {
         name: 'ruby whose base ends with a backslash',
@@ -1034,6 +1485,12 @@ export const vfmSuites: CaseSuite[] = [
         steps: ['{漢字|かんじ}'],
         expect: '{漢字|かんじ}‸',
         doc: 'doc(paragraph(ruby("漢字")))',
+      },
+      {
+        name: 'Backspace right after typing a ruby turns it back into what was typed',
+        given: '‸',
+        steps: ['{漢字|かんじ}', press('Backspace')],
+        expect: '\\{漢字\\|かんじ}‸',
       },
       {
         name: 'ruby after text',

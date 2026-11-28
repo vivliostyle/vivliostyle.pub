@@ -1,54 +1,23 @@
 import { useRef, useState } from 'react';
 
-import {
-  formatAttributes,
-  type InlineAttributes,
-  parseAttributes,
-} from '@v/tiptap-extensions';
 import { Input } from '@v/ui/input';
 import { m } from '../../../generated/paraglide/messages';
-import type { EditorMenuPanelProps } from '../../../libs/editor/menu/types';
 import {
-  attributedMarkOf,
-  selectedHeading,
-  setMarkAttributes,
-} from '../../../libs/editor/vfm';
-import { dismissPanel, PanelForm } from './panel-form';
-
-/** The attributes as typed in the panel, without their braces. */
-function attributesText(attributes: unknown): string {
-  if (!attributes || typeof attributes !== 'object') {
-    return '';
-  }
-  return (formatAttributes(attributes as InlineAttributes) ?? '{}').slice(
-    1,
-    -1,
-  );
-}
+  openAttributesForm,
+  openHeadingAttributesForm,
+} from '../../../libs/editor/menu/forms';
+import type { EditorMenuPanelProps } from '../../../libs/editor/menu/types';
+import { PanelForm, settlePanel } from './panel-form';
 
 export function AttributesPanel({ editor, close }: EditorMenuPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [target] = useState(() => attributedMarkOf(editor.state));
-  const [initialText] = useState(() =>
-    attributesText(target?.mark.attrs.attributes),
-  );
+  const [panel] = useState(() => openAttributesForm(editor));
+  const { initialText } = panel;
   const [invalid, setInvalid] = useState(false);
 
   const apply = () => {
-    const text = inputRef.current?.value.trim() ?? '';
-    if (!target || text === initialText) {
-      dismissPanel({ editor, close });
-      return;
-    }
-    const attributes = text ? parseAttributes(`{${text}}`) : null;
-    if (
-      (text && !attributes) ||
-      !setMarkAttributes(editor, target, attributes)
-    ) {
-      setInvalid(true);
-      return;
-    }
-    close();
+    const outcome = panel.apply({ text: inputRef.current?.value ?? '' });
+    settlePanel({ editor, close }, outcome, () => setInvalid(true));
   };
 
   return (
@@ -81,26 +50,13 @@ export function HeadingAttributesPanel({
   close,
 }: EditorMenuPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [initialText] = useState(() =>
-    attributesText(selectedHeading(editor.state)?.attrs.attributes),
-  );
+  const [panel] = useState(() => openHeadingAttributesForm(editor));
+  const { initialText } = panel;
   const [invalid, setInvalid] = useState(false);
 
   const apply = () => {
-    const text = inputRef.current?.value.trim() ?? '';
-    if (text === initialText) {
-      dismissPanel({ editor, close });
-      return;
-    }
-    const attributes = text ? parseAttributes(`{${text}}`) : null;
-    if (
-      (text && !attributes) ||
-      !editor.chain().focus().setHeadingAttributes(attributes).run()
-    ) {
-      setInvalid(true);
-      return;
-    }
-    close();
+    const outcome = panel.apply({ text: inputRef.current?.value ?? '' });
+    settlePanel({ editor, close }, outcome, () => setInvalid(true));
   };
 
   return (

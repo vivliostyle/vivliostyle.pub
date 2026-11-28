@@ -89,6 +89,11 @@ const KNOWN_VIOLATIONS: Record<
     reason:
       'VFM 2 reads no setext heading of more than one line, and an ATX heading cannot hold the line breaks of display math',
   },
+  '本文^[注\\\n]です。': {
+    violations: [{ property: 'error', detail: 'making a heading of block 0' }],
+    reason:
+      'VFM 2 reads no setext heading of more than one line, and the writer writes no hard break of a note in an ATX heading as `<br>`',
+  },
   '本文^[\\\n注\\\n\\\n]です。': {
     violations: [{ property: 'error', detail: 'making a heading of block 0' }],
     reason:

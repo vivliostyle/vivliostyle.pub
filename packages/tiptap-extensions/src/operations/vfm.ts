@@ -2,16 +2,15 @@ import { type Editor, getMarkRange } from '@tiptap/core';
 import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { type EditorState, NodeSelection } from '@tiptap/pm/state';
 
+import { hasDocumentNotation, parseMarkdown } from '../markdown/extension';
 import {
-  findSelectedInline,
-  footnoteIdentifier,
-  hasDocumentNotation,
   type InlineAttributes,
   isAttributeName,
-  isWritableMath,
-  parseMarkdown,
   writableAttributes,
-} from '@v/tiptap-extensions';
+} from '../markdown/notations/vfm/attributes';
+import { findInlineAtCaret } from '../markdown/notations/vfm/commands';
+import { footnoteIdentifier } from '../markdown/notations/vfm/footnote-definitions';
+import { isWritableMath } from '../markdown/notations/vfm/math';
 
 /** The node of one of the types that a node selection selects. */
 export function selectedNodeOf(
@@ -24,9 +23,9 @@ export function selectedNodeOf(
     : null;
 }
 
-/** The ruby the selection is in, or that it is. */
+/** The ruby the selection is in, that it is, or that is next to the caret. */
 export function selectedRuby(state: EditorState): ProseMirrorNode | null {
-  return findSelectedInline(state, 'ruby')?.node ?? null;
+  return findInlineAtCaret(state, 'ruby')?.node ?? null;
 }
 
 /**
@@ -98,9 +97,11 @@ export function attributedMarkOf(state: EditorState): AttributedMark | null {
   if (!$from.parent.isTextblock || $from.parent.type.spec.code) {
     return null;
   }
+  // Right after an element, the caret is where its attributes are written,
+  // though text typed there would not take its mark.
   const marks =
     from === to
-      ? $from.marks()
+      ? (($from.nodeBefore ?? $from.nodeAfter)?.marks ?? [])
       : (state.doc.nodeAt(from)?.marks ?? $from.marks());
   let best: AttributedMark | null = null;
   for (const mark of marks) {
@@ -144,7 +145,6 @@ export function setMarkAttributes(
   const next = mark.type.create({ ...mark.attrs, attributes: written });
   editor
     .chain()
-    .focus()
     .command(({ tr }) => {
       tr.removeMark(from, to, mark).addMark(from, to, next);
       return true;

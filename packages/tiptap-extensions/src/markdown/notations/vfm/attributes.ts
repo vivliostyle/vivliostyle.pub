@@ -1,9 +1,17 @@
-import { Extension } from '@tiptap/core';
-import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Extension, PasteRule } from '@tiptap/core';
+import {
+  type DOMOutputSpec,
+  DOMSerializer,
+  type Mark,
+  type Node as ProseMirrorNode,
+  type Schema,
+} from '@tiptap/pm/model';
+import { Plugin } from '@tiptap/pm/state';
 import type { Extension as FromMarkdownExtension } from 'mdast-util-from-markdown';
 import { codes } from 'micromark-util-symbol';
 import type { Effects, State, TokenizeContext } from 'micromark-util-types';
 
+import { hasDocumentNotation } from '../../extension';
 import type { UnknownMdastNode } from '../../mdast';
 import {
   charOf,
@@ -20,6 +28,7 @@ import {
   type MarkToMarkdown,
   type WriteContext,
 } from '../../notation';
+import { isEscaped, pastedRange } from './input-rules';
 
 /**
  * Attributes of an element, in the order they are written: the id, the
@@ -58,6 +67,11 @@ const ATTRIBUTABLE = new Set([
   'imageReference',
   'footnoteReference',
 ]);
+
+/** Whether VFM would read `{…}` right after the element as its attributes. */
+export function isAttributableMdast(node: UnknownMdastNode): boolean {
+  return ATTRIBUTABLE.has(node.type);
+}
 
 type ScanResult = 'continue' | 'close' | 'fail';
 
@@ -315,7 +329,7 @@ export function isAttributeName(name: string): boolean {
 // editor behaves. The data attributes and classes of the editor's own
 // rendering would make pasted HTML read as its other nodes.
 const RENDERED = /^(?:id|class|lang|dir|title|role|hidden|aria-[a-z-]+)$/;
-const OWN_DATA = /^data-(?:pm|raw|math|mark|type|language|pub)/;
+const OWN_DATA = /^data-(?:pm|raw|math|mark|type|language|vfm|pub)/;
 const OWN_CLASSES = new Set(['footnote-ref', 'footnote', 'math']);
 const RENDERED_BY_ELEMENT: Record<string, ReadonlySet<string>> = {
   img: new Set(['width', 'height']),
@@ -482,7 +496,6 @@ const ATTRIBUTED_TYPES = [
 /**
  * Whether `{` written right after `before`, the markdown before an inline
  * node, would be read as the attributes of what `adjacent` says ends there.
- * `{}` then gives that element no attributes and keeps the braces apart.
  */
 export function takesAttributes(
   before: string | undefined,
@@ -583,6 +596,178 @@ const decorate: MarkDecorator = (previous) => ({
   }),
 });
 
+// The editor renders only some of the attributes, so copied HTML carries
+// them all in an attribute of its own. HTML from elsewhere brings none.
+const COPIED_ATTRIBUTES = 'data-vfm-attributes';
+
+function copiedAttributes(element: HTMLElement): InlineAttributes | null {
+  const json = element.getAttribute(COPIED_ATTRIBUTES);
+  if (!json) {
+    return null;
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !Object.values(value).every((it) => typeof it === 'string')
+  ) {
+    return null;
+  }
+  const attributes = writableAttributes(value as InlineAttributes);
+  return attributes && Object.keys(attributes).length > 0 ? attributes : null;
+}
+
+function withAttribute(
+  spec: DOMOutputSpec,
+  name: string,
+  value: string,
+): DOMOutputSpec {
+  if (Array.isArray(spec)) {
+    const [tag, first, ...rest] = spec as readonly unknown[];
+    return (
+      typeof first === 'object' &&
+      first !== null &&
+      !Array.isArray(first) &&
+      !('nodeType' in first)
+        ? [tag, { ...first, [name]: value }, ...rest]
+        : [tag, { [name]: value }, ...spec.slice(1)]
+    ) as DOMOutputSpec;
+  }
+  const dom = typeof spec === 'object' && 'dom' in spec ? spec.dom : spec;
+  if (typeof dom === 'object' && 'setAttribute' in dom) {
+    dom.setAttribute(name, value);
+  }
+  return spec;
+}
+
+function clipboardSerializer(schema: Schema): DOMSerializer {
+  const base = DOMSerializer.fromSchema(schema);
+  const copied = (item: Mark | ProseMirrorNode, spec: DOMOutputSpec) => {
+    const { attributes } = item.attrs;
+    return attributes && typeof attributes === 'object'
+      ? withAttribute(spec, COPIED_ATTRIBUTES, JSON.stringify(attributes))
+      : spec;
+  };
+  const nodes = { ...base.nodes };
+  const marks = { ...base.marks };
+  for (const type of ATTRIBUTED_TYPES) {
+    const node = base.nodes[type];
+    const mark = base.marks[type];
+    if (node) {
+      nodes[type] = (it) => copied(it, node(it));
+    }
+    if (mark) {
+      marks[type] = (it, inline) => copied(it, mark(it, inline));
+    }
+  }
+  return new DOMSerializer(nodes, marks);
+}
+
+/**
+ * The element that pasted `{…}` at `pos` would be read as the attributes
+ * of: an attributed node or mark ending right before it that has none yet.
+ * Of marks ending there, the one that starts first, as its element holds
+ * the others.
+ */
+function attributeTarget(
+  doc: ProseMirrorNode,
+  pos: number,
+):
+  | { kind: 'node'; pos: number; node: ProseMirrorNode }
+  | { kind: 'mark'; from: number; mark: Mark }
+  | null {
+  const $pos = doc.resolve(pos);
+  const before = $pos.nodeBefore;
+  if (!before) {
+    return null;
+  }
+  if (ATTRIBUTED_NODES.includes(before.type.name)) {
+    return written(before)
+      ? null
+      : { kind: 'node', pos: pos - before.nodeSize, node: before };
+  }
+  const after = $pos.nodeAfter?.marks ?? [];
+  let found: { kind: 'mark'; from: number; mark: Mark } | null = null;
+  for (const mark of before.marks) {
+    if (
+      !ATTRIBUTED_TYPES.includes(mark.type.name) ||
+      mark.isInSet(after) ||
+      written(mark)
+    ) {
+      continue;
+    }
+    let from = pos;
+    for (let index = $pos.index() - 1; index >= 0; index--) {
+      const child = $pos.parent.child(index);
+      if (!mark.isInSet(child.marks)) {
+        break;
+      }
+      from -= child.nodeSize;
+    }
+    if (!found || from < found.from) {
+      found = { kind: 'mark', from, mark };
+    }
+  }
+  return found;
+}
+
+/**
+ * Pasted `{…}` right after an element that can have attributes becomes its
+ * attributes, as markdown reads it. The rules of the element's own syntax
+ * come first, so the element is there by the time this one runs.
+ */
+function attributesPasteRule(enabled: () => boolean): PasteRule {
+  // A handler that returns null undoes what every rule did to the paste.
+  return new PasteRule({
+    find: /\{[^{}\n\r]*\}/g,
+    handler: ({ state, range: given, match }) => {
+      if (
+        !enabled() ||
+        (match.input !== undefined &&
+          match.index !== undefined &&
+          isEscaped(match.input, match.index))
+      ) {
+        return;
+      }
+      const attributes = parseAttributes(match[0]);
+      const range = attributes && pastedRange(state, given, match);
+      if (!attributes || !range) {
+        return;
+      }
+      const target = attributeTarget(state.doc, range.from);
+      if (!target) {
+        return;
+      }
+      const { tr } = state;
+      tr.delete(range.from, range.to);
+      // `{}` gives none.
+      if (Object.keys(attributes).length === 0) {
+        return;
+      }
+      if (target.kind === 'node') {
+        tr.setNodeMarkup(target.pos, undefined, {
+          ...target.node.attrs,
+          attributes,
+        });
+      } else {
+        const { from, mark } = target;
+        tr.removeMark(from, range.from, mark);
+        tr.addMark(
+          from,
+          range.from,
+          mark.type.create({ ...mark.attrs, attributes }),
+        );
+      }
+    },
+  });
+}
+
 /** Keeps the attributes on the marks and nodes that can have them. */
 export const InlineAttributesExtension = Extension.create({
   name: 'inlineAttributes',
@@ -591,7 +776,7 @@ export const InlineAttributesExtension = Extension.create({
     const attributes = (element?: string) => ({
       attributes: {
         default: null,
-        parseHTML: () => null,
+        parseHTML: copiedAttributes,
         renderHTML: (attrs: Record<string, unknown>) =>
           renderedAttributes(attrs.attributes, element),
       },
@@ -606,12 +791,35 @@ export const InlineAttributesExtension = Extension.create({
       { types: ['image', 'inlineImage'], attributes: attributes('img') },
     ];
   },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: { clipboardSerializer: clipboardSerializer(this.editor.schema) },
+      }),
+    ];
+  },
+});
+
+// The paste rules of other extensions have to make the element first, and
+// Tiptap runs the plugins of a lower priority later.
+const InlineAttributesPasteRule = Extension.create({
+  name: 'inlineAttributesPasteRule',
+  priority: 99,
+
+  addPasteRules() {
+    return [
+      attributesPasteRule(() =>
+        hasDocumentNotation(this.editor, 'inlineAttributes'),
+      ),
+    ];
+  },
 });
 
 export const inlineAttributesNotation = defineNotation({
   name: 'inlineAttributes',
   version: 1,
-  extensions: [InlineAttributesExtension],
+  extensions: [InlineAttributesExtension, InlineAttributesPasteRule],
   remarkPlugins: [
     syntaxPlugin(
       {

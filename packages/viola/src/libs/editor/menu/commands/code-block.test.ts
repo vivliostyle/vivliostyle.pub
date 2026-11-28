@@ -52,7 +52,7 @@ const vfm = VFM({ partial: true });
 const render = (markdown: string) => String(vfm.processSync(markdown));
 
 describe('code-block.info', () => {
-  it('shows the language of the code block holding the selection', () => {
+  it('shows the info string of the code block holding the selection', () => {
     const editor = createEditor(
       'a\n\n```js:a.js title=x\nb\n```\n\n```\nc\n```',
     );
@@ -62,7 +62,7 @@ describe('code-block.info', () => {
     expect(info.isVisible?.(editor)).toBe(false);
     caretIn(editor, 1);
     expect(info.isVisible?.(editor)).toBe(true);
-    expect(info.value?.(editor)).toBe('js');
+    expect(info.value?.(editor)).toBe('js:a.js title=x');
     caretIn(editor, 2);
     expect(info.value?.(editor)).toBe(
       m.editor_command_code_block_info_plain_text(),

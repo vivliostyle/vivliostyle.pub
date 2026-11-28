@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { getMarkdown, PubExtensions } from '@v/tiptap-extensions';
+import { getMarkdown, PubExtensions } from '../index';
 import {
   attributedMarkOf,
   isMathSource,
@@ -76,6 +76,12 @@ describe('selected VFM nodes', () => {
     expect(selectedRuby(editor.state)?.attrs.rubyText).toBe('かんじ');
   });
 
+  it('finds a ruby of one character right before the caret', () => {
+    const editor = load('a{漢|かん}b');
+    selectText(editor, 'b', 0);
+    expect(selectedRuby(editor.state)?.attrs.rubyText).toBe('かん');
+  });
+
   it('finds selected math', () => {
     const editor = load('a $x$ b');
     editor.view.dispatch(
@@ -89,6 +95,12 @@ describe('attributes of the selected element', () => {
   it('are those of the mark that reaches furthest', () => {
     const editor = load('**a *b* c**{.x}');
     selectText(editor, 'b');
+    expect(attributedMarkOf(editor.state)?.mark.type.name).toBe('bold');
+  });
+
+  it('are those of the element right before the caret', () => {
+    const editor = load('a **bold** c');
+    selectText(editor, ' c', 0);
     expect(attributedMarkOf(editor.state)?.mark.type.name).toBe('bold');
   });
 

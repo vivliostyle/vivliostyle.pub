@@ -326,8 +326,8 @@ describe('saving keeps what the document means', () => {
     const md = '# A *b* _c_\n\n[ref]: http://ex.com\nSetext\n===\n\nlast _x_\n';
     const editor = load(md);
     expect(getMarkdown(editor)).toBe(md);
-    appendTo(editor, 'last', 'Z');
-    expect(getMarkdown(editor)).toBe(md.replace('last _x_', 'last _xZ_'));
+    appendTo(editor, 'last', ' Z');
+    expect(getMarkdown(editor)).toBe(md.replace('last _x_', 'last _x_ Z'));
   });
 
   it.each([
@@ -435,6 +435,26 @@ describe('saving keeps what the document means', () => {
     const editor = load(md);
     appendTo(editor, 'end', 'Z');
     expect(getMarkdown(editor)).toBe(`${md}Z`);
+  });
+
+  it.each([
+    ['https://a.jp', 'https://a.jp'],
+    ['http://www.a.jp', 'www.a.jp'],
+    ['mailto:u@a.jp', 'u@a.jp'],
+  ])('writes bare text that GFM links to %s next to a link to it', (href, text) => {
+    const editor = load('');
+    const { schema } = editor.state;
+    const link = schema.marks.link.create({ href });
+    const doc = schema.topNodeType.create(null, [
+      schema.nodes.paragraph.create(null, [
+        schema.text('a ', [link]),
+        schema.text(`${text} `),
+        schema.text('b', [link]),
+      ]),
+    ]);
+    expect(getMarkdown(editor, { doc, baseline: '' })).toBe(
+      `[a ](${href})${text} [b](${href})`,
+    );
   });
 
   it('does not save what cannot be written', () => {
@@ -565,6 +585,37 @@ describe('saving what an edit can leave in a paragraph', () => {
     );
     expect(savesAsDocument(editor)).toBe('text[\n](u)**[Se](u)te**\n');
   });
+
+  it.each([
+    ['a\\@b', '[x](a\\\\@b)'],
+    ['a\\b', '[x](a\\b)'],
+    ['?a&amp;b', '[x](?a\\&amp;b)'],
+    ['?a&b', '[x](?a&b)'],
+    ['a b\\(', '[x](<a b\\\\(>)'],
+  ])('writes the link destination %j as it reads back', (href, expected) => {
+    const editor = load('text\n');
+    const { schema } = editor.state;
+    editor.view.dispatch(
+      editor.state.tr.insert(
+        5,
+        schema.text('x', [schema.marks.link.create({ href })]),
+      ),
+    );
+    expect(savesAsDocument(editor)).toBe(`text${expected}\n`);
+  });
+
+  it('writes a link to a URL whose domain has no dot in brackets', () => {
+    const editor = load('a b\n');
+    const { schema } = editor.state;
+    const href = 'https://example';
+    editor.view.dispatch(
+      editor.state.tr.insert(3, [
+        schema.text(href, [schema.marks.link.create({ href })]),
+        schema.text(' '),
+      ]),
+    );
+    expect(savesAsDocument(editor)).toBe(`a [${href}](${href}) b\n`);
+  });
 });
 
 describe('what the document records', () => {
@@ -660,13 +711,38 @@ describe('documents made with an earlier version of GFM', () => {
     setMarkdownBaseline(editor, 'a ~b~ c\n\nedit\n');
     setDocumentNotations(
       editor,
-      currentNotations(editor).replace('gfm@2', 'gfm@1'),
+      currentNotations(editor).replace(/gfm@\d+/, 'gfm@1'),
     );
     appendTo(editor, 'edit', 'ed');
     expect(getMarkdownWithResult(editor)).toEqual({
       markdown: 'a ~b~ c\n\nedited\n',
       strategy: 'reused',
     });
+  });
+
+  it('keep a URL whose domain has no dot as a link written bare', () => {
+    const editor = load('');
+    const { schema } = editor.state;
+    const link = schema.marks.link.create({ href: 'https://example' });
+    editor.commands.setContent(
+      schema.topNodeType
+        .create(null, [
+          schema.nodes.paragraph.create(null, [
+            schema.text('a '),
+            schema.text('https://example', [link]),
+            schema.text(' c'),
+          ]),
+          schema.nodes.paragraph.create(null, schema.text('edit')),
+        ])
+        .toJSON(),
+    );
+    setMarkdownBaseline(editor, 'a https://example c\n\nedit\n');
+    setDocumentNotations(
+      editor,
+      currentNotations(editor).replace(/gfm@\d+/, 'gfm@2'),
+    );
+    appendTo(editor, 'example c', 'd');
+    expect(getMarkdown(editor)).toBe('a https://example cd\n\nedit\n');
   });
 });
 
@@ -761,7 +837,7 @@ describe('declared HTML elements', () => {
       'doc(sideBox(paragraph(bold("側注"))), paragraph("after"))',
     );
     appendTo(editor, '側注', '!');
-    expect(getMarkdown(editor)).toBe(markdown.replace('側注', '側注!'));
+    expect(getMarkdown(editor)).toBe(markdown.replace('**側注**', '**側注**!'));
   });
 
   // As a definition of the user's could come, from data.

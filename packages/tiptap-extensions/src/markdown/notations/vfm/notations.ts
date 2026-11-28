@@ -23,12 +23,18 @@ export interface VfmSyntax extends FootnoteOptions {
    * written, as VFM 2 reads it. CommonMark, and VFM after 2, read its text.
    */
   imageAltSource: boolean;
+  /**
+   * A URL or a `www.` address in text is a link only where its domain has a
+   * dot, as VFM 2 reads it. GFM, as micromark reads it, links any domain.
+   */
+  dottedAutolinkDomains: boolean;
 }
 
 /** VFM 2.7, as `@vivliostyle/vfm` 2.7 reads markdown. */
 export const VFM_2_SYNTAX: VfmSyntax = {
   singleTildeStrikethrough: false,
   imageAltSource: true,
+  dottedAutolinkDomains: true,
   undefinedReferences: true,
   emptyInlineNotes: true,
 };

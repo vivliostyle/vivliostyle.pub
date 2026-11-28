@@ -6,6 +6,7 @@ import {
 } from '@tiptap/pm/model';
 import { Plugin, type Transaction } from '@tiptap/pm/state';
 
+import { withoutInclusiveMark } from '../typed-marks';
 import { changedNodes, isLoading, isRemote, markLoading } from './changes';
 import type { NotationDefinition } from './notation';
 import { RAW_INLINE, rawBlockElements } from './parse';
@@ -612,9 +613,9 @@ export const PubMarkdown = Extension.create<
 
   addExtensions() {
     checkNames(this.options.notations);
-    return this.options.notations.flatMap(
-      (notation) => notation.extensions ?? [],
-    );
+    return this.options.notations
+      .flatMap((notation) => notation.extensions ?? [])
+      .map(withoutInclusiveMark);
   },
 
   addProseMirrorPlugins() {
