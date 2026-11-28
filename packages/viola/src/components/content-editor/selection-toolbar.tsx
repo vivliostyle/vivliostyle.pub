@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { EditorState, Selection } from '@tiptap/pm/state';
-import { AllSelection, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { PluginKey } from '@tiptap/pm/state';
 import { useCurrentEditor, useEditorState } from '@tiptap/react';
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus';
 import type React from 'react';
@@ -25,6 +25,7 @@ import {
 } from '../../libs/editor/menu/config';
 import { runEditorMenuCommand } from '../../libs/editor/menu/registry';
 import { formatShortcut } from '../../libs/editor/menu/shortcut';
+import { hasToolbarSelection } from '../../libs/editor/menu/toolbar';
 import { triggerMenuState } from '../../libs/editor/menu/trigger-state';
 import type {
   EditorMenuCommand,
@@ -43,17 +44,6 @@ function sendToolbarMeta(
   editor.view.dispatch(
     editor.state.tr.setMeta(selectionToolbarPluginKey, meta),
   );
-}
-
-function hasTextSelection(state: EditorState): boolean {
-  const { selection } = state;
-  if (
-    selection.empty ||
-    !(selection instanceof TextSelection || selection instanceof AllSelection)
-  ) {
-    return false;
-  }
-  return state.doc.textBetween(selection.from, selection.to).length > 0;
 }
 
 function commandTitle(command: EditorMenuCommand): string {
@@ -105,7 +95,7 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
         !pointerDownRef.current &&
         !dismissedRef.current &&
         triggerMenuState.session?.editor !== target &&
-        hasTextSelection(state) &&
+        hasToolbarSelection(state) &&
         filterVisibleEntries(entriesRef.current, target).length > 0
       );
     },
@@ -451,7 +441,12 @@ function ToolbarButton({
       // described by its title.
       aria-label={value === undefined ? label : undefined}
       aria-pressed={command.panel ? undefined : active}
-      title={commandTitle(command)}
+      // The value is truncated to fit the toolbar.
+      title={
+        value === undefined
+          ? commandTitle(command)
+          : `${commandTitle(command)}\n${value}`
+      }
       disabled={!enabled}
       // Keeps the editor focused so the selection survives the click.
       onMouseDown={(event) => event.preventDefault()}

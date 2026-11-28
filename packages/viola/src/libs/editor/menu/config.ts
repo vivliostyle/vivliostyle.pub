@@ -23,6 +23,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
           'block.heading-1',
           'block.heading-2',
           'block.heading-3',
+          'block.heading-4',
           'block.blockquote',
           'block.bullet-list',
           'block.ordered-list',
@@ -38,6 +39,11 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
       'format.code',
       { type: 'separator' },
       'format.link',
+      'format.ruby',
+      'format.footnote',
+      'format.attributes',
+      'math.edit',
+      'footnote-reference.edit',
     ],
   },
   triggers: [
@@ -54,6 +60,7 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
             'block.heading-1',
             'block.heading-2',
             'block.heading-3',
+            'block.heading-4',
           ],
         },
         {
@@ -68,7 +75,14 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
         {
           type: 'group',
           id: 'insert',
-          items: ['block.code-block', 'insert.horizontal-rule', 'insert.image'],
+          items: [
+            'block.code-block',
+            'insert.horizontal-rule',
+            'insert.image',
+            'insert.link',
+            'insert.ruby',
+            'insert.math',
+          ],
         },
       ],
     },
