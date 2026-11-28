@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { RemoveFormattingIcon } from '@v/ui/icon';
+import { RemoveRubyIcon } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
 import { m } from '../../../generated/paraglide/messages';
 import { openRubyForm } from '../../../libs/editor/menu/forms';
@@ -42,7 +42,7 @@ export function RubyPanel({ editor, close }: EditorMenuPanelProps) {
       actions={
         hasRuby && (
           <PanelButton label={m.ruby_panel_remove_aria()} onClick={remove}>
-            <RemoveFormattingIcon />
+            <RemoveRubyIcon />
           </PanelButton>
         )
       }
