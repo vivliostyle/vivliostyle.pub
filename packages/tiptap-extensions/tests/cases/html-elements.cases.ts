@@ -140,9 +140,9 @@ export const htmlElementSuites: CaseSuite[] = [
       },
       {
         name: 'typing in a note changes the note alone',
-        given: '前の文。本文<span class="footnote">注‸</span>です',
-        steps: ['の内容'],
-        expect: '前の文。本文<span class="footnote">注の内容‸</span>です',
+        given: '前の文。本文<span class="footnote">注の‸容</span>です',
+        steps: ['内'],
+        expect: '前の文。本文<span class="footnote">注の内‸容</span>です',
       },
       {
         name: 'typing after a note keeps it as written',
@@ -158,7 +158,7 @@ export const htmlElementSuites: CaseSuite[] = [
             editor.commands.setHtmlElement('htmlFootnote'),
           ),
         ],
-        expect: '本文‸<span class="footnote">注の内容</span>‸です',
+        expect: '本文<span class="footnote">‸注の内容‸</span>です',
       },
       {
         name: 'inserting a note',
@@ -604,9 +604,9 @@ export const htmlElementSuites: CaseSuite[] = [
       },
       {
         name: 'editing a note keeps its tags as written',
-        given: "a<SPAN CLASS='x footnote' hidden id=n>注‸</SPAN>b",
-        steps: ['の内容'],
-        expect: "a<SPAN CLASS='x footnote' hidden id=n>注の内容‸</SPAN>b",
+        given: "a<SPAN CLASS='x footnote' hidden id=n>注の‸容</SPAN>b",
+        steps: ['内'],
+        expect: "a<SPAN CLASS='x footnote' hidden id=n>注の内‸容</SPAN>b",
       },
       {
         name: 'editing a block keeps its tags and blank lines as written',
@@ -623,15 +623,16 @@ export const htmlElementSuites: CaseSuite[] = [
       },
       {
         name: 'editing a mark keeps its tags as written',
-        given: "<span class='tcy' data-k=v>1‸</span>月",
+        given: "<span class='tcy' data-k=v>1‸3</span>月",
         steps: ['2'],
-        expect: "<span class='tcy' data-k=v>12</span>‸月",
+        expect: "<span class='tcy' data-k=v>12‸3</span>月",
       },
       {
         name: 'editing an element inside a note keeps the tags of both',
-        given: "a<span class='footnote'>x <span class='tcy'>1‸</span></span>",
+        given: "a<span class='footnote'>x <span class='tcy'>1‸3</span></span>",
         steps: ['2'],
-        expect: "a<span class='footnote'>x <span class='tcy'>12</span>‸</span>",
+        expect:
+          "a<span class='footnote'>x <span class='tcy'>12‸3</span></span>",
       },
       {
         name: 'a reference without a semicolon keeps the caption raw',
@@ -648,11 +649,11 @@ export const htmlElementSuites: CaseSuite[] = [
       {
         name: 'a mark inside one of its type is raw',
         given:
-          '<span class="sesame" id="o">a<span class="sesame" id="i">b</span>c‸</span>',
+          '<span class="sesame" id="o">a<span class="sesame" id="i">b</span>c‸e</span>',
         steps: ['d'],
         expect:
-          '<span class="sesame" id="o">a<span class="sesame" id="i">b</span>cd</span>‸',
-        doc: 'doc(paragraph(sesame("a"), sesame(rawInline("<span class=\\"sesame\\" id=\\"i\\">")), sesame("b"), sesame(rawInline("</span>")), sesame("cd")))',
+          '<span class="sesame" id="o">a<span class="sesame" id="i">b</span>cd‸e</span>',
+        doc: 'doc(paragraph(sesame("a"), sesame(rawInline("<span class=\\"sesame\\" id=\\"i\\">")), sesame("b"), sesame(rawInline("</span>")), sesame("cde")))',
       },
       {
         name: 'combined text inside combined text is kept',
