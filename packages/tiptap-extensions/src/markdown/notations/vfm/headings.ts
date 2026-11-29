@@ -1,6 +1,7 @@
 import { Extension, InputRule, Node } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import {
+  type EditorState,
   Plugin,
   PluginKey,
   TextSelection,
@@ -832,7 +833,66 @@ function sectionEndDecorations(doc: ProseMirrorNode): DecorationSet {
       ),
     );
   }
+  // The closing sequence is no text of the heading, but has to be seen to be
+  // taken off.
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'heading') {
+      return true;
+    }
+    const closing = closingOf(node).trim();
+    if (closing) {
+      decorations.push(
+        Decoration.node(pos, pos + node.nodeSize, {
+          'data-closing-sequence': closing,
+        }),
+      );
+    }
+    return false;
+  });
   return DecorationSet.create(doc, decorations);
+}
+
+/**
+ * The heading at the caret with the hashes that end it, after whitespace or
+ * alone, made its closing sequence, as long as its level at least so that it
+ * opens no section; or null where they would be none.
+ */
+function closedHeading(
+  state: EditorState,
+): { from: number; to: number; heading: ProseMirrorNode } | null {
+  const { $from, empty } = state.selection;
+  const heading = $from.parent;
+  const last = heading.lastChild;
+  if (
+    !empty ||
+    heading.type.name !== 'heading' ||
+    heading.attrs.closingSequence ||
+    $from.parentOffset !== heading.content.size ||
+    !last?.isText ||
+    last.marks.length > 0
+  ) {
+    return null;
+  }
+  const text = last.text ?? '';
+  const match = text.match(/(^|[ \t]+)(#+)[ \t]*$/);
+  if (!match || (match[1] === '' && heading.childCount > 1)) {
+    return null;
+  }
+  const level = Number(heading.attrs.level) || 1;
+  const to = $from.pos;
+  const from = to - (text.length - (match.index ?? 0));
+  const content = heading.content.cut(0, heading.content.size - (to - from));
+  const closed = heading.type.create(
+    {
+      ...heading.attrs,
+      closingSequence: ` ${'#'.repeat(Math.max(level, match[2]?.length ?? 0))}`,
+    },
+    content,
+    heading.marks,
+  );
+  // Attributes that would go on the next line without the hashes would make
+  // VFM drop the closing sequence.
+  return closingOf(closed) ? { from, to, heading: closed } : null;
 }
 
 export const SectionEnd = Node.create({
@@ -878,11 +938,28 @@ export const SectionEnd = Node.create({
     };
   },
 
-  // A paragraph of hashes alone is the line, as Enter ends it.
+  // A paragraph of hashes alone is the line, as Enter ends it. Hashes that
+  // end a heading become its closing sequence then, and Backspace at its end
+  // makes them text again.
   addKeyboardShortcuts() {
     return {
       Enter: () => {
-        const { state } = this.editor;
+        const { state, view } = this.editor;
+        if (!hasDocumentNotation(this.editor, this.name)) {
+          return false;
+        }
+        const closed = closedHeading(state);
+        if (closed) {
+          const { $from } = state.selection;
+          view.dispatch(
+            state.tr
+              .delete(closed.from, closed.to)
+              .setNodeMarkup($from.before(), undefined, closed.heading.attrs),
+          );
+          // Enter goes on to what it does at the end of any heading, which
+          // depends on what the heading is in.
+          return false;
+        }
         const { $from, empty } = state.selection;
         const text = $from.parent.textContent;
         if (
@@ -890,8 +967,7 @@ export const SectionEnd = Node.create({
           $from.parent.type.name !== 'paragraph' ||
           $from.parentOffset !== $from.parent.content.size ||
           !/^#{1,6}$/.test(text) ||
-          text.length !== $from.parent.content.size ||
-          !hasDocumentNotation(this.editor, this.name)
+          text.length !== $from.parent.content.size
         ) {
           return false;
         }
@@ -910,6 +986,33 @@ export const SectionEnd = Node.create({
           }
           return true;
         });
+      },
+      Backspace: () => {
+        const { state, view } = this.editor;
+        const { $from, empty } = state.selection;
+        const heading = $from.parent;
+        if (
+          !empty ||
+          heading.type.name !== 'heading' ||
+          !closingOf(heading) ||
+          $from.parentOffset !== heading.content.size ||
+          !hasDocumentNotation(this.editor, this.name)
+        ) {
+          return false;
+        }
+        view.dispatch(
+          state.tr
+            .setNodeMarkup($from.before(), undefined, {
+              ...heading.attrs,
+              closingSequence: null,
+            })
+            .insertText(
+              heading.content.size > 0
+                ? closingOf(heading).trimEnd()
+                : closingOf(heading).trim(),
+            ),
+        );
+        return true;
       },
     };
   },

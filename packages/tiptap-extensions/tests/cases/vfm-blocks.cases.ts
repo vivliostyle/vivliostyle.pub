@@ -602,6 +602,88 @@ export const vfmBlockSuites: CaseSuite[] = [
     ],
   },
   {
+    title: 'VFM closing sequences',
+    cases: [
+      {
+        name: 'Enter after hashes that end a heading',
+        given: '## 見出し‸',
+        steps: [' ##', press('Enter'), 'x'],
+        expect: '## 見出し ##\n\nx‸',
+        json: [
+          { type: 'heading', attrs: { closingSequence: ' ##' } },
+          { type: 'paragraph' },
+        ],
+      },
+      {
+        name: 'as long as the level, to open no section',
+        given: '### 見出し‸',
+        steps: [' #', press('Enter'), 'x'],
+        expect: '### 見出し ###\n\nx‸',
+      },
+      {
+        name: 'longer than the level as typed',
+        given: '# 見出し‸',
+        steps: [' ###', press('Enter')],
+        expect: '# 見出し ###',
+      },
+      {
+        name: 'none of hashes right after the text',
+        given: '## 見出し‸',
+        steps: ['##', press('Enter'), 'x'],
+        expect: '## 見出し##\n\nx‸',
+      },
+      {
+        name: 'none of hashes in code',
+        given: '## a `##`‸',
+        steps: [press('Enter'), 'x'],
+        expect: '## a `##`\n\nx‸',
+      },
+      {
+        name: 'none with the caret before the end',
+        given: '## a‸b',
+        steps: [' ##', press('Enter')],
+        expect: '## a #\\#\n\n## ‸b',
+      },
+      {
+        name: 'after attributes',
+        given: '## D‸ {#x}',
+        steps: [' ##', press('Enter'), 'x'],
+        expect: '## D {#x} ##\n\nx‸',
+      },
+      {
+        name: 'in a list',
+        given: '- ## A‸',
+        steps: [' ##', press('Enter'), 'x'],
+        expect: '- ## A ##\n\n  x‸',
+      },
+      {
+        name: 'none in a document recorded before them',
+        given: '## A‸',
+        steps: [recordInlineEra, ' ##', press('Enter'), 'x'],
+        expect: '## A #\\#\n\nx‸',
+      },
+      {
+        name: 'Backspace makes it text again',
+        given: '## D‸ ##',
+        steps: [press('Backspace')],
+        // The caret mark would hide the escape before it.
+        expect: '## D #\\#',
+        json: [{ type: 'heading', attrs: { closingSequence: null } }],
+      },
+      {
+        name: 'Backspace in an empty heading',
+        given: '## ##\n\n‸x',
+        steps: [
+          run('put the caret in the heading', (editor) => {
+            editor.commands.setTextSelection(1);
+          }),
+          press('Backspace'),
+        ],
+        expect: '## \\#\\#\n\nx',
+      },
+    ],
+  },
+  {
     title: 'VFM footnote definitions',
     cases: [
       { name: 'a definition', given: '本文[^1]\n\n[^1]: 注の本文' },

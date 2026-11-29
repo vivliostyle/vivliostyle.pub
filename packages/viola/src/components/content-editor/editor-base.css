@@ -86,6 +86,11 @@
     content: var(--content-editor-section-end-nothing);
   }
 
+  & [data-closing-sequence]::after {
+    color: var(--muted-foreground);
+    content: " " attr(data-closing-sequence);
+  }
+
   /* VFM collects definitions at the end; one is edited where it is written. */
   & .footnote-definition {
     border-inline-start: 2px solid var(--border);
