@@ -14,6 +14,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -39,6 +40,7 @@ import { createObjectUrlImageSaver } from '../../../../libs/editor/image-saver';
 import { insertImageFiles } from '../../../../libs/editor/insert-image';
 import { temmlTypesetter } from '../../../../libs/editor/math-typesetter';
 import { createEditorMenuExtensions } from '../../../../libs/editor/menu/extensions';
+import { setEditorCss } from '../../../../libs/editor/styled-elements';
 
 type AstTabType = 'tree' | 'html' | 'json';
 
@@ -134,6 +136,10 @@ export function RichEditorPane() {
     context.onEditorAstChange?.(editor.getJSON());
     context.onEditorHtmlChange?.(editor.getHTML());
   }, [context.markdown]);
+
+  useLayoutEffect(() => {
+    setEditorCss(editor, context.css);
+  }, [editor, context.css]);
 
   return (
     <EditorContext.Provider value={{ editor }}>

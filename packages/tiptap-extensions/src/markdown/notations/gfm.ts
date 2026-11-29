@@ -3,9 +3,9 @@ import { Underline } from '@tiptap/extension-underline';
 import type { Mark } from '@tiptap/pm/model';
 import remarkGfm from 'remark-gfm';
 
+import { declareNotation } from '../declare';
 import type { MdastNodeOf } from '../mdast';
 import {
-  declareNotation,
   defineNotation,
   type NotationDefinition,
   type ParseContext,

@@ -1,6 +1,10 @@
 import type { Editor } from '@tiptap/core';
 
-import { findSelectedInline, hasDocumentNotation } from '@v/tiptap-extensions';
+import {
+  CROSS_REFERENCE,
+  findSelectedInline,
+  hasDocumentNotation,
+} from '@v/tiptap-extensions';
 import {
   attributedMarkOf,
   sectionLevelAt,
@@ -37,7 +41,8 @@ import { isInCodeBlock, splitKeywords } from './utils';
 const isTextSelection = (editor: Editor) =>
   !isInCodeBlock(editor) &&
   !selectedNodeOf(editor.state, 'math') &&
-  !selectedNodeOf(editor.state, 'footnoteReference');
+  !selectedNodeOf(editor.state, 'footnoteReference') &&
+  !selectedNodeOf(editor.state, CROSS_REFERENCE);
 
 registerEditorMenuCommand({
   id: 'insert.ruby',
