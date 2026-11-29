@@ -7,12 +7,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasDocumentNotation } from '@v/tiptap-extensions';
 import { Button } from '@v/ui/button';
 import { Trash2 } from '@v/ui/icon';
-import { Input } from '@v/ui/input';
 import { m } from '../../generated/paraglide/messages';
 import { useContainerRelativeRect } from '../../hooks/use-container-relative-rect';
+import { useElementWidth } from '../../hooks/use-element-width';
 import { openImageAttributesForm } from '../../libs/editor/menu/forms';
+import { FittingInput } from './fitting-input';
 
 const IMAGE_TOOLBAR_OFFSET_VAR = '--image-toolbar-offset';
+const IMAGE_TOOLBAR_EDGE_MARGIN = 8;
 
 interface ImageState {
   from: number;
@@ -91,6 +93,11 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
     return dom instanceof HTMLElement ? dom : null;
   }, [editor, state]);
   const rect = useContainerRelativeRect(containerRef, imageDom);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  useEffect(() => setContainer(containerRef.current), [containerRef]);
+  const containerWidth = useElementWidth(container);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const toolbarWidth = useElementWidth(toolbar);
 
   const initialAttributes = useMemo(
     () => (editor && state ? openImageAttributesForm(editor).initialText : ''),
@@ -152,6 +159,22 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
     return null;
   }
 
+  // Centred below the image, but kept inside the pane, which a small image
+  // near its edge or a narrow pane would push the toolbar out of.
+  const maxWidth = containerWidth
+    ? Math.max(containerWidth - 2 * IMAGE_TOOLBAR_EDGE_MARGIN, 0)
+    : undefined;
+  const width = Math.min(toolbarWidth, maxWidth ?? toolbarWidth);
+  const left = Math.max(
+    IMAGE_TOOLBAR_EDGE_MARGIN,
+    Math.min(
+      rect.left + (rect.width - width) / 2,
+      (containerWidth || Number.POSITIVE_INFINITY) -
+        IMAGE_TOOLBAR_EDGE_MARGIN -
+        width,
+    ),
+  );
+
   return (
     <div
       style={
@@ -162,7 +185,6 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
           width: rect.width,
           pointerEvents: 'none',
           zIndex: 50,
-          textAlign: 'center',
           [IMAGE_TOOLBAR_OFFSET_VAR]: '4px',
         } as React.CSSProperties
       }
@@ -173,18 +195,21 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
       {/* Sticky toolbar sticks to the viewport bottom while the image is
           partially scrolled past, then settles back below the image. */}
       <div
+        ref={setToolbar}
         role="toolbar"
         aria-label={m.image_toolbar_aria()}
         style={{
           position: 'sticky',
           bottom: `var(${IMAGE_TOOLBAR_OFFSET_VAR})`,
           marginTop: `var(${IMAGE_TOOLBAR_OFFSET_VAR})`,
+          marginLeft: left - rect.left,
+          maxWidth,
           pointerEvents: 'auto',
         }}
-        className="inline-flex w-72 flex-col gap-1 rounded-md border bg-popover p-1 shadow-md"
+        className="flex w-max flex-col gap-1 rounded-md border bg-popover p-1 shadow-md"
       >
-        <div className="flex items-center gap-1">
-          <Input
+        <div className="flex flex-wrap items-center gap-1">
+          <FittingInput
             key={`alt-${state.from}-${state.to}`}
             ref={altInputRef}
             defaultValue={state.alt}
@@ -194,18 +219,40 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
                 ? m.image_toolbar_alt_placeholder()
                 : m.image_toolbar_inline_alt_placeholder()
             }
-            className="h-7 min-w-0 flex-1"
             aria-label={
               state.type === 'image'
                 ? m.image_toolbar_alt_aria()
                 : m.image_toolbar_inline_alt_aria()
             }
           />
+          <FittingInput
+            key={`src-${state.from}-${state.to}`}
+            ref={srcInputRef}
+            defaultValue={state.src}
+            onBlur={() => handleBlur('src')}
+            placeholder={m.image_toolbar_src_placeholder()}
+            aria-label={m.image_toolbar_src_aria()}
+          />
+          <FittingInput
+            key={`attributes-${state.from}-${state.to}`}
+            ref={attributesInputRef}
+            defaultValue={initialAttributes}
+            onBlur={handleAttributesBlur}
+            onChange={() => setAttributesInvalid(false)}
+            placeholder={m.image_toolbar_attributes_placeholder()}
+            className="font-mono"
+            aria-label={m.image_toolbar_attributes_aria()}
+            title={m.image_toolbar_attributes_hint()}
+            aria-invalid={attributesInvalid}
+            disabled={!hasDocumentNotation(editor, 'inlineAttributes')}
+            spellCheck={false}
+            autoComplete="off"
+          />
           <Button
             type="button"
             size="icon"
             variant="destructive"
-            className="h-7 w-7"
+            className="h-7 w-7 shrink-0"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleDelete}
             aria-label={m.image_toolbar_delete_aria()}
@@ -213,29 +260,6 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
             <Trash2 />
           </Button>
         </div>
-        <Input
-          key={`src-${state.from}-${state.to}`}
-          ref={srcInputRef}
-          defaultValue={state.src}
-          onBlur={() => handleBlur('src')}
-          placeholder={m.image_toolbar_src_placeholder()}
-          className="h-7"
-          aria-label={m.image_toolbar_src_aria()}
-        />
-        <Input
-          key={`attributes-${state.from}-${state.to}`}
-          ref={attributesInputRef}
-          defaultValue={initialAttributes}
-          onBlur={handleAttributesBlur}
-          onChange={() => setAttributesInvalid(false)}
-          placeholder={m.image_toolbar_attributes_placeholder()}
-          className="h-7 font-mono"
-          aria-label={m.image_toolbar_attributes_aria()}
-          aria-invalid={attributesInvalid}
-          disabled={!hasDocumentNotation(editor, 'inlineAttributes')}
-          spellCheck={false}
-          autoComplete="off"
-        />
         {attributesInvalid && (
           <p role="alert" className="px-1 text-start text-xs text-destructive">
             {m.image_toolbar_attributes_invalid()}

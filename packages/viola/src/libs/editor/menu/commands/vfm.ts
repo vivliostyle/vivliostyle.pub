@@ -1,12 +1,6 @@
 import type { Editor } from '@tiptap/core';
 
-import {
-  codeBlockAttributes,
-  codeBlockCaption,
-  findSelectedCodeBlock,
-  findSelectedInline,
-  hasDocumentNotation,
-} from '@v/tiptap-extensions';
+import { findSelectedInline, hasDocumentNotation } from '@v/tiptap-extensions';
 import {
   attributedMarkOf,
   sectionLevelAt,
@@ -17,7 +11,6 @@ import {
 } from '@v/tiptap-extensions/operations/vfm';
 import {
   AttributesIcon,
-  CaptionsIcon,
   FootnoteIcon,
   FootnoteReferenceIcon,
   ListTodoIcon,
@@ -29,7 +22,6 @@ import {
   AttributesPanel,
   HeadingAttributesPanel,
 } from '../../../../components/content-editor/panels/attributes-panel';
-import { CodeCaptionPanel } from '../../../../components/content-editor/panels/code-caption-panel';
 import {
   FootnotePanel,
   FootnoteReferencePanel,
@@ -193,22 +185,6 @@ registerEditorMenuCommand({
     (selectedHeading(editor.state)?.content.size ?? 0) > 0,
   isVisible: (editor) => selectedHeading(editor.state) !== null,
   panel: HeadingAttributesPanel,
-});
-
-registerEditorMenuCommand({
-  id: 'code-block.caption',
-  surfaces: ['selection'],
-  label: m.editor_command_code_block_caption,
-  icon: CaptionsIcon,
-  isVisible: isInCodeBlock,
-  value: (editor) => {
-    const info = findSelectedCodeBlock(editor.state)?.node.attrs.language;
-    return (
-      codeBlockCaption(info, codeBlockAttributes(info)) ??
-      m.editor_command_code_block_caption_none()
-    );
-  },
-  panel: CodeCaptionPanel,
 });
 
 registerEditorMenuCommand({

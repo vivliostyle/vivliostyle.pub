@@ -1,11 +1,14 @@
 import type { Editor } from '@tiptap/core';
 
 import {
+  findSelectedCodeBlock,
   formatAttributes,
   type InlineAttributes,
   isWritableFootnoteLabel,
   isWritableRubyText,
+  joinCodeBlockInfo,
   parseAttributes,
+  splitCodeBlockInfo,
 } from '@v/tiptap-extensions';
 import {
   getEditableSelectionText,
@@ -264,6 +267,105 @@ export function openImageAttributesForm(editor: Editor) {
         return { invalid: 'attributes' };
       }
       return 'applied';
+    },
+  };
+}
+
+/** A code block's info string as the toolbar's fields hold it. */
+export interface CodeBlockFields {
+  language: string;
+  caption: string;
+  /** Without their braces. */
+  attributes: string;
+  /**
+   * The info string the fields were taken from, which writing them changes
+   * only where they differ from it, keeping how the rest is written.
+   */
+  source: string;
+}
+
+export function codeBlockFields(
+  infoString: string | null | undefined,
+): CodeBlockFields {
+  const { language, caption, attributes } = splitCodeBlockInfo(infoString);
+  return {
+    language,
+    caption,
+    attributes: attributesText(attributes),
+    source: infoString ?? '',
+  };
+}
+
+/**
+ * Moves a caption or attributes typed into the language field, and a title
+ * typed among the attributes, to their own fields.
+ */
+export function sortCodeBlockFields(fields: CodeBlockFields): CodeBlockFields {
+  const typed = splitCodeBlockInfo(fields.language);
+  const typedAttributes = Object.keys(typed.attributes).length > 0;
+  let { caption } = typed.caption ? typed : fields;
+  let attributes = typedAttributes
+    ? attributesText(typed.attributes)
+    : fields.attributes;
+  // What is typed into the language field is written as typed.
+  const source =
+    typed.caption || typedAttributes ? fields.language : fields.source;
+  const parsed = parseAttributes(`{${attributes.trim()}}`);
+  if (typeof parsed?.title === 'string') {
+    const { title, ...rest } = parsed;
+    caption = title;
+    attributes = attributesText(rest);
+  }
+  return { language: typed.language, caption, attributes, source };
+}
+
+export interface CodeBlockAt {
+  pos: number;
+  infoString: string | null;
+}
+
+function selectedCodeBlock(editor: Editor): CodeBlockAt | null {
+  const block = findSelectedCodeBlock(editor.state);
+  return block && { pos: block.pos, infoString: block.node.attrs.language };
+}
+
+/**
+ * The fields of a code block, by default the one holding the selection,
+ * filled from its info string as given.
+ */
+export function openCodeBlockForm(
+  editor: Editor,
+  block = selectedCodeBlock(editor),
+) {
+  const initialInfo = block?.infoString ?? null;
+  const initial = codeBlockFields(initialInfo);
+  return {
+    initial,
+    apply(
+      fields: Partial<CodeBlockFields>,
+    ): FormOutcome<'caption' | 'attributes'> {
+      const sorted = sortCodeBlockFields({ ...initial, ...fields });
+      const text = sorted.attributes.trim();
+      const attributes = text ? parseAttributes(`{${text}}`) : {};
+      if (!attributes) {
+        return { invalid: 'attributes' };
+      }
+      const joined = joinCodeBlockInfo(sorted.source, {
+        language: sorted.language,
+        caption: sorted.caption.trim(),
+        attributes,
+      });
+      if ('invalid' in joined) {
+        return joined;
+      }
+      // Left alone, the fields hold the info string from when they were
+      // filled, which a collaborator may have edited since.
+      if (!block || joined.infoString === (initialInfo ?? '')) {
+        return 'dismissed';
+      }
+      return editor.commands.setCodeBlockInfo(joined.infoString, block.pos)
+        ? 'applied'
+        : 'dismissed';
     },
   };
 }

@@ -13,6 +13,10 @@ export interface EditorMenuPanelProps {
   close: () => void;
 }
 
+export interface EditorMenuControlProps {
+  editor: Editor;
+}
+
 export interface EditorMenuCommand {
   /** Stable identifier referenced from {@link EditorMenuConfig}. */
   id: string;
@@ -38,6 +42,11 @@ export interface EditorMenuCommand {
    * at the caret for trigger menus.
    */
   panel?: ComponentType<EditorMenuPanelProps>;
+  /**
+   * Selection toolbar only: fields shown in the toolbar itself, in place of
+   * a button.
+   */
+  control?: ComponentType<EditorMenuControlProps>;
 }
 
 // Everything below is plain JSON so it can later be persisted as a user setting.

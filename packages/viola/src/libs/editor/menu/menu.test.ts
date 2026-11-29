@@ -13,6 +13,7 @@ import {
   getActiveTrigger,
   resolveActiveTrigger,
 } from '@v/tiptap-extensions/trigger-menu';
+import { CodeBlockFields } from '../../../components/content-editor/code-block-fields';
 import { AttributesPanel } from '../../../components/content-editor/panels/attributes-panel';
 import {
   FootnotePanel,
@@ -32,6 +33,7 @@ import { filterMenuEntries } from './filter';
 import {
   type FormOutcome,
   openAttributesForm,
+  openCodeBlockForm,
   openFootnoteForm,
   openFootnoteReferenceForm,
   openImageAttributesForm,
@@ -42,7 +44,11 @@ import {
 import { getEditorMenuCommand } from './registry';
 import { hasToolbarSelection } from './toolbar';
 import { executeTriggerCommand } from './trigger-state';
-import type { EditorMenuCommand, EditorMenuPanelProps } from './types';
+import type {
+  EditorMenuCommand,
+  EditorMenuControlProps,
+  EditorMenuPanelProps,
+} from './types';
 
 // The operations the menus run are pinned down by the cases of the editor's
 // package. These cover what the menus add: where a command shows, when it is
@@ -55,7 +61,11 @@ type OpenForm = (editor: Editor) => {
   apply(values: never): FormOutcome<string>;
 };
 
-const FORMS = new Map<ComponentType<EditorMenuPanelProps>, OpenForm>([
+const FORMS = new Map<
+  ComponentType<EditorMenuPanelProps> | ComponentType<EditorMenuControlProps>,
+  OpenForm
+>([
+  [CodeBlockFields, openCodeBlockForm],
   [RubyPanel, openRubyForm],
   [MathPanel, openMathForm],
   [FootnotePanel, openFootnoteForm],
@@ -85,7 +95,9 @@ function toolbarCommands(editor: Editor): EditorMenuCommand[] {
 
 function submitPanel(
   editor: Editor,
-  panel: ComponentType<EditorMenuPanelProps>,
+  panel:
+    | ComponentType<EditorMenuPanelProps>
+    | ComponentType<EditorMenuControlProps>,
   values: FormValues | undefined,
 ): void {
   const open = FORMS.get(panel);
@@ -103,7 +115,8 @@ function submitPanel(
 
 /**
  * Clicks a button of the selection toolbar, and submits the panel it opens
- * with `values`. The toolbar has to show the button enabled.
+ * with `values`, or fills the fields the toolbar shows in place of the button
+ * and presses Enter. The toolbar has to show the button enabled.
  */
 function toolbar(id: string, values?: FormValues): Step {
   return run(`click ${id} in the toolbar`, (editor) => {
@@ -114,8 +127,9 @@ function toolbar(id: string, values?: FormValues): Step {
     if (!(clicked.isEnabled?.(editor) ?? true)) {
       throw new Error(`${id} is disabled in the toolbar`);
     }
-    if (clicked.panel) {
-      submitPanel(editor, clicked.panel, values);
+    const form = clicked.panel ?? clicked.control;
+    if (form) {
+      submitPanel(editor, form, values);
     } else {
       clicked.run?.({ editor, surface: 'selection' });
     }
@@ -405,6 +419,74 @@ const suites: CaseSuite[] = [
           }),
         ],
         expect: '![cap](a.png)\n\nb',
+      },
+    ],
+  },
+  {
+    title: 'code block fields in the toolbar',
+    cases: [
+      {
+        name: 'setting the language, caption and attributes',
+        given: '```\n‸x‸\n```',
+        steps: [
+          toolbar('code-block.info', {
+            language: 'js',
+            caption: 'app.js',
+            attributes: '#c',
+          }),
+        ],
+        expect: '```js title=app.js {#c}\n‸x‸\n```',
+      },
+      {
+        name: 'changing the attributes keeps how the caption is written',
+        given: '```js:app.js {#c}\n‸x‸\n```',
+        steps: [toolbar('code-block.info', { attributes: '#d .e' })],
+        expect: '```js:app.js {#d .e}\n‸x‸\n```',
+      },
+      {
+        name: 'a caption and attributes typed as the language',
+        given: '```\n‸x‸\n```',
+        steps: [toolbar('code-block.info', { language: 'py:a.py {#c}' })],
+        expect: '```py:a.py {#c}\n‸x‸\n```',
+      },
+      {
+        name: 'a caption typed after the language keeps its form',
+        given: '```js {#c}\n‸x‸\n```',
+        steps: [toolbar('code-block.info', { language: 'js:app.js' })],
+        expect: '```js:app.js {#c}\n‸x‸\n```',
+      },
+      {
+        name: 'changing the language keeps the caption after it',
+        given: '```js:app.js\n‸x‸\n```',
+        steps: [toolbar('code-block.info', { language: 'ts' })],
+        expect: '```ts:app.js\n‸x‸\n```',
+      },
+      {
+        name: 'a title typed among the attributes is the caption',
+        given: '```js\n‸x‸\n```',
+        steps: [toolbar('code-block.info', { attributes: '#c title=t' })],
+        expect: '```js title=t {#c}\n‸x‸\n```',
+      },
+      {
+        name: 'other meta stays with the language',
+        given: '```js foo=bar title=a\n‸x‸\n```',
+        steps: [toolbar('code-block.info', { caption: '' })],
+        expect: '```js foo=bar\n‸x‸\n```',
+      },
+      {
+        name: 'attributes VFM cannot read',
+        given: '```js\n‸x‸\n```',
+        steps: [
+          run('see the attributes refused', (editor) => {
+            const outcome = openCodeBlockForm(editor).apply({
+              attributes: '#',
+            });
+            if (typeof outcome === 'string') {
+              throw new Error(`The attributes were ${outcome}`);
+            }
+          }),
+        ],
+        expect: '```js\n‸x‸\n```',
       },
     ],
   },

@@ -32,7 +32,6 @@ export const defaultEditorMenuConfig: EditorMenuConfig = {
         ],
       },
       'code-block.info',
-      'code-block.caption',
       'list.task',
       { type: 'separator' },
       'format.bold',
