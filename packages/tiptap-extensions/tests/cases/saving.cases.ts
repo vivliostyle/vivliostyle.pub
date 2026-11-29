@@ -77,9 +77,6 @@ function selectStartOf(name: string): Step {
 
 const save = run('save', saveMarkdown);
 
-const CJK_FLANKING =
-  'CommonMark does not let `**` open after a letter and before `「`, which VFM 2.7.2 does, and the editor has no CJK-friendly emphasis yet';
-
 export const savingSuites: CaseSuite[] = [
   {
     title: 'emphasis next to Japanese punctuation',
@@ -133,7 +130,8 @@ export const savingSuites: CaseSuite[] = [
         name: 'delimiters before a quotation are bold',
         given: 'これは**「重要」**です。',
         doc: 'doc(paragraph("これは", bold("「重要」"), "です。"))',
-        fails: CJK_FLANKING,
+        fails:
+          'CommonMark does not let `**` open after a letter and before `「`, which VFM 2.7.2 does, and the editor has no CJK-friendly emphasis yet',
       },
     ],
   },

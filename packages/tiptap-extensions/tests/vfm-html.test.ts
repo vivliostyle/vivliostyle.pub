@@ -112,19 +112,6 @@ interface Comparison {
   differs?: { vfm: string; editor: string; reason: string };
 }
 
-const RUBY_BASE =
-  'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.';
-const SECTION =
-  'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.';
-const DEFINITION_IN_PLACE =
-  'VFM collects the definitions of the notes referred to at the end of the document; the editor shows each where it is written, which is where it is edited.';
-const CODE_DECORATIONS =
-  'The editor highlights code with decorations rather than spans in its content, and keeps the info string as written on the element.';
-const TASK_DECORATIONS =
-  'The checkbox and the class of the list are decorations, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.';
-const LINK_TARGET =
-  "TipTap's link mark opens links in a new tab, with a rel that keeps the page it opens from the editor.";
-
 const comparisons: Record<string, Comparison[]> = {
   CommonMark: [
     { markdown: 'one\n\ntwo' },
@@ -148,7 +135,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><a href="https://example.com">site</a> and <a href="https://example.com">https://example.com</a></p>',
         editor:
           '<p><a href="https://example.com" rel="noopener noreferrer nofollow" target="_blank">site</a> and <a href="https://example.com" rel="noopener noreferrer nofollow" target="_blank">https://example.com</a></p>',
-        reason: LINK_TARGET,
+        reason:
+          "TipTap's link mark opens links in a new tab, with a rel that keeps the page it opens from the editor.",
       },
     },
     { markdown: '![alt](a.png "t")' },
@@ -157,7 +145,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<section class="level1"><h1 id="title">Title</h1></section>',
         editor: '<h1>Title</h1>',
-        reason: SECTION,
+        reason:
+          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
       },
     },
     {
@@ -218,7 +207,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<p><ruby>漢字<rt>かんじ</rt></ruby>を読む</p>',
         editor: '<p><ruby><span>漢字</span><rt>かんじ</rt></ruby>を読む</p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     {
@@ -227,7 +217,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><ruby><strong>漢</strong>字<rt>かんじ</rt></ruby></p>',
         editor:
           '<p><ruby><span><strong>漢</strong>字</span><rt>かんじ</rt></ruby></p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     {
@@ -236,7 +227,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><ruby>a<rt>b|c</rt></ruby> <ruby>a|b<rt>c</rt></ruby></p>',
         editor:
           '<p><ruby><span>a</span><rt>b|c</rt></ruby> <ruby><span>a|b</span><rt>c</rt></ruby></p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     {
@@ -245,7 +237,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><ruby>{a<rt>b</rt></ruby>|c} x*<ruby>a<rt>b</rt></ruby></p>',
         editor:
           '<p><ruby><span>{a</span><rt>b</rt></ruby>|c} x*<ruby><span>a</span><rt>b</rt></ruby></p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     { markdown: '\\{a|b} `{a|b}`' },
@@ -271,7 +264,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><a href="u">$x$</a></p>',
         editor:
           '<p><a href="u" rel="noopener noreferrer nofollow" target="_blank">$x$</a></p>',
-        reason: LINK_TARGET,
+        reason:
+          "TipTap's link mark opens links in a new tab, with a rel that keeps the page it opens from the editor.",
       },
     },
     {
@@ -305,7 +299,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><a href="u" target="_blank">l</a></p>',
         editor:
           '<p><a href="u" rel="noopener noreferrer nofollow" target="_blank">l</a></p>',
-        reason: LINK_TARGET,
+        reason:
+          "TipTap's link mark opens links in a new tab, with a rel that keeps the page it opens from the editor.",
       },
     },
     { markdown: '![a](b.png){.x}' },
@@ -328,7 +323,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a> b</p><section class="footnotes" role="doc-endnotes"><hr><ol><li id="fn1" role="doc-endnote">note<a class="footnote-back" href="#fnref1" role="doc-backlink">↩</a></li></ol></section>',
         editor:
           '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a> b</p><div class="footnote-definition" data-label="1" id="fn1" role="doc-endnote"><p>note</p></div>',
-        reason: DEFINITION_IN_PLACE,
+        reason:
+          'VFM collects the definitions of the notes referred to at the end of the document; the editor shows each where it is written, which is where it is edited.',
       },
     },
     {
@@ -370,7 +366,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a><!----><ruby>漢<rt>かん</rt></ruby> <strong>b</strong><!----><ruby>漢<rt>かん</rt></ruby></p>',
         editor:
           '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a><ruby><span>漢</span><rt>かん</rt></ruby> <strong>b</strong><ruby><span>漢</span><rt>かん</rt></ruby></p>',
-        reason: `An empty comment between an element and a ruby keeps VFM from reading the ruby as the attributes of the element. The editor reads it as no content, so it renders nothing for it. ${RUBY_BASE}`,
+        reason:
+          'An empty comment between an element and a ruby keeps VFM from reading the ruby as the attributes of the element. The editor reads it as no content, so it renders nothing for it. The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     {
@@ -379,7 +376,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a><ruby>漢<rt>かん</rt></ruby> <a href="u">l</a><ruby>漢<rt>かん</rt></ruby> <code>c</code><ruby>漢<rt>かん</rt></ruby></p>',
         editor:
           '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a><ruby><span>漢</span><rt>かん</rt></ruby> <a href="u" rel="noopener noreferrer nofollow" target="_blank">l</a><ruby><span>漢</span><rt>かん</rt></ruby> <code>c</code><ruby><span>漢</span><rt>かん</rt></ruby></p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     {
@@ -415,7 +413,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><strong>重要</strong><ruby>漢字<rt>かんじ</rt></ruby></p>',
         editor:
           '<p><strong>重要</strong><ruby><span>漢字</span><rt>かんじ</rt></ruby></p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     { markdown: '**s**{id=a #b}' },
@@ -435,7 +434,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><a href="u">a $b</a> c$ と <a href="u">a {b</a>|c}</p>',
         editor:
           '<p><a href="u" rel="noopener noreferrer nofollow" target="_blank">a $b</a> c$ と <a href="u" rel="noopener noreferrer nofollow" target="_blank">a {b</a>|c}</p>',
-        reason: LINK_TARGET,
+        reason:
+          "TipTap's link mark opens links in a new tab, with a rel that keeps the page it opens from the editor.",
       },
     },
   ],
@@ -446,7 +446,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<section class="level1"><h1 class="cls" id="id" key="val">H1</h1></section>',
         editor: '<h1 class="cls" id="id">H1</h1>',
-        reason: `${SECTION} The editor puts only listed attributes on its elements; the document keeps the others.`,
+        reason:
+          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before. The editor puts only listed attributes on its elements; the document keeps the others.',
       },
     },
     {
@@ -454,7 +455,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<section class="level1"><h1 class="blk" id="h1">H1</h1></section>',
         editor: '<h1 class="blk">H1</h1>',
-        reason: SECTION,
+        reason:
+          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
       },
     },
     {
@@ -462,7 +464,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<h2 id="d">D</h2>',
         editor: '<h2>D</h2>',
-        reason: SECTION,
+        reason:
+          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
       },
     },
     {
@@ -470,7 +473,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<section class="level1"><h1 id="heading-test-foo">Heading <em>test</em> {#foo}</h1></section>',
         editor: '<h1>Heading <em>test</em> {#foo}</h1>',
-        reason: SECTION,
+        reason:
+          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
       },
     },
     {
@@ -478,7 +482,8 @@ const comparisons: Record<string, Comparison[]> = {
       differs: {
         vfm: '<section class="level1"><h1 hidden="" id="h">H</h1></section>',
         editor: '<h1 hidden="">H</h1>',
-        reason: SECTION,
+        reason:
+          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
       },
     },
     {
@@ -545,7 +550,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><a href="u"><img alt="cap" src="a.png"></a></p>',
         editor:
           '<p><a href="u" rel="noopener noreferrer nofollow" target="_blank"><img alt="cap" src="a.png"></a></p>',
-        reason: LINK_TARGET,
+        reason:
+          "TipTap's link mark opens links in a new tab, with a rel that keeps the page it opens from the editor.",
       },
     },
   ],
@@ -556,7 +562,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<figure class="language-js"><figcaption>app.js</figcaption><pre class="language-js"><code class="language-js"><span class="keyword token">const</span> a <span class="operator token">=</span> <span class="number token">1</span><span class="punctuation token">;</span></code></pre></figure>',
         editor:
           '<figure class="language-js"><figcaption>app.js</figcaption><pre class="language-js" data-language="js:app.js"><code class="language-js">const a = 1;</code></pre></figure>',
-        reason: CODE_DECORATIONS,
+        reason:
+          'The editor highlights code with decorations rather than spans in its content, and keeps the info string as written on the element.',
       },
     },
     {
@@ -565,7 +572,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<figure class="language-js"><figcaption>my app.js</figcaption><pre class="language-js"><code class="language-js">x</code></pre></figure>',
         editor:
           '<figure class="language-js"><figcaption>my app.js</figcaption><pre class="language-js" data-language="js title=&quot;my app.js&quot;"><code class="language-js">x</code></pre></figure>',
-        reason: CODE_DECORATIONS,
+        reason:
+          'The editor highlights code with decorations rather than spans in its content, and keeps the info string as written on the element.',
       },
     },
     {
@@ -574,7 +582,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<figure class="language-js"><figcaption>a</figcaption><pre class="language-js"><code class="cc language-js" id="cid">x</code></pre></figure>',
         editor:
           '<figure class="language-js"><figcaption>a</figcaption><pre class="language-js" data-language="js title=a {#cid .cc}"><code class="cc language-js" id="cid">x</code></pre></figure>',
-        reason: CODE_DECORATIONS,
+        reason:
+          'The editor highlights code with decorations rather than spans in its content, and keeps the info string as written on the element.',
       },
     },
     {
@@ -583,7 +592,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<pre class="language-:app.js"><code class="language-:app.js">x</code></pre>',
         editor:
           '<pre class="language-:app.js" data-language=":app.js"><code class="language-:app.js">x</code></pre>',
-        reason: CODE_DECORATIONS,
+        reason:
+          'The editor highlights code with decorations rather than spans in its content, and keeps the info string as written on the element.',
       },
     },
   ],
@@ -594,7 +604,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></p><section class="footnotes" role="doc-endnotes"><hr><ol><li id="fn1" role="doc-endnote"><p>p1</p><p>p2<a class="footnote-back" href="#fnref1" role="doc-backlink">↩</a></p></li></ol></section>',
         editor:
           '<p>a<a class="footnote-ref" href="#fn1" id="fnref1" role="doc-noteref"><sup>1</sup></a></p><div class="footnote-definition" data-label="1" id="fn1" role="doc-endnote"><p>p1</p><p>p2</p></div>',
-        reason: DEFINITION_IN_PLACE,
+        reason:
+          'VFM collects the definitions of the notes referred to at the end of the document; the editor shows each where it is written, which is where it is edited.',
       },
     },
     {
@@ -700,7 +711,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<ul class="contains-task-list"><li class="task-list-item"><input disabled="" type="checkbox"> task</li><li class="task-list-item"><input checked="" disabled="" type="checkbox"> done</li></ul>',
         editor:
           '<ul><li class="task-list-item" data-checked="false"><p>task</p></li><li class="task-list-item" data-checked="true"><p>done</p></li></ul>',
-        reason: TASK_DECORATIONS,
+        reason:
+          'The checkbox and the class of the list are decorations, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.',
       },
     },
     {
@@ -709,7 +721,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<ul class="contains-task-list"><li class="task-list-item"><p><input disabled="" type="checkbox"> a</p><p>para</p></li></ul>',
         editor:
           '<ul><li class="task-list-item" data-checked="false"><p>a</p><p>para</p></li></ul>',
-        reason: TASK_DECORATIONS,
+        reason:
+          'The checkbox and the class of the list are decorations, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.',
       },
     },
   ],
@@ -748,7 +761,8 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<p><em>a <ruby>b<rt>c_d</rt></ruby> e</em> <strong>a <ruby>b<rt>c*d</rt></ruby></strong> <em>a</em> <ruby>b<rt>c*d</rt></ruby> <em>a</em> <ruby>b<rt>c_d</rt></ruby> <strong>重要</strong>な<ruby>漢字<rt>かんじ</rt></ruby> <ruby>漢字<rt>かんじ</rt></ruby><em>強調</em></p>',
         editor:
           '<p><em>a <ruby><span>b</span><rt>c_d</rt></ruby> e</em> <strong>a <ruby><span>b</span><rt>c*d</rt></ruby></strong> <em>a</em> <ruby><span>b</span><rt>c*d</rt></ruby> <em>a</em> <ruby><span>b</span><rt>c_d</rt></ruby> <strong>重要</strong>な<ruby><span>漢字</span><rt>かんじ</rt></ruby> <ruby><span>漢字</span><rt>かんじ</rt></ruby><em>強調</em></p>',
-        reason: RUBY_BASE,
+        reason:
+          'The base is in a span of its own: ProseMirror edits it in an element of its own, which the ruby text follows.',
       },
     },
     {

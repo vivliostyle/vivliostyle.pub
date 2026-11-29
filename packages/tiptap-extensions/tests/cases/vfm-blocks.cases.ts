@@ -83,9 +83,6 @@ function refused(label: string, apply: (editor: Editor) => boolean): Step {
   });
 }
 
-const SHORTCODE_LINES =
-  'VFM 2 reads a shortcode up to `]]` on a later line too; the editor only reads one on a line';
-
 export const vfmBlockSuites: CaseSuite[] = [
   {
     title: 'VFM paragraphs',
@@ -969,7 +966,8 @@ export const vfmBlockSuites: CaseSuite[] = [
         name: 'one that ends on a later line',
         given: '[[foo\nbar]] c',
         doc: 'doc(rawBlock("[[foo\\nbar]]"), paragraph("c"))',
-        fails: SHORTCODE_LINES,
+        fails:
+          'VFM 2 reads a shortcode up to `]]` on a later line too; the editor only reads one on a line',
       },
       {
         name: 'a link around a reference that starts a paragraph is no shortcode',
