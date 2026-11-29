@@ -34,6 +34,7 @@ import {
   openAttributesForm,
   openFootnoteForm,
   openFootnoteReferenceForm,
+  openImageAttributesForm,
   openLinkForm,
   openMathForm,
   openRubyForm,
@@ -205,6 +206,17 @@ const selectNode = (name: string) =>
     );
   });
 
+/** Enters `text` in the image toolbar's attributes field and leaves it. */
+const imageAttributes = (text: string) =>
+  run(`enter ${JSON.stringify(text)} as the image's attributes`, (editor) => {
+    const outcome = openImageAttributesForm(editor).apply({ text });
+    if (outcome !== 'applied') {
+      throw new Error(
+        `The attributes did not apply: ${JSON.stringify(outcome)}`,
+      );
+    }
+  });
+
 const suites: CaseSuite[] = [
   {
     title: 'marks from the toolbar',
@@ -354,6 +366,45 @@ const suites: CaseSuite[] = [
         given: 'a ‸b‸ c',
         steps: [toolbar('block.heading-2')],
         expect: '## a ‸b‸ c',
+      },
+    ],
+  },
+  {
+    title: 'the image toolbar',
+    cases: [
+      {
+        name: 'attributes of a figure',
+        given: '![cap](a.png)\n\nb‸',
+        steps: [selectNode('image'), imageAttributes('#fig .wide')],
+        expect: '![cap](a.png){#fig .wide}\n\nb',
+      },
+      {
+        name: 'attributes of an image in text',
+        given: 'a ![b](c.png){.x} d‸',
+        steps: [selectNode('inlineImage'), imageAttributes('.y width=50')],
+        expect: 'a ![b](c.png){.y width=50} d',
+      },
+      {
+        name: 'attributes emptied',
+        given: '![cap](a.png){#fig}\n\nb‸',
+        steps: [selectNode('image'), imageAttributes('')],
+        expect: '![cap](a.png)\n\nb',
+      },
+      {
+        name: 'text that is no attributes',
+        given: '![cap](a.png)\n\nb‸',
+        steps: [
+          selectNode('image'),
+          run('see the attributes refused', (editor) => {
+            const outcome = openImageAttributesForm(editor).apply({
+              text: '#',
+            });
+            if (typeof outcome === 'string') {
+              throw new Error(`The attributes were ${outcome}`);
+            }
+          }),
+        ],
+        expect: '![cap](a.png)\n\nb',
       },
     ],
   },

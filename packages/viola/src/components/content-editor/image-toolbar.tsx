@@ -4,11 +4,13 @@ import { useCurrentEditor } from '@tiptap/react';
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { hasDocumentNotation } from '@v/tiptap-extensions';
 import { Button } from '@v/ui/button';
 import { Trash2 } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
 import { m } from '../../generated/paraglide/messages';
 import { useContainerRelativeRect } from '../../hooks/use-container-relative-rect';
+import { openImageAttributesForm } from '../../libs/editor/menu/forms';
 
 const IMAGE_TOOLBAR_OFFSET_VAR = '--image-toolbar-offset';
 
@@ -49,6 +51,8 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
   const [state, setState] = useState<ImageState | null>(null);
   const altInputRef = useRef<HTMLInputElement>(null);
   const srcInputRef = useRef<HTMLInputElement>(null);
+  const attributesInputRef = useRef<HTMLInputElement>(null);
+  const [attributesInvalid, setAttributesInvalid] = useState(false);
 
   useEffect(() => {
     if (!editor) {
@@ -88,6 +92,14 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
   }, [editor, state]);
   const rect = useContainerRelativeRect(containerRef, imageDom);
 
+  const initialAttributes = useMemo(
+    () => (editor && state ? openImageAttributesForm(editor).initialText : ''),
+    [editor, state],
+  );
+  useEffect(() => {
+    setAttributesInvalid(false);
+  }, [state]);
+
   const handleBlur = useCallback(
     (name: 'alt' | 'src') => {
       const input = name === 'alt' ? altInputRef.current : srcInputRef.current;
@@ -113,6 +125,21 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
     },
     [editor, state],
   );
+
+  const handleAttributesBlur = useCallback(() => {
+    const input = attributesInputRef.current;
+    if (!editor || !input || !state) {
+      return;
+    }
+    const current = getSelectedImage(editor);
+    if (!current || current.from !== state.from || current.to !== state.to) {
+      return;
+    }
+    const outcome = openImageAttributesForm(editor).apply({
+      text: input.value,
+    });
+    setAttributesInvalid(typeof outcome !== 'string');
+  }, [editor, state]);
 
   const handleDelete = useCallback(() => {
     if (!editor) {
@@ -154,45 +181,66 @@ export function ImageToolbar({ containerRef }: ImageToolbarProps) {
           marginTop: `var(${IMAGE_TOOLBAR_OFFSET_VAR})`,
           pointerEvents: 'auto',
         }}
-        className="inline-flex items-center gap-1 rounded-md border bg-popover p-1 shadow-md"
+        className="inline-flex w-72 flex-col gap-1 rounded-md border bg-popover p-1 shadow-md"
       >
-        <Input
-          key={`alt-${state.from}-${state.to}`}
-          ref={altInputRef}
-          defaultValue={state.alt}
-          onBlur={() => handleBlur('alt')}
-          placeholder={
-            state.type === 'image'
-              ? m.image_toolbar_alt_placeholder()
-              : m.image_toolbar_inline_alt_placeholder()
-          }
-          className="h-7 w-48"
-          aria-label={
-            state.type === 'image'
-              ? m.image_toolbar_alt_aria()
-              : m.image_toolbar_inline_alt_aria()
-          }
-        />
+        <div className="flex items-center gap-1">
+          <Input
+            key={`alt-${state.from}-${state.to}`}
+            ref={altInputRef}
+            defaultValue={state.alt}
+            onBlur={() => handleBlur('alt')}
+            placeholder={
+              state.type === 'image'
+                ? m.image_toolbar_alt_placeholder()
+                : m.image_toolbar_inline_alt_placeholder()
+            }
+            className="h-7 min-w-0 flex-1"
+            aria-label={
+              state.type === 'image'
+                ? m.image_toolbar_alt_aria()
+                : m.image_toolbar_inline_alt_aria()
+            }
+          />
+          <Button
+            type="button"
+            size="icon"
+            variant="destructive"
+            className="h-7 w-7"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleDelete}
+            aria-label={m.image_toolbar_delete_aria()}
+          >
+            <Trash2 />
+          </Button>
+        </div>
         <Input
           key={`src-${state.from}-${state.to}`}
           ref={srcInputRef}
           defaultValue={state.src}
           onBlur={() => handleBlur('src')}
           placeholder={m.image_toolbar_src_placeholder()}
-          className="h-7 w-48"
+          className="h-7"
           aria-label={m.image_toolbar_src_aria()}
         />
-        <Button
-          type="button"
-          size="icon"
-          variant="destructive"
-          className="h-7 w-7"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={handleDelete}
-          aria-label={m.image_toolbar_delete_aria()}
-        >
-          <Trash2 />
-        </Button>
+        <Input
+          key={`attributes-${state.from}-${state.to}`}
+          ref={attributesInputRef}
+          defaultValue={initialAttributes}
+          onBlur={handleAttributesBlur}
+          onChange={() => setAttributesInvalid(false)}
+          placeholder={m.image_toolbar_attributes_placeholder()}
+          className="h-7 font-mono"
+          aria-label={m.image_toolbar_attributes_aria()}
+          aria-invalid={attributesInvalid}
+          disabled={!hasDocumentNotation(editor, 'inlineAttributes')}
+          spellCheck={false}
+          autoComplete="off"
+        />
+        {attributesInvalid && (
+          <p role="alert" className="px-1 text-start text-xs text-destructive">
+            {m.image_toolbar_attributes_invalid()}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -21,8 +21,10 @@ import {
   isMathSource,
   nextFootnoteLabel,
   selectedHeading,
+  selectedImage,
   selectedNodeOf,
   selectedRuby,
+  setImageAttributes,
   setMarkAttributes,
 } from '@v/tiptap-extensions/operations/vfm';
 
@@ -239,6 +241,26 @@ export function openHeadingAttributesForm(editor: Editor) {
         (text && !attributes) ||
         !editor.commands.setHeadingAttributes(attributes)
       ) {
+        return { invalid: 'attributes' };
+      }
+      return 'applied';
+    },
+  };
+}
+
+export function openImageAttributesForm(editor: Editor) {
+  const initialText = attributesText(
+    selectedImage(editor.state)?.node.attrs.attributes,
+  );
+  return {
+    initialText,
+    apply({ text: field }: { text: string }): FormOutcome<'attributes'> {
+      const text = field.trim();
+      if (text === initialText) {
+        return 'dismissed';
+      }
+      const attributes = text ? parseAttributes(`{${text}}`) : null;
+      if ((text && !attributes) || !setImageAttributes(editor, attributes)) {
         return { invalid: 'attributes' };
       }
       return 'applied';
