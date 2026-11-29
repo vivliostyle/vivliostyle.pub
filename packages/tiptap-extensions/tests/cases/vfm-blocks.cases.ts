@@ -6,6 +6,7 @@ import {
   setDocumentNotations,
 } from '../../src/markdown/extension';
 import { vfmNotations } from '../../src/markdown/notations/vfm/notations';
+import { setImageAttributes } from '../../src/operations/vfm';
 import { press, run, type Step } from '../../testing/steps';
 import type { CaseSuite } from '../../testing/vitest';
 
@@ -1377,6 +1378,75 @@ export const vfmBlockSuites: CaseSuite[] = [
           }),
         ],
         expect: '![新](a.png){#fig}\n\n本文',
+      },
+      {
+        name: 'giving a figure attributes',
+        given: '![cap](a.png)\n\n本文‸',
+        steps: [
+          selectNode('image'),
+          command('give the attributes', (editor) =>
+            setImageAttributes(editor, { id: 'fig', class: 'wide' }),
+          ),
+        ],
+        expect: '![cap](a.png){#fig .wide}\n\n本文',
+      },
+      {
+        name: 'giving an image in text attributes',
+        given: 'a ![b](c.png) d‸',
+        steps: [
+          selectNode('inlineImage'),
+          command('give the attributes', (editor) =>
+            setImageAttributes(editor, { width: '100' }),
+          ),
+        ],
+        expect: 'a ![b](c.png){width=100} d',
+      },
+      {
+        name: 'giving attributes to an image before a brace',
+        given: 'a ![b](c.png)\\{d}‸',
+        steps: [
+          selectNode('inlineImage'),
+          command('give the attributes', (editor) =>
+            setImageAttributes(editor, { class: 'x' }),
+          ),
+        ],
+        expect: 'a ![b](c.png){.x}\\{d}',
+      },
+      {
+        name: 'taking the attributes from a figure',
+        given: '![cap](a.png){#fig .wide}\n\n本文‸',
+        steps: [
+          selectNode('image'),
+          command('take the attributes', (editor) =>
+            setImageAttributes(editor, null),
+          ),
+        ],
+        expect: '![cap](a.png)\n\n本文',
+      },
+      {
+        name: 'giving an image attributes markdown cannot hold',
+        given: '![cap](a.png)\n\n本文‸',
+        steps: [
+          selectNode('image'),
+          command(
+            'refuse the attributes',
+            (editor) => !setImageAttributes(editor, { 'a b': 'x' }),
+          ),
+        ],
+        expect: '![cap](a.png)\n\n本文',
+      },
+      {
+        name: 'giving attributes to an image in a document without them',
+        given: '![cap](a.png)\n\n本文‸',
+        steps: [
+          recordWithoutVfm,
+          selectNode('image'),
+          command(
+            'refuse the attributes',
+            (editor) => !setImageAttributes(editor, { class: 'x' }),
+          ),
+        ],
+        expect: '![cap](a.png)\n\n本文',
       },
       {
         name: 'typing an image in text',

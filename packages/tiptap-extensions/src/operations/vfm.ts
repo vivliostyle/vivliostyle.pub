@@ -122,15 +122,14 @@ export function attributedMarkOf(state: EditorState): AttributedMark | null {
 }
 
 /**
- * Gives the mark the attributes, or takes them away with `null`. False when
- * markdown cannot hold them there, or the document's definitions do not
- * read attributes.
+ * The attributes to keep on an element, `null` for none, or false when
+ * markdown cannot hold them, or the document's definitions do not read
+ * attributes.
  */
-export function setMarkAttributes(
+function inlineAttributesToWrite(
   editor: Editor,
-  { mark, from, to }: AttributedMark,
   attributes: InlineAttributes | null,
-): boolean {
+): InlineAttributes | null | false {
   const written =
     attributes && Object.keys(attributes).length > 0
       ? writableAttributes(attributes)
@@ -142,11 +141,66 @@ export function setMarkAttributes(
   ) {
     return false;
   }
+  return written;
+}
+
+/**
+ * Gives the mark the attributes, or takes them away with `null`. False when
+ * markdown cannot hold them there, or the document's definitions do not
+ * read attributes.
+ */
+export function setMarkAttributes(
+  editor: Editor,
+  { mark, from, to }: AttributedMark,
+  attributes: InlineAttributes | null,
+): boolean {
+  const written = inlineAttributesToWrite(editor, attributes);
+  if (written === false) {
+    return false;
+  }
   const next = mark.type.create({ ...mark.attrs, attributes: written });
   editor
     .chain()
     .command(({ tr }) => {
       tr.removeMark(from, to, mark).addMark(from, to, next);
+      return true;
+    })
+    .run();
+  return true;
+}
+
+const IMAGES = ['image', 'inlineImage'];
+
+/** The image that the selection selects, a figure or one in text. */
+export function selectedImage(
+  state: EditorState,
+): { node: ProseMirrorNode; pos: number } | null {
+  const { selection } = state;
+  return selection instanceof NodeSelection &&
+    IMAGES.includes(selection.node.type.name)
+    ? { node: selection.node, pos: selection.from }
+    : null;
+}
+
+/**
+ * Gives the selected image the attributes, or takes them away with `null`.
+ * False when no image is selected, markdown cannot hold them, or the
+ * document's definitions do not read attributes.
+ */
+export function setImageAttributes(
+  editor: Editor,
+  attributes: InlineAttributes | null,
+): boolean {
+  const image = selectedImage(editor.state);
+  const written = inlineAttributesToWrite(editor, attributes);
+  if (!image || written === false) {
+    return false;
+  }
+  // An attribute step keeps the image selected.
+  editor
+    .chain()
+    .command(({ tr }) => {
+      tr.setNodeAttribute(image.pos, 'attributes', written);
       return true;
     })
     .run();
