@@ -14,6 +14,8 @@
   padding-inline: min(calc(8 * var(--spacing)), 6cqw);
   padding-top: max(min(calc(16 * var(--spacing)), 10cqh), 1px);
   padding-bottom: max(calc(100cqh - 12rem), 1px);
+  /* The view needs the spaces typed kept. A code block keeps the theme's. */
+  white-space: break-spaces;
 
   &:focus-visible {
     outline: none;
@@ -30,6 +32,73 @@
   & figure > pre,
   & figure > pre > code {
     text-align: start;
+  }
+
+  /* Tiptap puts the rules the view needs into the document's head, which does
+     not reach into the shadow root. */
+  & [contenteditable="false"] {
+    white-space: normal;
+  }
+  & [contenteditable="false"] [contenteditable="true"] {
+    white-space: break-spaces;
+  }
+  & img.ProseMirror-separator {
+    border: none;
+    display: inline;
+    height: 0;
+    margin: 0;
+    width: 0;
+  }
+  & .ProseMirror-gapcursor {
+    display: none;
+    margin: 0;
+    pointer-events: none;
+    position: absolute;
+  }
+  &.ProseMirror-focused .ProseMirror-gapcursor {
+    display: block;
+  }
+  & .ProseMirror-gapcursor::after {
+    animation: content-editor-caret-blink 1.1s steps(2, start) infinite;
+    border-block-start: 1px solid currentColor;
+    content: "";
+    display: block;
+    inline-size: 20px;
+    inset-block-start: -2px;
+    position: absolute;
+  }
+  &.ProseMirror-hideselection *::selection {
+    background: transparent;
+  }
+  &.ProseMirror-hideselection * {
+    caret-color: transparent;
+  }
+
+  /* A block image is wrapped in a paragraph or figure as wide as the text, so
+     its image is outlined instead. */
+  & .ProseMirror-selectednode:not(:has(> img)),
+  & .ProseMirror-selectednode > img {
+    border-radius: 2px;
+    outline: 2px solid var(--ring);
+  }
+
+  /* What a node without content shows takes no part in the browser's
+     selection, so a range over it marks it. */
+  &.ProseMirror-focused [data-selected]:not(ruby, img, hr, :has(> img)) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  &.ProseMirror-focused :is(img, hr)[data-selected],
+  &.ProseMirror-focused [data-selected] > img {
+    border-radius: 2px;
+    outline: 2px solid Highlight;
+  }
+  /* An outline's corners grow by its offset, so a rule keeps its own all but
+     square for the outline to round as math's does. */
+  & hr.ProseMirror-selectednode,
+  &.ProseMirror-focused hr[data-selected] {
+    border-radius: 0.01px;
+    outline-offset: 2px;
   }
 
   /* An image that has not loaded, as the view marks it, stands in a box of
@@ -81,11 +150,8 @@
     cursor: pointer;
     border-radius: 2px;
   }
-  & .math[data-math-view]:hover {
+  & .math[data-math-view]:hover:not(.ProseMirror-selectednode) {
     outline: 1px dashed var(--muted-foreground);
-  }
-  & .math[data-math-view].ProseMirror-selectednode {
-    outline: 2px solid var(--ring);
   }
   & .math[data-math-view="pending"] {
     color: var(--muted-foreground);
@@ -185,6 +251,12 @@
     float: left;
     height: 0;
     pointer-events: none;
+  }
+}
+
+@keyframes content-editor-caret-blink {
+  to {
+    visibility: hidden;
   }
 }
 
