@@ -395,6 +395,17 @@ export const vfmBlockSuites: CaseSuite[] = [
         expect: '# 見出し {#a .b .c}',
       },
       {
+        name: 'setting an attribute no element can have',
+        given: '# 見出し‸',
+        steps: [
+          command(
+            'refuse the attributes',
+            (editor) => !editor.commands.setHeadingAttributes({ '1a': 'x' }),
+          ),
+        ],
+        expect: '# 見出し‸',
+      },
+      {
         name: 'setting them on a heading that ends with an element',
         given: '# 見出し *強調*‸',
         steps: [

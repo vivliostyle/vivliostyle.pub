@@ -20,6 +20,7 @@ import {
   attributesAt,
   formatAttributes,
   type InlineAttributes,
+  isAttributeName,
   renderedAttributes,
   writableAttributes,
 } from './attributes';
@@ -444,6 +445,9 @@ const HeadingAttributes = Extension.create({
           // with a closing sequence open a section.
           if (
             (attributes && Object.keys(attributes).length > 0 && !written) ||
+            Object.keys(attributes ?? {}).some(
+              (name) => !isAttributeName(name),
+            ) ||
             (written && $from.parent.content.size === 0) ||
             (written &&
               $from.parent.attrs.closingSequence &&
