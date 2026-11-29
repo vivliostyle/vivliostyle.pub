@@ -20,6 +20,7 @@ import {
   type VfmSyntax,
   vfmNotations,
 } from './markdown/notations/vfm/notations';
+import { SelectedAtoms } from './selected-atoms';
 import { TypedMarks } from './typed-marks';
 
 export {
@@ -170,6 +171,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
       ChainSafeClearNodes,
       BlockFormatting,
       InlineBoundaries,
+      SelectedAtoms,
       TypedMarks,
       FileMediaHandler.configure({
         allowedMimeTypes: IMAGE_MIME_TYPES,
