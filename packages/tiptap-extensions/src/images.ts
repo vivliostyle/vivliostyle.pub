@@ -10,6 +10,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
 import { join, relative } from 'pathe';
 
+import { ImageView } from './image-view';
 import { changedNodes, isLoading, isRemote } from './markdown/changes';
 import { hasDocumentNotation } from './markdown/extension';
 import { renderedAttributes } from './markdown/notations/vfm/attributes';
@@ -234,6 +235,10 @@ export function imageExtensions(basePath: string | undefined) {
       ];
     },
 
+    addNodeView() {
+      return ({ node, view }) => new ImageView(node, view.dom.ownerDocument);
+    },
+
     // Where the document has images in text, the one typed is one of them.
     addInputRules() {
       const rule = nodeInputRule({
@@ -292,6 +297,10 @@ export function imageExtensions(basePath: string | undefined) {
           node,
         ),
       ];
+    },
+
+    addNodeView() {
+      return ({ node, view }) => new ImageView(node, view.dom.ownerDocument);
     },
 
     addCommands() {
