@@ -627,21 +627,21 @@ function explicitId(attributes: unknown): string | null {
   return typeof id === 'string' && id ? id : null;
 }
 
-/** What follows the first word of an info string and the blanks after it. */
-function metaOf(info: string): string {
+/** Where the meta of an info string starts: after its first word and the blanks after it. */
+function metaStart(info: string): number | null {
   const word = info.match(/^[ \t]*/)?.[0].length ?? 0;
   let index = word;
   while (index < info.length && info[index] !== ' ' && info[index] !== '\t') {
     index++;
   }
   if (index === word) {
-    return '';
+    return null;
   }
   const start = index;
   while (info[index] === ' ' || info[index] === '\t') {
     index++;
   }
-  return index === start ? '' : info.slice(index);
+  return index === start || index === info.length ? null : index;
 }
 
 /** The `{#id}` among the attributes of a code block's info string. */
@@ -651,33 +651,40 @@ export function codeBlockId(info: unknown): string | null {
 
 /**
  * The attributes of the first `{…}` in the meta of an info string, after
- * whitespace and outside quotes, as VFM finds them.
+ * whitespace and outside quotes, as VFM finds them, and where they are in
+ * the info string.
  */
-export function codeBlockAttributes(info: unknown): InlineAttributes | null {
+export function findCodeBlockAttributes(
+  info: unknown,
+): { attributes: InlineAttributes; from: number; to: number } | null {
   if (typeof info !== 'string') {
     return null;
   }
-  const meta = metaOf(info);
-  if (!meta) {
+  const start = metaStart(info);
+  if (start === null) {
     return null;
   }
   let quoted = false;
-  for (let index = 0; index < meta.length; index++) {
-    const char = meta[index];
+  for (let index = start; index < info.length; index++) {
+    const char = info[index];
     if (char === '"') {
       quoted = !quoted;
     } else if (
       char === '{' &&
       !quoted &&
-      (index === 0 || /\s/.test(meta[index - 1]))
+      (index === start || /\s/.test(info[index - 1]))
     ) {
-      const found = attributesAt(meta, index);
+      const found = attributesAt(info, index);
       if (found && Object.keys(found.attributes).length > 0) {
-        return found.attributes;
+        return { attributes: found.attributes, from: index, to: found.end };
       }
     }
   }
   return null;
+}
+
+export function codeBlockAttributes(info: unknown): InlineAttributes | null {
+  return findCodeBlockAttributes(info)?.attributes ?? null;
 }
 
 /**

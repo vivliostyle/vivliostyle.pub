@@ -30,10 +30,13 @@ export {
   type SelectedBlockFormat,
 } from './block-format';
 export {
+  type CodeBlockInfoParts,
   codeBlockCaption,
   findSelectedCodeBlock,
+  joinCodeBlockInfo,
   listHighlightLanguages,
   resolveVfmLanguage,
+  splitCodeBlockInfo,
   withCodeBlockCaption,
 } from './code-block-prism';
 export {

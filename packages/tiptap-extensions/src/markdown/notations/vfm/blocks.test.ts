@@ -2,11 +2,15 @@ import { Editor } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import type { DecorationSet } from '@tiptap/pm/view';
+import { VFM } from '@vivliostyle/vfm';
 import { describe, expect, it } from 'vitest';
 
 import { documentHtml } from '../../../../testing/html';
 import {
+  type CodeBlockInfoParts,
   codeBlockCaption,
+  joinCodeBlockInfo,
+  splitCodeBlockInfo,
   withCodeBlockCaption,
 } from '../../../code-block-prism';
 import { PubExtensions } from '../../../index';
@@ -186,6 +190,86 @@ describe('code captions', () => {
     ['js', 'x = y', null],
   ])('%j with %j is %j', (info, caption, written) => {
     expect(withCodeBlockCaption(info, caption)).toBe(written);
+  });
+});
+
+describe('code info strings as parts', () => {
+  const vfm = VFM({ partial: true });
+  /** The caption and the attributes of the code as VFM renders them. */
+  const rendered = (info: string) => {
+    const html = String(vfm.processSync(`\`\`\`${info}\nx\n\`\`\``));
+    const code = html.match(/<code([^>]*)>/)?.[1] ?? '';
+    return {
+      caption: html.match(/<figcaption>(.*)<\/figcaption>/)?.[1] ?? '',
+      id: code.match(/ id="([^"]*)"/)?.[1],
+      class: code.match(/ class="([^"]*)"/)?.[1],
+    };
+  };
+
+  it.each([
+    ['', { language: '', caption: '', attributes: {} }],
+    ['js', { language: 'js', caption: '', attributes: {} }],
+    ['js:app.js', { language: 'js', caption: 'app.js', attributes: {} }],
+    [
+      'js title="a b" {#c .d}',
+      { language: 'js', caption: 'a b', attributes: { id: 'c', class: 'd' } },
+    ],
+    [
+      'js foo=bar  title=a {#c} baz',
+      { language: 'js foo=bar baz', caption: 'a', attributes: { id: 'c' } },
+    ],
+    [
+      'js:x title=a {title=b #c}',
+      { language: 'js', caption: 'b', attributes: { id: 'c' } },
+    ],
+    ['  py', { language: 'py', caption: '', attributes: {} }],
+  ])('%j splits into %j', (info, parts) => {
+    expect(splitCodeBlockInfo(info)).toEqual(parts);
+  });
+
+  it.each<[string, Partial<CodeBlockInfoParts>, string]>([
+    ['js:app.js {#c}', {}, 'js:app.js {#c}'],
+    ['js:app.js {#c}', { caption: 'main.js' }, 'js:main.js {#c}'],
+    ['js:app.js {#c}', { attributes: { id: 'e' } }, 'js:app.js {#e}'],
+    ['js:app.js {#c}', { attributes: {} }, 'js:app.js'],
+    ['js:app.js {#c}', { language: 'py' }, 'py:app.js {#c}'],
+    ['js:app.js', { language: 'py', caption: 'a b' }, 'py title="a b"'],
+    ['js title=a', { language: 'py' }, 'py title=a'],
+    ['js:x title=a', { language: 'py' }, 'py title=a'],
+    ['js', { caption: 'a b', attributes: { id: 'c' } }, 'js title="a b" {#c}'],
+    ['', { attributes: { id: 'c' } }, 'text {#c}'],
+    ['js {title=a #c}', { caption: 'b' }, 'js {#c title=b}'],
+    ['js {title=a #c}', { caption: '' }, 'js {#c}'],
+    ['js:x title=a', { caption: '' }, 'js'],
+    ['js title=a', { caption: 'x = y' }, 'js {title="x = y"}'],
+    ['js foo=bar {#c}', { caption: 't' }, 'js foo=bar {#c} title=t'],
+  ])('%j with %j is %j', (info, changes, written) => {
+    const result = joinCodeBlockInfo(info, {
+      ...splitCodeBlockInfo(info),
+      ...changes,
+    });
+    expect(result).toEqual({ infoString: written });
+    const parts = { ...splitCodeBlockInfo(info), ...changes };
+    expect(rendered(written)).toEqual({
+      caption: parts.caption,
+      id: parts.attributes.id,
+      class: [
+        `language-${written.match(/^[^\s:]*/)?.[0] || 'text'}`,
+        parts.attributes.class,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
+  });
+
+  it('refuses a caption with a quotation mark', () => {
+    expect(
+      joinCodeBlockInfo('js', {
+        language: 'js',
+        caption: 'a"b',
+        attributes: {},
+      }),
+    ).toEqual({ invalid: 'caption' });
   });
 });
 

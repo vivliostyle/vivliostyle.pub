@@ -13,17 +13,23 @@ import { decodeString } from 'micromark-util-decode-string';
 import type { RefractorNode } from 'refractor';
 import refractor from 'refractor';
 
-import { renderedAttributes } from './markdown/notations/vfm/attributes';
-import { codeBlockAttributes } from './markdown/notations/vfm/headings';
+import {
+  formatAttributes,
+  renderedAttributes,
+} from './markdown/notations/vfm/attributes';
+import {
+  codeBlockAttributes,
+  findCodeBlockAttributes,
+} from './markdown/notations/vfm/headings';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     codeBlockInfo: {
       /**
        * Replaces the info string, everything after the opening fence, of the
-       * code block holding the selection.
+       * code block at `pos`, or of the one holding the selection.
        */
-      setCodeBlockInfo: (infoString: string) => ReturnType;
+      setCodeBlockInfo: (infoString: string, pos?: number) => ReturnType;
       /**
        * Sets the caption VFM gives the code block holding the selection, or
        * takes it away with an empty string, keeping the rest of its info
@@ -195,6 +201,10 @@ export function withCodeBlockCaption(
   infoString: string | null | undefined,
   caption: string,
   attributes: Record<string, string> | null = null,
+  {
+    /** Adds a caption the info string lacks after the language, as `js:a`. */
+    inLanguage = false,
+  }: { inLanguage?: boolean } = {},
 ): string | null {
   if (/["\n\r]/.test(caption) || typeof attributes?.title === 'string') {
     return null;
@@ -225,10 +235,163 @@ export function withCodeBlockCaption(
     return infoString ?? null;
   }
   const lang = language ?? (word || 'text');
-  if (caption.includes('=')) {
+  if (caption.includes('=') || (inLanguage && bare)) {
     return `${indent}${lang}:${caption}${space}${meta}`;
   }
   return `${indent}${lang}${space || ' '}${meta ? `${meta} ` : ''}${quoted(caption)}`;
+}
+
+/** The info string with every caption VFM could read in it taken away. */
+function withoutCaption(infoString: string): string {
+  let info = infoString;
+  // Each pass takes away the title that wins, uncovering the one before it.
+  while (codeBlockCaption(info) !== null) {
+    const next = withCodeBlockCaption(info, '') ?? '';
+    if (next === info) {
+      break;
+    }
+    info = next;
+  }
+  return info;
+}
+
+/** Takes the ranges out of the text along with the blanks before each. */
+function withoutRanges(
+  text: string,
+  ranges: readonly { from: number; to: number }[],
+): string {
+  let result = text;
+  for (const { from, to } of [...ranges].sort((a, b) => b.from - a.from)) {
+    let start = from;
+    while (isBlank(result[start - 1])) {
+      start--;
+    }
+    result = result.slice(0, start) + result.slice(to);
+  }
+  return result.replace(/^[ \t]+/, '');
+}
+
+function sameAttributes(
+  a: Record<string, string> | null,
+  b: Record<string, string> | null,
+): boolean {
+  const entries = (attributes: Record<string, string> | null) =>
+    JSON.stringify(Object.entries(attributes ?? {}).sort());
+  return entries(a) === entries(b);
+}
+
+/** The info string with its attributes replaced, or null when they cannot be written. */
+function withCodeBlockAttributes(
+  infoString: string,
+  attributes: Record<string, string>,
+): string | null {
+  const written =
+    Object.keys(attributes).length > 0 ? formatAttributes(attributes) : '';
+  if (written === null) {
+    return null;
+  }
+  const found = findCodeBlockAttributes(infoString);
+  if (found) {
+    return written
+      ? `${infoString.slice(0, found.from)}${written}${infoString.slice(found.to)}`
+      : withoutRanges(infoString, [found]).trimEnd();
+  }
+  if (!written) {
+    return infoString;
+  }
+  // Attributes in the first word are read as the language.
+  const info = infoString.trimEnd();
+  return splitInfo(info).word ? `${info} ${written}` : `text ${written}`;
+}
+
+/** An info string as the language, the caption and the attributes. */
+export interface CodeBlockInfoParts {
+  /**
+   * The info string without its caption and attributes: the language and
+   * any other meta.
+   */
+  language: string;
+  caption: string;
+  /** The attributes other than the title, which is the caption. */
+  attributes: Record<string, string>;
+}
+
+export function splitCodeBlockInfo(
+  infoString: string | null | undefined,
+): CodeBlockInfoParts {
+  const info = infoString ?? '';
+  const found = findCodeBlockAttributes(info);
+  const caption = codeBlockCaption(info, found?.attributes ?? null) ?? '';
+  const { indent, word, space, meta } = splitInfo(info);
+  const metaFrom = indent.length + word.length + space.length;
+  const titles = metaTitles(meta).map(({ start, end }) => ({
+    from: metaFrom + start,
+    to: metaFrom + end,
+  }));
+  const languageEnd = indent.length + word.length;
+  const languageTitleFrom = languageTitle(word)
+    ? indent.length + word.indexOf(':', 1)
+    : languageEnd;
+  const ranges = [
+    ...titles,
+    ...(found ? [found] : []),
+    { from: languageTitleFrom, to: languageEnd },
+  ];
+  const { title: _title, ...attributes } = found?.attributes ?? {};
+  return {
+    language: withoutRanges(info, ranges).trimEnd(),
+    caption,
+    attributes,
+  };
+}
+
+/**
+ * The info string with the parts changed, written as the info string writes
+ * them where they did not change, or which part cannot be written.
+ */
+export function joinCodeBlockInfo(
+  infoString: string | null | undefined,
+  parts: CodeBlockInfoParts,
+): { infoString: string } | { invalid: 'caption' | 'attributes' } {
+  const initial = splitCodeBlockInfo(infoString);
+  // Written anew with another language, a caption after the language stays
+  // there.
+  const { word, meta } = splitInfo(infoString);
+  const inLanguage =
+    languageTitle(word) !== null &&
+    metaTitles(meta).length === 0 &&
+    typeof codeBlockAttributes(infoString)?.title !== 'string';
+  let info =
+    parts.language === initial.language ? (infoString ?? '') : parts.language;
+  const own = codeBlockAttributes(info);
+  const ownTitle = typeof own?.title === 'string' ? own.title : undefined;
+  let title = ownTitle;
+  if (parts.caption !== (codeBlockCaption(info, own) ?? '')) {
+    // VFM ends a quoted value at a quotation mark even after a backslash.
+    if (parts.caption.includes('"')) {
+      return { invalid: 'caption' };
+    }
+    const written =
+      ownTitle === undefined && parts.caption
+        ? withCodeBlockCaption(info, parts.caption, null, { inLanguage })
+        : null;
+    if (written === null) {
+      info = withoutCaption(info);
+      title = parts.caption || undefined;
+    } else {
+      info = written;
+    }
+  }
+  const attributes =
+    title === undefined ? parts.attributes : { ...parts.attributes, title };
+  if (!sameAttributes(attributes, codeBlockAttributes(info))) {
+    const written = withCodeBlockAttributes(info, attributes);
+    if (written === null) {
+      return { invalid: 'attributes' };
+    }
+    info = written;
+  }
+  return { infoString: info };
 }
 
 /**
@@ -425,9 +588,15 @@ export const CodeBlockPrism = CodeBlock.extend({
     return {
       ...this.parent?.(),
       setCodeBlockInfo:
-        (infoString) =>
+        (infoString, pos) =>
         ({ state, tr, dispatch }) => {
-          const block = findSelectedCodeBlock(state);
+          const node = pos === undefined ? null : state.doc.nodeAt(pos);
+          const block =
+            pos === undefined
+              ? findSelectedCodeBlock(state)
+              : node?.type.name === 'codeBlock'
+                ? { pos, node }
+                : null;
           if (!block) {
             return false;
           }
