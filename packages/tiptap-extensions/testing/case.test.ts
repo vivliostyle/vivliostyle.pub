@@ -107,13 +107,13 @@ describe('runCase', () => {
   it('throws when a mark is not in the text', async () => {
     await expect(
       runOnNode({ given: '[a](https://example.com/‸) b‸' }),
-    ).rejects.toThrow('has 2 ‸ marks, but 1 in');
+    ).rejects.toThrow('has 2 ‸ or ― marks, but 1 in');
   });
 
   it('throws when the steps have no mark to start at', async () => {
     await expect(
       runOnNode({ given: 'a', steps: ['b'], expect: 'ab' }),
-    ).rejects.toThrow('no ‸ mark');
+    ).rejects.toThrow('no ‸ or ― mark');
   });
 
   it('throws when the marks change the parse', async () => {
@@ -124,6 +124,52 @@ describe('runCase', () => {
       'change how `given` is parsed',
     );
     expect(await runOnNode({ given: '‸**太字**です' })).toEqual([]);
+  });
+
+  it('reads and writes a gap mark as a gap cursor', async () => {
+    expect(
+      await runOnNode({
+        given: '> ![](a)\n>\n> ―',
+        steps: [
+          run('check the selection', (editor) => {
+            expect(editor.state.selection.toJSON()).toEqual({
+              type: 'gapcursor',
+              pos: 2,
+            });
+          }),
+        ],
+        expect: '> ![](a)\n>\n> ―',
+      }),
+    ).toEqual([]);
+  });
+
+  it('returns a gap mark where the editor allows no gap as a mismatch', async () => {
+    expect(await labelsOf({ given: 'a\n\n―\n\nb' })).toEqual([
+      'loading `given`',
+    ]);
+  });
+
+  it('throws for a gap mark next to a block without a blank line', async () => {
+    await expect(runOnNode({ given: '![](a)\n―' })).rejects.toThrow(
+      'needs a blank line',
+    );
+  });
+
+  it('returns a RangeError of a step as a mismatch and stops', async () => {
+    expect(
+      await labelsOf({
+        given: 'a‸',
+        steps: [
+          run('resolve outside the document', (editor) => {
+            editor.state.doc.resolve(100);
+          }),
+          run('never run', () => {
+            throw new Error('ran');
+          }),
+        ],
+        expect: 'a',
+      }),
+    ).toEqual(['resolve outside the document']);
   });
 
   it('throws for a selection the marks cannot write', async () => {

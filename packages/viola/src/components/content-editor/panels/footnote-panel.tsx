@@ -37,18 +37,25 @@ export function FootnotePanel({ editor, close }: EditorMenuPanelProps) {
   );
 }
 
-/** Inserts a reference to a note defined elsewhere, or changes its label. */
+/**
+ * Inserts a reference to a note, with its definition at the end of the
+ * document when it has none, or changes the label of a reference.
+ */
 export function FootnoteReferencePanel({
   editor,
   close,
 }: EditorMenuPanelProps) {
   const labelRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
   const [panel] = useState(() => openFootnoteReferenceForm(editor));
-  const { initialLabel } = panel;
+  const { initialLabel, definable } = panel;
   const [invalid, setInvalid] = useState(false);
 
   const apply = () => {
-    const outcome = panel.apply({ label: labelRef.current?.value ?? '' });
+    const outcome = panel.apply({
+      label: labelRef.current?.value ?? '',
+      text: textRef.current?.value,
+    });
     settlePanel({ editor, close }, outcome, () => setInvalid(true));
   };
 
@@ -70,6 +77,14 @@ export function FootnoteReferencePanel({
         className="h-7 w-40"
         onChange={() => setInvalid(false)}
       />
+      {definable && (
+        <Input
+          ref={textRef}
+          placeholder={m.footnote_panel_definition_placeholder()}
+          aria-label={m.footnote_panel_definition_aria()}
+          className="h-7 w-64"
+        />
+      )}
     </PanelForm>
   );
 }

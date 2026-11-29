@@ -3,12 +3,12 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { getMarkdown, setMarkdownBaseline } from '../src/markdown/extension';
 import { MarkdownWriteError } from '../src/markdown/write';
-import { CARET } from './selection-marks';
+import { removeSelectionMarks } from './selection-marks';
 
 export function loadMarkdown(editor: Editor, markdown: string): void {
   editor.commands.setMarkdown(markdown, { emitUpdate: false });
   // The file on disk has no selection marks.
-  setMarkdownBaseline(editor, markdown.replaceAll(CARET, ''));
+  setMarkdownBaseline(editor, removeSelectionMarks(markdown));
 }
 
 /** Saves the document as the editor would, against the loaded markdown. */

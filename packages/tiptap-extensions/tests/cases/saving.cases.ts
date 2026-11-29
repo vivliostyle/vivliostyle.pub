@@ -77,9 +77,6 @@ function selectStartOf(name: string): Step {
 
 const save = run('save', saveMarkdown);
 
-const CJK_FLANKING =
-  'CommonMark does not let `**` open after a letter and before `「`, which VFM 2.7.2 does, and the editor has no CJK-friendly emphasis yet';
-
 export const savingSuites: CaseSuite[] = [
   {
     title: 'emphasis next to Japanese punctuation',
@@ -133,7 +130,8 @@ export const savingSuites: CaseSuite[] = [
         name: 'delimiters before a quotation are bold',
         given: 'これは**「重要」**です。',
         doc: 'doc(paragraph("これは", bold("「重要」"), "です。"))',
-        fails: CJK_FLANKING,
+        fails:
+          'CommonMark does not let `**` open after a letter and before `「`, which VFM 2.7.2 does, and the editor has no CJK-friendly emphasis yet',
       },
     ],
   },
@@ -332,6 +330,23 @@ export const savingSuites: CaseSuite[] = [
     ],
   },
   {
+    title: 'list markers of edited lists',
+    cases: [
+      {
+        name: 'an edited list keeps its bullet where another list uses another',
+        given: '- a\n\nx\n\n* b‸',
+        steps: ['c'],
+        expect: '- a\n\nx\n\n* bc‸',
+      },
+      {
+        name: 'an edited list keeps its delimiter where another list uses another',
+        given: '1. a\n\nx\n\n1) b‸',
+        steps: ['c'],
+        expect: '1. a\n\nx\n\n1) bc‸',
+      },
+    ],
+  },
+  {
     title: 'backslashes',
     cases: [
       {
@@ -350,6 +365,47 @@ export const savingSuites: CaseSuite[] = [
         given: 'a‸',
         steps: [insert(' \\alpha C:\\dir \\{x\\}')],
         expect: 'a \\alpha C:\\dir \\\\\\{x\\\\}‸',
+      },
+    ],
+  },
+  {
+    title: 'what is kept of lines markdown reads lazily',
+    cases: [
+      {
+        name: 'a lazy line of a quote',
+        given: '> a\nlazy‸',
+        steps: ['X'],
+        expect: '> a\nlazyX‸',
+        fails:
+          'A rewritten paragraph gives its lazy lines the prefix of the container',
+      },
+      {
+        name: 'a lazy line of a list item',
+        given: '- a\nlazy‸',
+        steps: ['X'],
+        expect: '- a\nlazyX‸',
+        fails:
+          'A rewritten paragraph gives its lazy lines the prefix of the container',
+      },
+    ],
+  },
+  {
+    title: 'display math with line breaks in a heading',
+    cases: [
+      {
+        name: 'in a heading that cannot be setext',
+        given: '### 見出し‸',
+        steps: [
+          run('insert display math with line breaks', (editor) => {
+            editor.commands.insertContent({
+              type: 'math',
+              attrs: { latex: '\ny\n', display: true },
+            });
+          }),
+        ],
+        expect: '### 見出し$$ y $$',
+        fails:
+          'An ATX heading is one line, and a line break in math cannot be written as a reference: the save is refused',
       },
     ],
   },

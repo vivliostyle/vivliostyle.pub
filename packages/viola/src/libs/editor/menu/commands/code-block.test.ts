@@ -3,7 +3,6 @@ import { VFM } from '@vivliostyle/vfm';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { getMarkdown, PubExtensions } from '@v/tiptap-extensions';
-import { m } from '../../../../generated/paraglide/messages';
 import { getEditorMenuCommand } from '../registry';
 import './code-block';
 import './format';
@@ -52,21 +51,15 @@ const vfm = VFM({ partial: true });
 const render = (markdown: string) => String(vfm.processSync(markdown));
 
 describe('code-block.info', () => {
-  it('shows the info string of the code block holding the selection', () => {
-    const editor = createEditor(
-      'a\n\n```js:a.js title=x\nb\n```\n\n```\nc\n```',
-    );
+  it('shows fields in the code block holding the selection', () => {
+    const editor = createEditor('a\n\n```js\nb\n```');
     const info = command('code-block.info');
 
     caretIn(editor, 0);
     expect(info.isVisible?.(editor)).toBe(false);
     caretIn(editor, 1);
     expect(info.isVisible?.(editor)).toBe(true);
-    expect(info.value?.(editor)).toBe('js:a.js title=x');
-    caretIn(editor, 2);
-    expect(info.value?.(editor)).toBe(
-      m.editor_command_code_block_info_plain_text(),
-    );
+    expect(info.control).toBeDefined();
   });
 
   it('hides marks inside a code block', () => {

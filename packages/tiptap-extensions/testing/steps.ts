@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 
 export type Step =
   | { kind: 'type'; text: string }
@@ -58,6 +59,21 @@ export function compose(updates: readonly string[], commit?: string): Step {
 
 export function run(label: string, fn: (editor: Editor) => void): Step {
   return { kind: 'run', label, run: fn };
+}
+
+/** Selects the first node of the type, as clicking it does. */
+export function selectNode(name: string): Step {
+  return run(`select the ${name}`, (editor) => {
+    let at = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (at === -1 && node.type.name === name) {
+        at = pos;
+      }
+    });
+    editor.view.dispatch(
+      editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at)),
+    );
+  });
 }
 
 export function toStep(input: StepInput): Step {

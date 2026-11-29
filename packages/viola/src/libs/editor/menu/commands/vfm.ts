@@ -3,6 +3,9 @@ import type { Editor } from '@tiptap/core';
 import { findSelectedInline, hasDocumentNotation } from '@v/tiptap-extensions';
 import {
   attributedMarkOf,
+  sectionLevelAt,
+  selectedHeading,
+  selectedListItem,
   selectedNodeOf,
   selectedRuby,
 } from '@v/tiptap-extensions/operations/vfm';
@@ -10,10 +13,15 @@ import {
   AttributesIcon,
   FootnoteIcon,
   FootnoteReferenceIcon,
+  ListTodoIcon,
   RadicalIcon,
   RubyIcon,
+  SeparatorHorizontalIcon,
 } from '@v/ui/icon';
-import { AttributesPanel } from '../../../../components/content-editor/panels/attributes-panel';
+import {
+  AttributesPanel,
+  HeadingAttributesPanel,
+} from '../../../../components/content-editor/panels/attributes-panel';
 import {
   FootnotePanel,
   FootnoteReferencePanel,
@@ -146,4 +154,54 @@ registerEditorMenuCommand({
   value: (editor) =>
     `[^${String(selectedNodeOf(editor.state, 'footnoteReference')?.attrs.label ?? '')}]`,
   panel: FootnoteReferencePanel,
+});
+
+registerEditorMenuCommand({
+  id: 'insert.section-end',
+  surfaces: ['trigger'],
+  label: m.editor_command_insert_section_end,
+  keywords: () => [
+    ...splitKeywords(m.editor_command_insert_section_end_keywords()),
+    'section',
+    '#',
+  ],
+  icon: SeparatorHorizontalIcon,
+  isEnabled: (editor) =>
+    editor.can().insertSectionEnd(sectionLevelAt(editor.state)),
+  run: ({ editor }) => {
+    editor.chain().focus().insertSectionEnd(sectionLevelAt(editor.state)).run();
+  },
+});
+
+registerEditorMenuCommand({
+  id: 'heading.attributes',
+  surfaces: ['selection'],
+  label: m.editor_command_heading_attributes,
+  icon: AttributesIcon,
+  isActive: (editor) =>
+    Boolean(selectedHeading(editor.state)?.attrs.attributes),
+  isEnabled: (editor) =>
+    hasDocumentNotation(editor, 'headingAttributes') &&
+    (selectedHeading(editor.state)?.content.size ?? 0) > 0,
+  isVisible: (editor) => selectedHeading(editor.state) !== null,
+  panel: HeadingAttributesPanel,
+});
+
+registerEditorMenuCommand({
+  id: 'list.task',
+  surfaces: ['selection'],
+  label: m.editor_command_task,
+  icon: ListTodoIcon,
+  isActive: (editor) => selectedListItem(editor.state)?.attrs.checked != null,
+  isEnabled: (editor) => editor.can().setTaskItem(false),
+  isVisible: (editor) =>
+    !isInCodeBlock(editor) && selectedListItem(editor.state) !== null,
+  run: ({ editor }) => {
+    const task = selectedListItem(editor.state)?.attrs.checked != null;
+    editor
+      .chain()
+      .focus()
+      .setTaskItem(task ? null : false)
+      .run();
+  },
 });
