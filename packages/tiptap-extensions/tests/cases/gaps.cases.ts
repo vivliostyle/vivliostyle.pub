@@ -138,6 +138,136 @@ export const gapSuites: CaseSuite[] = [
     ],
   },
   {
+    title: 'gaps beside footnote definitions',
+    cases: [
+      {
+        name: 'typing between two definitions',
+        given: '[^1]: 注一\n\n―\n\n[^2]: 注二',
+        steps: ['a'],
+        expect: '[^1]: 注一\n\na‸\n\n[^2]: 注二',
+      },
+      {
+        name: 'typing after a definition that ends the document',
+        given: '本文[^1]\n\n[^1]: 注\n\n―',
+        steps: ['a'],
+        expect: '本文[^1]\n\n[^1]: 注\n\na‸',
+      },
+      {
+        name: 'typing before a definition that opens the document',
+        given: '―\n\n[^1]: 注',
+        steps: ['a'],
+        expect: 'a‸\n\n[^1]: 注',
+      },
+      {
+        name: 'Enter between a definition and an image',
+        given: '[^1]: 注\n\n―\n\n![](a)',
+        steps: [press('Enter'), 'a'],
+        expect: '[^1]: 注\n\na‸\n\n![](a)',
+      },
+      {
+        name: 'from an image to the gap after the definition before it',
+        given: '[^1]: 注‸\n\n![](a)',
+        steps: [selectNode('image'), press('ArrowLeft'), 'a'],
+        expect: '[^1]: 注\n\na‸\n\n![](a)',
+      },
+      {
+        name: 'Backspace after a definition goes to the end of its text',
+        given: '[^1]: 注\n\n―\n\n[^2]: 注二',
+        steps: [press('Backspace'), 'X'],
+        expect: '[^1]: 注X‸\n\n[^2]: 注二',
+      },
+      {
+        name: 'Delete before a definition goes to the start of its text',
+        given: '[^1]: 注\n\n―\n\n[^2]: 注二',
+        steps: [press('Delete'), 'X'],
+        expect: '[^1]: 注\n\n[^2]: X‸注二',
+      },
+    ],
+  },
+  {
+    title: 'gaps beside quotes and lists',
+    cases: [
+      {
+        name: 'typing between two quotes',
+        given: '> q1\n\n―\n\n> q2',
+        steps: ['a'],
+        expect: '> q1\n\na‸\n\n> q2',
+      },
+      {
+        name: 'typing before a quote that opens the document',
+        given: '―\n\n> q',
+        steps: ['a'],
+        expect: 'a‸\n\n> q',
+      },
+      {
+        name: 'typing before a list that opens the document',
+        given: '―\n\n- l',
+        steps: ['a'],
+        expect: 'a‸\n\n- l',
+      },
+      {
+        name: 'typing after a list that ends the document',
+        given: '1. l\n\n―',
+        steps: ['a'],
+        expect: '1. l\n\na‸',
+      },
+      {
+        name: 'typing between a list and a quote',
+        given: '- l\n\n―\n\n> q',
+        steps: ['a'],
+        expect: '- l\n\na‸\n\n> q',
+      },
+      {
+        name: 'typing between a quote and code',
+        given: '> q\n\n―\n\n```\nc\n```',
+        steps: ['a'],
+        expect: '> q\n\na‸\n\n```\nc\n```',
+      },
+      {
+        name: 'Backspace in an empty paragraph between two quotes leaves the gap',
+        given: '> q1\n\nx‸\n\n> q2',
+        steps: [press('Backspace'), press('Backspace')],
+        expect: '> q1\n\n―\n\n> q2',
+      },
+      {
+        name: 'Backspace in an empty paragraph between two lists leaves the gap',
+        given: '- l1\n\nx‸\n\n* l2',
+        steps: [press('Backspace'), press('Backspace')],
+        expect: '- l1\n\n―\n\n* l2',
+      },
+      {
+        name: 'Backspace at the start of a paragraph between two quotes keeps them apart',
+        given: '> q1\n\n‸x\n\n> q2',
+        steps: [press('Backspace')],
+        expect: '> q1\n>\n> ‸x\n\n> q2',
+      },
+      {
+        name: 'Delete at the end of a quote before a paragraph and a quote keeps them apart',
+        given: '> q1‸\n\nx\n\n> q2',
+        steps: [press('Delete')],
+        expect: '> q1‸\n>\n> x\n\n> q2',
+      },
+      {
+        name: 'Backspace at the start of a paragraph after a list joins it to the last item',
+        given: '- l\n\n‸x',
+        steps: [press('Backspace')],
+        expect: '- l‸x',
+      },
+      {
+        name: 'Backspace at the start of a quote that opens the document lifts its text',
+        given: '> ‸q',
+        steps: [press('Backspace')],
+        expect: '‸q',
+      },
+      {
+        name: 'Backspace at the start of a list that opens the document lifts its item',
+        given: '- ‸l',
+        steps: [press('Backspace')],
+        expect: '‸l',
+      },
+    ],
+  },
+  {
     title: 'deleting from a gap',
     cases: [
       {

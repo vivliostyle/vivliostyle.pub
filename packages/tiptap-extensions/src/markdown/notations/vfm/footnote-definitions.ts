@@ -267,6 +267,7 @@ export const FootnoteDefinition = Node.create({
   group: 'block',
   content: 'block+',
   defining: true,
+  gapsBeside: true,
 
   addAttributes() {
     return {

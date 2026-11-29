@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { Selection } from '@tiptap/pm/state';
 
 import {
   currentNotations,
@@ -790,6 +791,48 @@ export const vfmBlockSuites: CaseSuite[] = [
         given: '[^1]: 注\n\n    二段落‸',
         steps: ['目'],
         expect: '[^1]: 注\n\n    二段落目‸',
+      },
+      {
+        name: 'Backspace in an empty paragraph between two leaves the gap',
+        given:
+          '[^1]: 1つめの注。\n\n    注の2つめの段落。\n\na‸\n\n[^2]: 2つめの注。',
+        steps: [press('Backspace'), press('Backspace')],
+        expect:
+          '[^1]: 1つめの注。\n\n    注の2つめの段落。\n\n―\n\n[^2]: 2つめの注。',
+      },
+      {
+        name: 'Backspace in an empty paragraph after one at the end leaves the gap',
+        given: '本文[^1]\n\n[^1]: 注\n\na‸',
+        steps: [press('Backspace'), press('Backspace')],
+        expect: '本文[^1]\n\n[^1]: 注\n\n―',
+      },
+      {
+        name: 'Delete at the end of one takes off an empty paragraph before the next',
+        given: '[^1]: 注一\n\na‸\n\n[^2]: 注二',
+        steps: [
+          press('Backspace'),
+          run('put the caret at the end of the first', (editor: Editor) => {
+            const first = editor.state.doc.firstChild;
+            editor.commands.setTextSelection(
+              first ? Selection.atEnd(first).from + 1 : 0,
+            );
+          }),
+          press('Delete'),
+        ],
+        expect: '[^1]: 注一‸\n\n[^2]: 注二',
+        doc: 'doc(footnoteDefinition(paragraph("注一")), footnoteDefinition(paragraph("注二")))',
+      },
+      {
+        name: 'Backspace at the start of a paragraph between two moves it into the one before',
+        given: '[^1]: 注一\n\n‸b\n\n[^2]: 注二',
+        steps: [press('Backspace')],
+        expect: '[^1]: 注一\n\n    ‸b\n\n[^2]: 注二',
+      },
+      {
+        name: 'Delete at the end of one moves the paragraph before the next into it',
+        given: '[^1]: 注一‸\n\nb\n\n[^2]: 注二',
+        steps: [press('Delete')],
+        expect: '[^1]: 注一‸\n\n    b\n\n[^2]: 注二',
       },
       {
         name: 'a line break typed into it',

@@ -206,9 +206,11 @@ const thematicBreakNotation = defineNotation({
   escapes: [{ pattern: /(?<=\n[ \t]*)[-=+]/g }],
 });
 
+const PubBlockquote = Blockquote.extend({ gapsBeside: true });
+
 const blockquoteNotation = defineNotation({
   name: 'blockquote',
-  extensions: [Blockquote],
+  extensions: [PubBlockquote],
   fromMarkdown: {
     blockquote: (node, context) =>
       context.schema.nodes.blockquote?.createAndFill(
@@ -290,9 +292,12 @@ function ownMarker(source: string | null | undefined): string | undefined {
   return source ? itemMarkerOf(source.trimStart()) : undefined;
 }
 
+const PubBulletList = BulletList.extend({ gapsBeside: true });
+const PubOrderedList = OrderedList.extend({ gapsBeside: true });
+
 const listNotation = defineNotation({
   name: 'list',
-  extensions: [BulletList, OrderedList, ListItem, PubListKeymap],
+  extensions: [PubBulletList, PubOrderedList, ListItem, PubListKeymap],
   fromMarkdown: {
     list: (node, context) => {
       const items = context.blocks(node);

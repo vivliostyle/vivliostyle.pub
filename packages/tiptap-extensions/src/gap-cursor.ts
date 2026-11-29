@@ -1,8 +1,18 @@
-import { Extension } from '@tiptap/core';
+import {
+  callOrReturn,
+  Extension,
+  getExtensionField,
+  type ParentConfig,
+} from '@tiptap/core';
 import { selectNodeBackward, selectNodeForward } from '@tiptap/pm/commands';
 import { GapCursor } from '@tiptap/pm/gapcursor';
 import { keydownHandler } from '@tiptap/pm/keymap';
-import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
+import {
+  Fragment,
+  type Node as ProseMirrorNode,
+  type ResolvedPos,
+  Slice,
+} from '@tiptap/pm/model';
 import {
   type Command,
   NodeSelection,
@@ -12,8 +22,30 @@ import {
   type SelectionBookmark,
   TextSelection,
 } from '@tiptap/pm/state';
-import type { Mappable } from '@tiptap/pm/transform';
+import {
+  type Mappable,
+  ReplaceAroundStep,
+  Transform,
+} from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+
+declare module '@tiptap/core' {
+  interface NodeConfig<Options, Storage> {
+    /**
+     * Whether the outside edges of the node are closed to the caret, as those
+     * of an image are, though it holds text: next to a block as closed, it
+     * has a gap cursor beside it.
+     */
+    gapsBeside?:
+      | boolean
+      | ((this: {
+          name: string;
+          options: Options;
+          storage: Storage;
+          parent: ParentConfig<NodeConfig<Options>>['gapsBeside'];
+        }) => boolean);
+  }
+}
 
 type Direction = -1 | 1;
 
@@ -31,6 +63,9 @@ function isClosed(node: ProseMirrorNode): boolean {
 // looks past it: a gap inside the container is not the one outside it.
 function isClosedOn($pos: ResolvedPos, dir: Direction): boolean {
   let node = dir < 0 ? $pos.nodeBefore : $pos.nodeAfter;
+  if (node?.type.spec.gapsBeside) {
+    return true;
+  }
   while (node && !isClosed(node)) {
     if (node.inlineContent) {
       return false;
@@ -197,12 +232,146 @@ function selectBesideGap(dir: Direction): Command {
   };
 }
 
+function cutBefore($pos: ResolvedPos): ResolvedPos | null {
+  if ($pos.parentOffset > 0) {
+    return null;
+  }
+  for (let depth = $pos.depth - 1; depth >= 0; depth--) {
+    if ($pos.index(depth) > 0) {
+      return $pos.doc.resolve($pos.before(depth + 1));
+    }
+    if ($pos.node(depth).type.spec.isolating) {
+      break;
+    }
+  }
+  return null;
+}
+
+function cutAfter($pos: ResolvedPos): ResolvedPos | null {
+  if ($pos.parentOffset < $pos.parent.content.size) {
+    return null;
+  }
+  for (let depth = $pos.depth - 1; depth >= 0; depth--) {
+    if ($pos.index(depth) < $pos.node(depth).childCount - 1) {
+      return $pos.doc.resolve($pos.after(depth + 1));
+    }
+    if ($pos.node(depth).type.spec.isolating) {
+      break;
+    }
+  }
+  return null;
+}
+
+/**
+ * Backspace or Delete at the boundary between a block with gaps beside it
+ * and the block after, which ProseMirror's joinBackward and joinForward would
+ * move into the first. An empty paragraph there gives way to the gap. Other
+ * blocks are moved, but the block after them is not then joined to the
+ * first, as two lists would be: it was apart from it, past the gap.
+ */
+function deleteBesideGap(dir: Direction): Command {
+  return (state, dispatch) => {
+    const { selection } = state;
+    if (!(selection instanceof TextSelection) || !selection.$cursor) {
+      return false;
+    }
+    const $cut =
+      dir < 0 ? cutBefore(selection.$cursor) : cutAfter(selection.$cursor);
+    const before = $cut?.nodeBefore;
+    const after = $cut?.nodeAfter;
+    if (
+      !$cut ||
+      !before?.type.spec.gapsBeside ||
+      !after ||
+      !$cut.parent.canReplace($cut.index(), $cut.index() + 1)
+    ) {
+      return false;
+    }
+    const end = $cut.pos + after.nodeSize;
+    const isGapFiller =
+      after.content.size === 0 &&
+      after.type === $cut.parent.contentMatchAt($cut.index()).defaultType;
+    // The state @tiptap/core gives a command shares its transaction with
+    // the rest of the chain, so it is changed only to dispatch it.
+    if (
+      isGapFiller &&
+      isGapAllowed(
+        new Transform(state.doc).delete($cut.pos, end).doc.resolve($cut.pos),
+      )
+    ) {
+      if (dispatch) {
+        const tr = state.tr.delete($cut.pos, end);
+        if (dir < 0) {
+          tr.setSelection(new PubGapCursor(tr.doc.resolve($cut.pos)));
+        }
+        dispatch(tr.scrollIntoView());
+      }
+      return true;
+    }
+    if (
+      $cut.parent.maybeChild($cut.index() + 1)?.type !== before.type ||
+      !before.canReplace(
+        before.childCount,
+        before.childCount,
+        Fragment.from(after),
+      )
+    ) {
+      return false;
+    }
+    dispatch?.(
+      state.tr
+        .step(
+          new ReplaceAroundStep(
+            $cut.pos - 1,
+            end,
+            $cut.pos,
+            end,
+            new Slice(Fragment.from(before.copy()), 1, 0),
+            0,
+            true,
+          ),
+        )
+        .scrollIntoView(),
+    );
+    return true;
+  };
+}
+
 /**
  * Gap cursors as prosemirror-gapcursor draws and moves them, but allowed
  * where `isGapAllowed` allows them.
  */
 export const PubGapcursor = Extension.create({
   name: 'gapCursor',
+
+  extendNodeSchema(extension) {
+    return {
+      gapsBeside:
+        callOrReturn(
+          getExtensionField(extension, 'gapsBeside', {
+            name: extension.name,
+            options: extension.options,
+            storage: extension.storage,
+          }),
+        ) ?? false,
+    };
+  },
+
+  addKeyboardShortcuts() {
+    const remove = (dir: Direction) => () =>
+      this.editor.commands.first(({ commands }) => [
+        // As the core keymap would, which only gets the key after this.
+        () => commands.undoInputRule(),
+        () =>
+          commands.command(({ state, dispatch }) =>
+            deleteBesideGap(dir)(state, dispatch),
+          ),
+      ]);
+    return {
+      Backspace: remove(-1),
+      Delete: remove(1),
+    };
+  },
 
   addCommands() {
     return {
