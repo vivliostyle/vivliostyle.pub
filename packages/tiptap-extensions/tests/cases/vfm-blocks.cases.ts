@@ -1,5 +1,4 @@
 import type { Editor } from '@tiptap/core';
-import { NodeSelection } from '@tiptap/pm/state';
 
 import {
   currentNotations,
@@ -7,7 +6,7 @@ import {
 } from '../../src/markdown/extension';
 import { vfmNotations } from '../../src/markdown/notations/vfm/notations';
 import { setImageAttributes } from '../../src/operations/vfm';
-import { press, run, type Step } from '../../testing/steps';
+import { press, run, type Step, selectNode } from '../../testing/steps';
 import type { CaseSuite } from '../../testing/vitest';
 
 // The definitions this set of syntax added to those the inline syntax came
@@ -66,20 +65,6 @@ const paste = (text: string) =>
       editor.state.tr.insertText(text).setMeta('uiEvent', 'paste'),
     );
   });
-
-function selectNode(name: string): Step {
-  return run(`select the ${name}`, (editor) => {
-    let at = -1;
-    editor.state.doc.descendants((node, pos) => {
-      if (at === -1 && node.type.name === name) {
-        at = pos;
-      }
-    });
-    editor.view.dispatch(
-      editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at)),
-    );
-  });
-}
 
 function command(label: string, apply: (editor: Editor) => boolean): Step {
   return run(label, (editor) => {

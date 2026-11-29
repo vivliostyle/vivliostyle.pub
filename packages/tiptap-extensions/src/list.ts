@@ -1,5 +1,5 @@
 import { ListKeymap } from '@tiptap/extension-list';
-import type { EditorState } from '@tiptap/pm/state';
+import { type EditorState, TextSelection } from '@tiptap/pm/state';
 
 function isInListItemContinuation(state: EditorState): boolean {
   const { $from } = state.selection;
@@ -16,9 +16,12 @@ export const PubListKeymap = ListKeymap.extend({
     const shortcuts = this.parent?.() ?? {};
     // ListKeymap lifts the whole item when Backspace is pressed at the start
     // of any block in it; past the first one, ProseMirror's join is wanted.
+    // It reads the positions around a text caret, and throws at a gap cursor
+    // right after a list.
     const backspace =
       (name: string): (typeof shortcuts)[string] =>
       (props) =>
+        props.editor.state.selection instanceof TextSelection &&
         !isInListItemContinuation(props.editor.state) &&
         (shortcuts[name]?.(props) ?? false);
     return {

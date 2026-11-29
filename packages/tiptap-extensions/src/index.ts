@@ -1,5 +1,5 @@
 import { type Editor, Extension } from '@tiptap/core';
-import { Dropcursor, Gapcursor } from '@tiptap/extensions';
+import { Dropcursor } from '@tiptap/extensions';
 
 import { BlockFormatting } from './block-format';
 import { ChainSafeClearNodes } from './clear-nodes';
@@ -8,6 +8,7 @@ import {
   type CustomDragPayload,
 } from './custom-drag-handler';
 import { FileMediaHandler } from './file-media-handler';
+import { PubGapcursor } from './gap-cursor';
 import { imageExtensions } from './images';
 import { InlineBoundaries } from './inline-boundaries';
 import { PubMarkdown, type PubMarkdownOptions } from './markdown/extension';
@@ -167,7 +168,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
         onSetMarkdown: this.options.onSetMarkdown,
       }),
       Dropcursor.configure({}),
-      Gapcursor.configure({}),
+      PubGapcursor,
       ChainSafeClearNodes,
       BlockFormatting,
       InlineBoundaries,
