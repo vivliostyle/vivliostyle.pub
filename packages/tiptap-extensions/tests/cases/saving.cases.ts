@@ -332,6 +332,23 @@ export const savingSuites: CaseSuite[] = [
     ],
   },
   {
+    title: 'list markers of edited lists',
+    cases: [
+      {
+        name: 'an edited list keeps its bullet where another list uses another',
+        given: '- a\n\nx\n\n* b‸',
+        steps: ['c'],
+        expect: '- a\n\nx\n\n* bc‸',
+      },
+      {
+        name: 'an edited list keeps its delimiter where another list uses another',
+        given: '1. a\n\nx\n\n1) b‸',
+        steps: ['c'],
+        expect: '1. a\n\nx\n\n1) bc‸',
+      },
+    ],
+  },
+  {
     title: 'backslashes',
     cases: [
       {

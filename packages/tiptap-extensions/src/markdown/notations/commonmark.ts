@@ -285,6 +285,11 @@ function itemMarkerOf(source: string): string | undefined {
   return source.match(/^(?:[-*+]|\d{1,9}[.)])(?=[ \t\n]|$)/)?.[0];
 }
 
+/** The marker an edited list was written with, which its items keep. */
+function ownMarker(source: string | null | undefined): string | undefined {
+  return source ? itemMarkerOf(source.trimStart()) : undefined;
+}
+
 const listNotation = defineNotation({
   name: 'list',
   extensions: [BulletList, OrderedList, ListItem, PubListKeymap],
@@ -307,7 +312,7 @@ const listNotation = defineNotation({
     bulletList: {
       write: (node, context) => {
         const bullet = pick(
-          context.style('bullet'),
+          ownMarker(context.base?.text)?.charAt(0) ?? context.style('bullet'),
           BULLETS,
           context.avoidMarkers,
         );
@@ -323,7 +328,8 @@ const listNotation = defineNotation({
       write: (node, context) => {
         const start = Number(node.attrs.start) || 1;
         const delimiter = pick(
-          context.style('orderedDelimiter'),
+          ownMarker(context.base?.text)?.slice(-1) ??
+            context.style('orderedDelimiter'),
           DELIMITERS,
           context.avoidMarkers,
         );
