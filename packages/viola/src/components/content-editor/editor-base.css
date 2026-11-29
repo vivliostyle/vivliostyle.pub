@@ -32,6 +32,50 @@
     text-align: start;
   }
 
+  /* An image that has not loaded, as the view marks it, stands in a box of
+     one size whether it is still loading or failed to. Its icons come from
+     the app, in custom properties. */
+  & img[data-image-view] {
+    inline-size: 6em;
+    block-size: 4.5em;
+    vertical-align: middle;
+    border-radius: 4px;
+    background-color: color-mix(in srgb, currentColor 4%, transparent);
+    background-image: var(--content-editor-image-error);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 1.25em;
+  }
+  & img[data-image-view][data-image-block] {
+    inline-size: min(100%, 24em);
+    block-size: 12em;
+  }
+  & img[data-image-view="loading"] {
+    background-image:
+      var(--content-editor-image-loading),
+      linear-gradient(
+        90deg,
+        transparent 35%,
+        color-mix(in srgb, currentColor 7%, transparent) 50%,
+        transparent 65%
+      );
+    background-position:
+      center,
+      100% 0;
+    background-size:
+      1.25em,
+      300% 100%;
+    animation: content-editor-image-pending 1.2s linear infinite;
+  }
+  /* Without motion the spinner still runs: nothing else says it is loading. */
+  @media (prefers-reduced-motion: reduce) {
+    & img[data-image-view="loading"] {
+      background-image: var(--content-editor-image-loading);
+      background-size: 1.25em;
+      animation: none;
+    }
+  }
+
   /* Typeset math is edited in its panel, which a click on it opens. */
   & .math[data-math-view] {
     cursor: pointer;
@@ -141,5 +185,13 @@
     float: left;
     height: 0;
     pointer-events: none;
+  }
+}
+
+@keyframes content-editor-image-pending {
+  to {
+    background-position:
+      center,
+      0% 0;
   }
 }

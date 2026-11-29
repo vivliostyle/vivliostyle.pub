@@ -10,6 +10,7 @@ import { $content, $theme } from '../../stores/accessors';
 import type { ContentId } from '../../stores/proxies/content';
 import editorBaseCss from './editor-base.css?inline';
 import editorOverrideCss from './editor-theme-override.css?inline';
+import { ImagePlaceholderIcons } from './image-placeholder-icons';
 import { ImageToolbar } from './image-toolbar';
 import { SelectionToolbar } from './selection-toolbar';
 import { TriggerMenu } from './trigger-menu';
@@ -127,11 +128,13 @@ export function EditArea() {
   const { editor } = useCurrentEditor();
 
   return (
-    <EditorContent
-      {...{ editor }}
-      className="editor-root"
-      style={labelProperties()}
-    />
+    <ImagePlaceholderIcons>
+      <EditorContent
+        {...{ editor }}
+        className="editor-root"
+        style={labelProperties()}
+      />
+    </ImagePlaceholderIcons>
   );
 }
 
