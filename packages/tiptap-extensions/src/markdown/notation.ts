@@ -403,12 +403,10 @@ export interface NotationDefinition {
    */
   attributes?: readonly string[];
   /**
-   * What a node of the definition becomes in a document whose definitions
-   * lack it, by node type, so its content and markup are not lost: e.g. its
-   * tags as raw markdown around its content.
+   * What a mark of the definition becomes in a document whose definitions
+   * lack it, by mark type: the source written around the marked text, which
+   * is kept raw, so its meaning is not lost.
    */
-  dissolve?: Record<string, (node: ProseMirrorNode) => ProseMirrorNode[]>;
-  /** The same for marks, by mark type: the source around the marked text. */
   dissolveMarks?: Record<
     string,
     (mark: Mark) => { open: string; close: string }

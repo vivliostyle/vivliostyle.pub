@@ -7,7 +7,7 @@ import {
 import { Plugin, type Transaction } from '@tiptap/pm/state';
 
 import { withoutInclusiveMark } from '../typed-marks';
-import { changedNodes, isRemote, markLoading } from './changes';
+import { changedNodes, isLoading, isRemote, markLoading } from './changes';
 import type { NotationDefinition } from './notation';
 import { RAW_INLINE, rawBlockElements } from './parse';
 import {
@@ -275,7 +275,8 @@ function asDocumentReads(
  * Turns what the document's definitions cannot write into what they can,
  * wherever this client changed the document, as by pasting HTML: a node,
  * or one with an attribute of a definition the document lacks, becomes
- * what they read of its markdown, and a mark is taken off or loses the
+ * what they read of its markdown, and a mark becomes the source its
+ * definition writes around the text, or is taken off or loses the
  * attribute. Where that does not fit, a node becomes its content or its
  * text, and the attribute is cleared.
  */
@@ -543,7 +544,8 @@ function checkNames(notations: readonly NotationDefinition[]): void {
  */
 function structureRawElements(editor: Editor): Plugin {
   return new Plugin({
-    appendTransaction: (transactions, _, state) => {
+    appendTransaction: (all, _, state) => {
+      const transactions = all.slice(all.findLastIndex(isLoading) + 1);
       if (!transactions.some((tr) => tr.docChanged && !isRemote(tr))) {
         return null;
       }
