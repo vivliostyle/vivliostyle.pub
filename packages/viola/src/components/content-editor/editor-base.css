@@ -78,12 +78,19 @@
   }
 
   & [data-section-end]::before {
-    content: var(--content-editor-section-end) attr(data-ends)
+    content: var(--content-editor-section-end) attr(data-hashes)
+      var(--content-editor-section-end-between) attr(data-ends)
       var(--content-editor-section-end-after);
   }
 
+  & [data-section-end][data-ends-empty]::before {
+    content: var(--content-editor-section-end-empty) attr(data-hashes)
+      var(--content-editor-section-end-empty-after);
+  }
+
   & [data-section-end][data-ends-nothing]::before {
-    content: var(--content-editor-section-end-nothing);
+    content: var(--content-editor-section-end-nothing) attr(data-hashes)
+      var(--content-editor-section-end-nothing-after);
   }
 
   & [data-closing-sequence]::after {

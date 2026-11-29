@@ -820,17 +820,16 @@ function sectionEndDecorations(doc: ProseMirrorNode): DecorationSet {
     if (!node) {
       continue;
     }
+    const text = ended && headingText(ended);
     decorations.push(
-      Decoration.node(
-        pos,
-        pos + node.nodeSize,
-        ended
-          ? {
-              'data-ends': headingText(ended) || '#',
-              'data-ends-level': String(ended.attrs.level),
-            }
-          : { 'data-ends-nothing': '' },
-      ),
+      Decoration.node(pos, pos + node.nodeSize, {
+        'data-hashes': '#'.repeat(Number(node.attrs.level) || 1),
+        ...(!ended
+          ? { 'data-ends-nothing': '' }
+          : text
+            ? { 'data-ends': text }
+            : { 'data-ends-empty': '' }),
+      }),
     );
   }
   // The closing sequence is no text of the heading, but has to be seen to be
