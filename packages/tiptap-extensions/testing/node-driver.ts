@@ -144,13 +144,22 @@ export function createNodeDriver(
     if (keyDown(toKeyEvent(char === ' ' ? 'Space' : char).event)) {
       return;
     }
-    const { from, to } = editor.state.selection;
+    const { selection } = editor.state;
+    const { from, to } = selection;
     const handled = someProp('handleTextInput', (handle) =>
       handle(view, from, to, char),
     );
-    if (!handled) {
-      view.dispatch(editor.state.tr.insertText(char, from, to));
+    if (handled) {
+      return;
     }
+    // Like the view, which replaces a selection that is not text in one
+    // textblock, such as a gap cursor, as a whole and puts the caret after
+    // the text.
+    const inText =
+      selection instanceof TextSelection &&
+      selection.$from.sameParent(selection.$to);
+    const { tr } = editor.state;
+    view.dispatch(inText ? tr.insertText(char, from, to) : tr.insertText(char));
   }
 
   // What the browser does with Backspace and Delete when no keymap takes them.

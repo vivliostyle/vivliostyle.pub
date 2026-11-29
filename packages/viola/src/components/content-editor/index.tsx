@@ -5,10 +5,12 @@ import { use, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSnapshot } from 'valtio';
 
+import { m } from '../../generated/paraglide/messages';
 import { $content, $theme } from '../../stores/accessors';
 import type { ContentId } from '../../stores/proxies/content';
 import editorBaseCss from './editor-base.css?inline';
 import editorOverrideCss from './editor-theme-override.css?inline';
+import { ImagePlaceholderIcons } from './image-placeholder-icons';
 import { ImageToolbar } from './image-toolbar';
 import { SelectionToolbar } from './selection-toolbar';
 import { TriggerMenu } from './trigger-menu';
@@ -84,10 +86,56 @@ export function EditorStyleContainer({
   );
 }
 
+function cssString(text: string): string {
+  return `"${text.replace(/["\\]/g, '\\$&').replace(/\n/g, ' ')}"`;
+}
+
+// Read by the editor's CSS, which shows syntax that has no text of its own.
+// The hashes of a section end and the text of the heading it ends come from
+// attributes, which the CSS puts between the parts of the message, the hashes
+// first as every locale has them.
+function labelProperties(): React.CSSProperties {
+  const [end = '', endBetween = '', endAfter = ''] = m
+    .content_editor_section_end({ hashes: '\u0000', heading: '\u0000' })
+    .split('\u0000');
+  const [empty = '', emptyAfter = ''] = m
+    .content_editor_section_end_empty({ hashes: '\u0000' })
+    .split('\u0000');
+  const [nothing = '', nothingAfter = ''] = m
+    .content_editor_section_end_nothing({ hashes: '\u0000' })
+    .split('\u0000');
+  return {
+    '--content-editor-section-end': cssString(end),
+    '--content-editor-section-end-between': cssString(endBetween),
+    '--content-editor-section-end-after': cssString(endAfter),
+    '--content-editor-section-end-empty': cssString(empty),
+    '--content-editor-section-end-empty-after': cssString(emptyAfter),
+    '--content-editor-section-end-nothing': cssString(nothing),
+    '--content-editor-section-end-nothing-after': cssString(nothingAfter),
+    '--content-editor-footnote-undefined': cssString(
+      m.content_editor_footnote_undefined(),
+    ),
+    '--content-editor-footnote-unreferenced': cssString(
+      m.content_editor_footnote_unreferenced(),
+    ),
+    '--content-editor-footnote-duplicate': cssString(
+      m.content_editor_footnote_duplicate(),
+    ),
+  } as React.CSSProperties;
+}
+
 export function EditArea() {
   const { editor } = useCurrentEditor();
 
-  return <EditorContent {...{ editor }} className="editor-root" />;
+  return (
+    <ImagePlaceholderIcons>
+      <EditorContent
+        {...{ editor }}
+        className="editor-root"
+        style={labelProperties()}
+      />
+    </ImagePlaceholderIcons>
+  );
 }
 
 export default function ContentEditor({ contentId }: { contentId: ContentId }) {

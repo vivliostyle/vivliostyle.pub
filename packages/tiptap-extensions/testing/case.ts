@@ -12,7 +12,9 @@ import { loadMarkdown, serializeDoc } from './editor-io';
 import {
   CARET,
   countSelectionMarks,
+  GAP,
   hasSelectionMarks,
+  MissingGap,
   removeSelectionMarks,
   serializeWithSelectionMarks,
   takeSelectionMarks,
@@ -59,7 +61,7 @@ export interface EditorCase {
 /** Where the editor does not do what a case expects. */
 export type Mismatch =
   | { label: string; actual: unknown; expected: unknown }
-  | { label: string; error: RangeError };
+  | { label: string; error: RangeError | MissingGap };
 
 export function stepsOf(testCase: EditorCase): Step[] {
   return (testCase.steps ?? []).map(toStep);
@@ -115,12 +117,17 @@ function pick(actual: unknown, expected: unknown): unknown {
   return actual;
 }
 
-function invalidDocument(label: string, check: () => void): Mismatch[] {
+// ProseMirror throws a RangeError for a document or a position its schema
+// does not allow, which is the editor's failure rather than the case's.
+async function editorFailure(
+  label: string,
+  check: () => unknown,
+): Promise<Mismatch[]> {
   try {
-    check();
+    await check();
     return [];
   } catch (error) {
-    if (error instanceof RangeError) {
+    if (error instanceof RangeError || error instanceof MissingGap) {
       return [{ label, error }];
     }
     throw error;
@@ -139,12 +146,12 @@ function loadSelectingMarks(editor: Editor, given: string): void {
   const found = takeSelectionMarks(editor);
   if (found !== marks) {
     throw new Error(
-      `\`given\` has ${marks} ${CARET} marks, but ${found} in the document's text`,
+      `\`given\` has ${marks} ${CARET} or ${GAP} marks, but ${found} in the document`,
     );
   }
   if (!editor.state.doc.eq(unmarked)) {
     throw new Error(
-      `The ${CARET} marks change how \`given\` is parsed: ${editor.state.doc} instead of ${unmarked}. Move them away from \`*\` and \`_\`.`,
+      `The selection marks change how \`given\` is parsed: ${editor.state.doc} instead of ${unmarked}. Move ${CARET} away from \`*\` and \`_\`, and set ${GAP} apart with blank lines.`,
     );
   }
 }
@@ -162,27 +169,33 @@ export async function runCase(
   const expected = expectedMarkdown(testCase);
   if (steps.length > 0 && !hasSelectionMarks(testCase.given)) {
     throw new Error(
-      `Case "${testCase.name}" has steps but no ${CARET} mark in \`given\` to apply them at`,
+      `Case "${testCase.name}" has steps but no ${CARET} or ${GAP} mark in \`given\` to apply them at`,
     );
   }
-  const loading = invalidDocument('loading `given`', () =>
+  const loading = await editorFailure('loading `given`', () =>
     loadSelectingMarks(editor, testCase.given),
   );
   if (loading.length > 0) {
     return loading;
   }
   for (const step of steps) {
+    let failed: Mismatch[];
     try {
-      await driver.perform(step);
+      failed = await editorFailure(describeStep(step), () =>
+        driver.perform(step),
+      );
     } catch (cause) {
       if (cause instanceof UnsupportedStep) {
         throw cause;
       }
       throw new Error(`Could not ${describeStep(step)}`, { cause });
     }
+    if (failed.length > 0) {
+      return failed;
+    }
   }
   const { doc } = editor.state;
-  const mismatches = invalidDocument('the document', () => doc.check());
+  const mismatches = await editorFailure('the document', () => doc.check());
   const compare = (label: string, actual: unknown, wanted: unknown) => {
     if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
       mismatches.push({ label, actual, expected: wanted });

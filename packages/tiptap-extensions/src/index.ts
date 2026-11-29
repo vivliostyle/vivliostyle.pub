@@ -1,12 +1,5 @@
-import {
-  type Attributes,
-  type Editor,
-  Extension,
-  mergeAttributes,
-} from '@tiptap/core';
-import { Image } from '@tiptap/extension-image';
-import { Dropcursor, Gapcursor } from '@tiptap/extensions';
-import { join, relative } from 'pathe';
+import { type Editor, Extension } from '@tiptap/core';
+import { Dropcursor } from '@tiptap/extensions';
 
 import { BlockFormatting } from './block-format';
 import { ChainSafeClearNodes } from './clear-nodes';
@@ -15,6 +8,8 @@ import {
   type CustomDragPayload,
 } from './custom-drag-handler';
 import { FileMediaHandler } from './file-media-handler';
+import { PubGapcursor } from './gap-cursor';
+import { imageExtensions } from './images';
 import { InlineBoundaries } from './inline-boundaries';
 import { PubMarkdown, type PubMarkdownOptions } from './markdown/extension';
 import type { NotationDefinition } from './markdown/notation';
@@ -26,6 +21,7 @@ import {
   type VfmSyntax,
   vfmNotations,
 } from './markdown/notations/vfm/notations';
+import { SelectedAtoms } from './selected-atoms';
 import { TypedMarks } from './typed-marks';
 
 export {
@@ -34,9 +30,14 @@ export {
   type SelectedBlockFormat,
 } from './block-format';
 export {
+  type CodeBlockInfoParts,
+  codeBlockCaption,
   findSelectedCodeBlock,
+  joinCodeBlockInfo,
   listHighlightLanguages,
   resolveVfmLanguage,
+  splitCodeBlockInfo,
+  withCodeBlockCaption,
 } from './code-block-prism';
 export {
   type AssetDragPayload,
@@ -69,7 +70,18 @@ export {
   findInlineAtCaret,
   findSelectedInline,
 } from './markdown/notations/vfm/commands';
+export {
+  footnoteIdentifier,
+  footnoteStatus,
+} from './markdown/notations/vfm/footnote-definitions';
 export { isWritableFootnoteLabel } from './markdown/notations/vfm/footnotes';
+export {
+  codeBlockAttributes,
+  type DocumentId,
+  documentIds,
+  headingText,
+  sectionEnds,
+} from './markdown/notations/vfm/headings';
 export { isWritableMath } from './markdown/notations/vfm/math';
 export {
   type MathTypesetter,
@@ -81,6 +93,7 @@ export {
   type VfmSyntax,
 } from './markdown/notations/vfm/notations';
 export { isWritableRubyText } from './markdown/notations/vfm/ruby';
+export { slug } from './markdown/notations/vfm/slug';
 export { MarkdownWriteError } from './markdown/write';
 
 export const IMAGE_MIME_TYPES = [
@@ -124,11 +137,6 @@ declare module '@tiptap/core' {
   }
 }
 
-// Matches absolute URLs that should bypass the in-app /vivliostyle/* prefix:
-// any explicit scheme (http:, https:, blob:, data:, file:, ...) or a
-// protocol-relative URL.
-const ABSOLUTE_URL_RE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
-
 export const PubExtensions = Extension.create<PubExtensionConfig>({
   name: 'pubExtensions',
 
@@ -143,53 +151,13 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
     const { basePath, onFileDrop, onFilePaste, onDrop } = this.options;
     const vfm = this.options.vfm ?? VFM_2_SYNTAX;
 
-    const image = Image.extend({
-      addStorage() {
-        return { basePath };
-      },
-      addAttributes() {
-        const parent: Attributes = this.parent?.() ?? {};
-        return {
-          ...parent,
-          // Markdown holds no size but in the attributes after the image.
-          width: { ...parent.width, parseHTML: () => null },
-          height: { ...parent.height, parseHTML: () => null },
-          src: {
-            ...parent.src,
-            // What the editor copies is rendered with the path it shows.
-            parseHTML: (element) => {
-              const src = element.getAttribute('src');
-              return src?.startsWith('/vivliostyle/')
-                ? relative(
-                    join('/vivliostyle', this.storage.basePath ?? ''),
-                    src,
-                  )
-                : src;
-            },
-          },
-        };
-      },
-      renderHTML({ HTMLAttributes }) {
-        const { src, ...rest } = HTMLAttributes;
-        let resolvedSrc = src;
-        if (src && !ABSOLUTE_URL_RE.test(src)) {
-          resolvedSrc = join('/vivliostyle', this.storage.basePath ?? '', src);
-        }
-        return [
-          'img',
-          mergeAttributes(this.options.HTMLAttributes, {
-            ...rest,
-            src: resolvedSrc,
-          }),
-        ];
-      },
-    }).configure({});
+    const { image, inlineImage } = imageExtensions(basePath);
 
     return [
       // The schema comes from the notation definitions.
       PubMarkdown.configure({
         notations: [
-          ...commonMarkNotations({ image }),
+          ...commonMarkNotations({ image, inlineImage }),
           ...gfmNotations({
             singleTilde: vfm.singleTildeStrikethrough,
             dottedDomains: vfm.dottedAutolinkDomains,
@@ -203,10 +171,11 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
         onSetMarkdown: this.options.onSetMarkdown,
       }),
       Dropcursor.configure({}),
-      Gapcursor.configure({}),
+      PubGapcursor,
       ChainSafeClearNodes,
       BlockFormatting,
       InlineBoundaries,
+      SelectedAtoms,
       TypedMarks,
       FileMediaHandler.configure({
         allowedMimeTypes: IMAGE_MIME_TYPES,

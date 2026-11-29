@@ -131,6 +131,13 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
       offset: 8,
       flip: { padding: 8 },
       shift: { padding: 8 },
+      // Wider than the pane, the toolbar wraps instead of sticking out.
+      size: {
+        padding: 8,
+        apply({ availableWidth, elements }) {
+          elements.floating.style.maxWidth = `${Math.max(availableWidth, 0)}px`;
+        },
+      },
       onShow: () => {
         visibleRef.current = true;
         setFocusIndex(0);
@@ -143,12 +150,21 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
     [],
   );
 
-  // Opening or closing a panel changes the toolbar's size.
+  // BubbleMenu positions the toolbar only when the selection changes, but a
+  // panel opening or a field widening as it is typed into resizes it.
   useEffect(() => {
-    if (editor && !editor.isDestroyed && visibleRef.current) {
-      sendToolbarMeta(editor, 'updatePosition');
+    const toolbar = toolbarRef.current;
+    if (!editor || !toolbar) {
+      return;
     }
-  }, [editor, panel]);
+    const observer = new ResizeObserver(() => {
+      if (!editor.isDestroyed && visibleRef.current) {
+        sendToolbarMeta(editor, 'updatePosition');
+      }
+    });
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) {
@@ -328,6 +344,21 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
     };
   };
 
+  const renderCommand = (command: EditorMenuCommand, key: number) => {
+    const Control = command.control;
+    return Control ? (
+      <Control key={key} editor={editor} />
+    ) : (
+      <ToolbarButton
+        key={key}
+        editor={editor}
+        command={command}
+        onOpenPanel={setPanel}
+        {...nextItemProps()}
+      />
+    );
+  };
+
   const renderEntry = (entry: ResolvedMenuEntry, key: number) => {
     switch (entry.type) {
       case 'separator':
@@ -339,15 +370,7 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
           />
         );
       case 'command':
-        return (
-          <ToolbarButton
-            key={key}
-            editor={editor}
-            command={entry.command}
-            onOpenPanel={setPanel}
-            {...nextItemProps()}
-          />
-        );
+        return renderCommand(entry.command, key);
       case 'dropdown':
         return (
           <ToolbarDropdown
@@ -366,15 +389,7 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
             aria-label={entry.label()}
             className="flex items-center gap-0.5"
           >
-            {entry.commands.map((command, index) => (
-              <ToolbarButton
-                key={index}
-                editor={editor}
-                command={command}
-                onOpenPanel={setPanel}
-                {...nextItemProps()}
-              />
-            ))}
+            {entry.commands.map(renderCommand)}
           </div>
         );
     }
@@ -394,7 +409,7 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
         role="toolbar"
         aria-label={m.selection_toolbar_aria()}
         aria-orientation="horizontal"
-        className="flex items-center gap-0.5 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+        className="flex flex-wrap items-center gap-0.5 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         onKeyDown={handleToolbarKeyDown}
       >
         {Panel ? (
