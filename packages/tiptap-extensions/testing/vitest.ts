@@ -8,6 +8,17 @@ import {
   stepsOf,
 } from './case';
 import {
+  assertSlope,
+  type ComplexityDeclaration,
+  DEFAULT_MAX_SLOPES,
+  DEFAULT_SCALES,
+  describeDeclaration,
+  type Measure,
+  measureAlong,
+  type Order,
+  type Point,
+} from './complexity';
+import {
   type DriverFactory,
   type DriverTarget,
   UnsupportedStep,
@@ -80,6 +91,56 @@ export function describeCases(
           } finally {
             driver.destroy();
           }
+        });
+      }
+    });
+  }
+}
+
+export interface ComplexityOptions {
+  measure: Measure;
+  /** The metrics `measure` returns, each checked by a test of its own. */
+  metrics: readonly string[];
+  scales?: readonly number[];
+  maxSlopes?: Readonly<Record<Order, number>>;
+  timeout?: number;
+}
+
+/**
+ * Registers a test for every metric of every declaration. The metrics of a
+ * declaration share one measurement, which a failed test drops so that a
+ * retry measures again.
+ */
+export function describeComplexity(
+  declarations: readonly ComplexityDeclaration[],
+  options: ComplexityOptions,
+): void {
+  const { measure, metrics, scales = DEFAULT_SCALES } = options;
+  for (const declaration of declarations) {
+    let measured: Promise<Map<string, Point[]>> | null = null;
+    describe(describeDeclaration(declaration), () => {
+      for (const metric of metrics) {
+        const reason = declaration.fails?.[metric];
+        const name = reason ? `${metric} (${reason})` : metric;
+        it(name, { timeout: options.timeout }, async ({
+          annotate,
+          onTestFailed,
+        }) => {
+          onTestFailed(() => {
+            measured = null;
+          });
+          measured ??= measureAlong(declaration, measure, scales);
+          const points = (await measured).get(metric);
+          if (!points) {
+            throw new Error(`The measure has no metric ${metric}`);
+          }
+          const slope = assertSlope(
+            declaration,
+            metric,
+            points,
+            options.maxSlopes ?? DEFAULT_MAX_SLOPES,
+          );
+          await annotate(`slope ${slope.toFixed(2)}`);
         });
       }
     });
