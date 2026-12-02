@@ -13,6 +13,8 @@
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "test:unit": "vitest run --project unit",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
+    "bench": "vitest bench --run --config vitest.perf.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
@@ -22,6 +24,7 @@
     "@tiptap/extension-bullet-list": "catalog:",
     "@tiptap/extension-code": "catalog:",
     "@tiptap/extension-code-block": "catalog:",
+    "@tiptap/extension-collaboration": "catalog:",
     "@tiptap/extension-document": "catalog:",
     "@tiptap/extension-hard-break": "catalog:",
     "@tiptap/extension-heading": "catalog:",
@@ -37,6 +40,7 @@
     "@tiptap/extension-underline": "catalog:",
     "@tiptap/extensions": "catalog:",
     "@tiptap/pm": "catalog:",
+    "@tiptap/y-tiptap": "catalog:",
     "@types/mdast": "4.0.4",
     "@types/refractor": "3.4.1",
     "@v/config": "workspace:*",
@@ -49,7 +53,9 @@
     "@vitest/ui": "catalog:",
     "pathe": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "y-protocols": "catalog:",
+    "yjs": "catalog:"
   },
   "dependencies": {
     "character-entities-legacy": "3.0.0",
