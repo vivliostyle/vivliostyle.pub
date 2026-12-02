@@ -7,6 +7,7 @@ import {
   useFloating,
 } from '@floating-ui/react-dom';
 import type { Editor } from '@tiptap/core';
+import { useEditorState } from '@tiptap/react';
 import type React from 'react';
 import {
   useEffect,
@@ -47,7 +48,18 @@ const sameFields = (a: Fields, b: Fields) =>
 
 /** The language, caption and attributes of the code block holding the selection. */
 export function CodeBlockFields({ editor }: EditorMenuControlProps) {
-  const block = findSelectedCodeBlock(editor.state);
+  const block = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const block = findSelectedCodeBlock(editor.state);
+      return block
+        ? {
+            pos: block.pos,
+            info: block.node.attrs.language ?? null,
+          }
+        : null;
+    },
+  });
   if (!block) {
     return null;
   }
@@ -56,7 +68,7 @@ export function CodeBlockFields({ editor }: EditorMenuControlProps) {
       key={block.pos}
       editor={editor}
       pos={block.pos}
-      info={block.node.attrs.language ?? null}
+      info={block.info}
     />
   );
 }
