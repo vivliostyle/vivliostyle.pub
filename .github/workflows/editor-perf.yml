@@ -1,0 +1,67 @@
+name: editor-perf
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - packages/tiptap-extensions/**
+      - packages/viola/src/libs/editor.ts
+      - packages/viola/src/libs/editor-sync.ts
+      - packages/viola/src/libs/editor/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/editor-perf.yml
+      - .github/scripts/bench-summary.mjs
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  complexity:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: vivliostyle/vivliostyle.pub/.github/actions/setup@main
+      - run: pnpm --filter @v/tiptap-extensions test:perf
+
+  bench:
+    runs-on: ubuntu-latest
+    # Timing on shared runners varies too much to fail on; the table is for
+    # reading.
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: vivliostyle/vivliostyle.pub/.github/actions/setup@main
+      - name: Check out main
+        run: |
+          git fetch --depth=1 origin main
+          git worktree add "$RUNNER_TEMP/main" FETCH_HEAD
+      - name: Install main
+        working-directory: ${{ runner.temp }}/main
+        run: pnpm install --frozen-lockfile
+      - name: Benchmark main
+        working-directory: ${{ runner.temp }}/main/packages/tiptap-extensions
+        run: |
+          if [ -f vitest.perf.config.ts ]; then
+            pnpm bench --outputJson "$RUNNER_TEMP/bench-main.json"
+          fi
+      - name: Benchmark the pull request
+        working-directory: packages/tiptap-extensions
+        run: |
+          args=(--outputJson "$RUNNER_TEMP/bench-pr.json")
+          if [ -f "$RUNNER_TEMP/bench-main.json" ]; then
+            args+=(--compare "$RUNNER_TEMP/bench-main.json")
+          fi
+          pnpm bench "${args[@]}"
+      - name: Summarize
+        run: >-
+          node .github/scripts/bench-summary.mjs
+          "$RUNNER_TEMP/bench-main.json" "$RUNNER_TEMP/bench-pr.json"
+          >> "$GITHUB_STEP_SUMMARY"
