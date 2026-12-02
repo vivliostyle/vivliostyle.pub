@@ -1,4 +1,6 @@
+import { type Editor, getHTMLFromFragment } from '@tiptap/core';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContext, useEditor } from '@tiptap/react';
 import { VFM } from '@vivliostyle/vfm';
 import DomPurify from 'dompurify';
@@ -14,6 +16,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -46,13 +49,11 @@ export interface AstViewerContext {
   markdown: string;
   css: string;
   selectingAstTab: AstTabType;
-  editorAst?: unknown;
-  editorHtml?: string;
+  editorDoc?: ProseMirrorNode;
   onMarkdownChange?: (markdown: string) => void;
   onCssChange?: (css: string) => void;
   onSelectingAstTabChange?: (tab: AstTabType) => void;
-  onEditorAstChange?: (editorAst: unknown) => void;
-  onEditorHtmlChange?: (editorHtml: string) => void;
+  onEditorDocChange?: (editorDoc: ProseMirrorNode) => void;
 }
 
 export const defaultAstViewerContext: AstViewerContext = {
@@ -75,11 +76,12 @@ const deferMs = 200;
 
 export function RichEditorPane() {
   const context = useContext(AstViewerContext);
-  const [contentInEditor, setContentInEditor] = useState('');
+  const { onMarkdownChange, onEditorDocChange } = context;
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const editorMarkdownRef = useRef<string>(undefined);
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const editor = useEditor({
-    content: context.markdown,
     extensions: [
       PubExtensions.configure({
         imageSaver: createObjectUrlImageSaver(),
@@ -97,42 +99,33 @@ export function RichEditorPane() {
       UndoRedo.configure({}),
       ...createEditorMenuExtensions(),
     ],
-    onMount: ({ editor }) => {
-      editor.once('update', () => {
-        context.onEditorAstChange?.(editor.getJSON());
-        context.onEditorHtmlChange?.(editor.getHTML());
-      });
-    },
-    onUpdate: useCallback(() => {
-      try {
-        const markdown = getMarkdown(editor);
-        setMarkdownBaseline(editor, markdown);
-        setContentInEditor(markdown);
-      } catch (error) {
-        console.error(error);
-      }
+    onUpdate: useCallback(({ editor }: { editor: Editor }) => {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = setTimeout(() => {
+        onEditorDocChange?.(editor.state.doc);
+        try {
+          const markdown = getMarkdown(editor);
+          setMarkdownBaseline(editor, markdown);
+          editorMarkdownRef.current = markdown;
+          onMarkdownChange?.(markdown);
+        } catch (error) {
+          console.error(error);
+        }
+      }, deferMs);
     }, []),
   });
 
-  const [, cancel] = useDebounce(
-    () => {
-      context.onMarkdownChange?.(contentInEditor);
-      context.onEditorAstChange?.(editor.getJSON());
-      context.onEditorHtmlChange?.(editor.getHTML());
-    },
-    deferMs,
-    [contentInEditor],
-  );
+  useEffect(() => () => clearTimeout(flushTimerRef.current), []);
 
   useEffect(() => {
-    if (contentInEditor === context.markdown) {
+    if (context.markdown === editorMarkdownRef.current) {
       return;
     }
+    editorMarkdownRef.current = context.markdown;
     editor.commands.setMarkdown(context.markdown);
-    setTimeout(cancel, deferMs - 1);
-
-    context.onEditorAstChange?.(editor.getJSON());
-    context.onEditorHtmlChange?.(editor.getHTML());
+    // The update that `setMarkdown` emits would write the markdown back.
+    clearTimeout(flushTimerRef.current);
+    onEditorDocChange?.(editor.state.doc);
   }, [context.markdown]);
 
   return (
@@ -207,15 +200,25 @@ export function CssEditorPane() {
 
 const processor = VFM({ partial: true });
 
+// The preview and the VFM HTML tab render the same markdown; keep the last
+// result so it is converted once per change.
+let lastVfmRender: { markdown: string; html: string } | undefined;
+function renderVfm(markdown: string): string {
+  if (lastVfmRender?.markdown !== markdown) {
+    lastVfmRender = {
+      markdown,
+      html: processor.processSync(markdown).toString(),
+    };
+  }
+  return lastVfmRender.html;
+}
+
 export function VfmPreviewPane() {
   const context = useContext(AstViewerContext);
-  const [html, setHtml] = useState('');
-  useEffect(() => {
-    const html = DomPurify.sanitize(
-      processor.processSync(context.markdown).toString(),
-    );
-    setHtml(html);
-  }, [context.markdown]);
+  const html = useMemo(
+    () => DomPurify.sanitize(renderVfm(context.markdown)),
+    [context.markdown],
+  );
 
   return (
     <EditorStyleContainer customCss={context.css}>
@@ -224,36 +227,50 @@ export function VfmPreviewPane() {
   );
 }
 
-function AstTreeCollapsible({
-  value,
-  children,
-  summaryNode,
-}: React.PropsWithChildren<{ value: unknown; summaryNode?: React.ReactNode }>) {
-  if (!value || typeof value !== 'object') {
-    return (
-      <>
-        {summaryNode}
-        {children}
-      </>
-    );
-  }
+const astTreeOpenDepth = 2;
 
-  const [open] = useState(
-    Boolean(
-      Array.isArray(value) ||
-        (value &&
-          typeof value === 'object' &&
-          (value as { type?: string }).type),
-    ),
-  );
+function AstTreeNode({
+  value,
+  label,
+  depth,
+}: {
+  value: unknown;
+  label?: React.ReactNode;
+  depth: number;
+}) {
+  if (value && typeof value === 'object') {
+    return <AstTreeBranch value={value} label={label} depth={depth} />;
+  }
   return (
-    <details open={open} className="group open:details-content:inline">
+    <>
+      {label}
+      <AstTreeLeaf value={value} />
+    </>
+  );
+}
+
+function AstTreeBranch({
+  value,
+  label,
+  depth,
+}: {
+  value: object;
+  label?: React.ReactNode;
+  depth: number;
+}) {
+  const [open, setOpen] = useState(depth < astTreeOpenDepth);
+  const { type } = value as { type?: unknown };
+
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group open:details-content:inline"
+    >
       <summary className="inline cursor-pointer select-none before:content-['+'] before:text-green-600 before:me-2 [details[open]>&]:before:content-['-'] [details[open]>&]:before:text-red-600">
-        {summaryNode}
-        {(value as { type?: string }).type && (
-          <span className="text-cyan-600">
-            {(value as { type?: string }).type}&nbsp;
-          </span>
+        {label}
+        {typeof type === 'string' && (
+          <span className="text-cyan-600">{type}&nbsp;</span>
         )}
         <span className="[details[open]>summary>&]:hidden">
           {Array.isArray(value) ? (
@@ -268,36 +285,12 @@ function AstTreeCollapsible({
           &nbsp;
         </span>
       </summary>
-      {children}
+      {open && <AstTreeChildren value={value} depth={depth + 1} />}
     </details>
   );
 }
 
-function AstTreeItem({ value }: { value: unknown }) {
-  return (
-    <AstTreeCollapsible value={value}>
-      <AstTreeValue value={value} />
-    </AstTreeCollapsible>
-  );
-}
-
-function AstTreeEntry({ entry: [key, value] }: { entry: [string, unknown] }) {
-  return (
-    <AstTreeCollapsible
-      value={value}
-      summaryNode={
-        <>
-          <span className="text-amber-700">{key}</span>
-          <span className="text-neutral-400">:&nbsp;</span>
-        </>
-      }
-    >
-      <AstTreeValue value={value} />
-    </AstTreeCollapsible>
-  );
-}
-
-function AstTreeValue({ value }: { value: unknown }) {
+function AstTreeChildren({ value, depth }: { value: object; depth: number }) {
   if (Array.isArray(value)) {
     return (
       <>
@@ -305,7 +298,7 @@ function AstTreeValue({ value }: { value: unknown }) {
         <ul className="ms-1 ps-5 border-s">
           {value.map((v, i) => (
             <li key={i}>
-              <AstTreeItem value={v} />
+              <AstTreeNode value={v} depth={depth} />
             </li>
           ))}
         </ul>
@@ -313,21 +306,31 @@ function AstTreeValue({ value }: { value: unknown }) {
       </>
     );
   }
-  if (value && typeof value === 'object') {
-    return (
-      <span>
-        <span className="text-neutral-400">{'{'}</span>
-        <ul className="ms-1 ps-5 border-s">
-          {Object.entries(value).map(([k, v]) => (
-            <li key={k}>
-              <AstTreeEntry entry={[k, v]} />
-            </li>
-          ))}
-        </ul>
-        <span className="text-neutral-400">{'}'}</span>
-      </span>
-    );
-  }
+  return (
+    <span>
+      <span className="text-neutral-400">{'{'}</span>
+      <ul className="ms-1 ps-5 border-s">
+        {Object.entries(value).map(([k, v]) => (
+          <li key={k}>
+            <AstTreeNode
+              value={v}
+              depth={depth}
+              label={
+                <>
+                  <span className="text-amber-700">{k}</span>
+                  <span className="text-neutral-400">:&nbsp;</span>
+                </>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <span className="text-neutral-400">{'}'}</span>
+    </span>
+  );
+}
+
+function AstTreeLeaf({ value }: { value: unknown }) {
   if (value == null) {
     return <span className="text-muted">{`${value}`}</span>;
   }
@@ -429,7 +432,44 @@ const htmlTreeParserOptions = {
   },
 } satisfies HTMLReactParserOptions;
 
-export function TiptapAstViewerPane() {
+interface AstSource<T> {
+  value: T;
+  toTree: (value: T) => unknown;
+  toHtml: (value: T) => string;
+}
+
+function AstTreeTab<T>({ source }: { source: AstSource<T> }) {
+  const tree = useMemo(() => source.toTree(source.value), [source]);
+  return (
+    <code className="text-sm">
+      <AstTreeNode value={tree} depth={0} />
+    </code>
+  );
+}
+
+function AstHtmlTab<T>({ source }: { source: AstSource<T> }) {
+  const nodes = useMemo(
+    () => parseHtml(source.toHtml(source.value), htmlTreeParserOptions),
+    [source],
+  );
+  return <code className="text-sm">{nodes}</code>;
+}
+
+function AstJsonTab<T>({ source }: { source: AstSource<T> }) {
+  const json = useMemo(
+    () => JSON.stringify(source.toTree(source.value), null, 2),
+    [source],
+  );
+  return (
+    <pre className="text-xs">
+      <code>{json}</code>
+    </pre>
+  );
+}
+
+// Radix mounts only the selected tab's content, so each output is computed
+// only while its tab is shown.
+function AstTabs<T>({ source }: { source: AstSource<T> | undefined }) {
   const context = useContext(AstViewerContext);
 
   return (
@@ -444,66 +484,39 @@ export function TiptapAstViewerPane() {
         <TabsTrigger value="json">JSON</TabsTrigger>
       </TabsList>
       <TabsContent value="tree" className="ps-2">
-        <code className="text-sm">
-          {context.editorAst ? (
-            <AstTreeItem value={context.editorAst} />
-          ) : undefined}
-        </code>
+        {source && <AstTreeTab source={source} />}
       </TabsContent>
       <TabsContent value="html" className="ps-2">
-        <code className="text-sm">
-          {parseHtml(context.editorHtml || '', htmlTreeParserOptions)}
-        </code>
+        {source && <AstHtmlTab source={source} />}
       </TabsContent>
       <TabsContent value="json" className="ps-2">
-        <pre className="text-xs">
-          <code>
-            {context.editorAst
-              ? JSON.stringify(context.editorAst, null, 2)
-              : ''}
-          </code>
-        </pre>
+        {source && <AstJsonTab source={source} />}
       </TabsContent>
     </Tabs>
   );
 }
 
-export function VfmAstViewerPane() {
-  const context = useContext(AstViewerContext);
-  const [json, setJson] = useState<unknown>();
-  const [html, setHtml] = useState('');
+const docToTree = (doc: ProseMirrorNode) => doc.toJSON();
+const docToHtml = (doc: ProseMirrorNode) =>
+  getHTMLFromFragment(doc.content, doc.type.schema);
 
-  useEffect(() => {
-    setJson(processor.parse(context.markdown));
-    setHtml(processor.processSync(context.markdown).toString());
-  }, [context.markdown]);
-
-  return (
-    <Tabs
-      value={context.selectingAstTab}
-      onValueChange={(e) => context.onSelectingAstTabChange?.(e as AstTabType)}
-      className="w-fit min-w-full"
-    >
-      <TabsList className="sticky top-0 right-0 self-end">
-        <TabsTrigger value="tree">Tree</TabsTrigger>
-        <TabsTrigger value="html">HTML</TabsTrigger>
-        <TabsTrigger value="json">JSON</TabsTrigger>
-      </TabsList>
-      <TabsContent value="tree" className="ps-2">
-        <code className="text-sm">
-          {json ? <AstTreeItem value={json} /> : undefined}
-        </code>
-      </TabsContent>
-      <TabsContent value="html" className="ps-2">
-        <code className="text-sm">
-          {parseHtml(html, htmlTreeParserOptions)}
-        </code>
-      </TabsContent>
-      <TabsContent value="json" className="ps-2">
-        <pre className="text-xs">
-          <code>{json ? JSON.stringify(json, null, 2) : ''}</code>
-        </pre>
-      </TabsContent>
-    </Tabs>
+export function TiptapAstViewerPane() {
+  const { editorDoc } = useContext(AstViewerContext);
+  const source = useMemo(
+    () =>
+      editorDoc && { value: editorDoc, toTree: docToTree, toHtml: docToHtml },
+    [editorDoc],
   );
+  return <AstTabs source={source} />;
+}
+
+const markdownToTree = (markdown: string) => processor.parse(markdown);
+
+export function VfmAstViewerPane() {
+  const { markdown } = useContext(AstViewerContext);
+  const source = useMemo(
+    () => ({ value: markdown, toTree: markdownToTree, toHtml: renderVfm }),
+    [markdown],
+  );
+  return <AstTabs source={source} />;
 }

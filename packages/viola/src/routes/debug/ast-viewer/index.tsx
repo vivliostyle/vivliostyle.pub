@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import basex from 'base-x';
 import { useCallback, useState } from 'react';
 import * as v from 'valibot';
@@ -84,11 +85,8 @@ function AstViewerView() {
       },
       [search],
     ),
-    onEditorAstChange: useCallback((editorAst: unknown) => {
-      setContextValue((prev) => ({ ...prev, editorAst }));
-    }, []),
-    onEditorHtmlChange: useCallback((editorHtml: string) => {
-      setContextValue((prev) => ({ ...prev, editorHtml }));
+    onEditorDocChange: useCallback((editorDoc: ProseMirrorNode) => {
+      setContextValue((prev) => ({ ...prev, editorDoc }));
     }, []),
   });
 
