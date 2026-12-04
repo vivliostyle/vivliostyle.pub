@@ -3,8 +3,8 @@ import { type StringifyMarkdownOptions, stringify } from '@vivliostyle/vfm';
 import { parseDocument } from 'htmlparser2';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { documentIds, PubExtensions, parseMarkdown } from '../src/index';
-import { documentHtml } from '../testing/html';
+import { documentIds, PubExtensions, parseMarkdown } from '../../src/index';
+import { documentHtml } from '../../testing/html';
 
 type DomNode = ReturnType<typeof parseDocument>['children'][number];
 

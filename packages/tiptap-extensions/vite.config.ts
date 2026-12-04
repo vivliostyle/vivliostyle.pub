@@ -17,7 +17,7 @@ export default defineConfig({
           include: [
             'src/**/*.test.ts',
             'testing/**/*.test.ts',
-            'tests/*.test.ts',
+            'tests/unit/**/*.test.ts',
           ],
         },
       },

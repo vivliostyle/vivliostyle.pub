@@ -1,0 +1,157 @@
+import { Collaboration } from '@tiptap/extension-collaboration';
+import { TextSelection } from '@tiptap/pm/state';
+import * as Y from 'yjs';
+
+import { PubExtensions } from '../../src/index';
+import type { Operation, Session } from '../../testing/complexity';
+import { createDomDriver } from '../../testing/dom-driver';
+import type { EditorDriver } from '../../testing/driver';
+import { loadMarkdown, saveMarkdown } from '../../testing/editor-io';
+import { copy, paste, run, type } from '../../testing/steps';
+import { EDIT_POINT, PASTE_UNIT } from './fixtures';
+
+/**
+ * The editor as the app sets it up, as far as this package has it: mounted,
+ * and kept in a Y.Doc. The app's menus and math typesetting are not here.
+ */
+export function createEditorDriver(): EditorDriver {
+  return createDomDriver([
+    PubExtensions.configure({}),
+    Collaboration.configure({ document: new Y.Doc() }),
+  ]);
+}
+
+function placeCaret(driver: EditorDriver): number {
+  const { state, view } = driver.editor;
+  let at = -1;
+  state.doc.descendants((node, pos) => {
+    if (at === -1 && node.isTextblock && node.textContent === EDIT_POINT) {
+      at = pos + node.nodeSize - 1;
+    }
+    return at === -1;
+  });
+  if (at === -1) {
+    throw new Error(`The document has no paragraph "${EDIT_POINT}"`);
+  }
+  view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at)));
+  return at;
+}
+
+function openEditor(markdown: string): EditorDriver {
+  const driver = createEditorDriver();
+  loadMarkdown(driver.editor, markdown);
+  placeCaret(driver);
+  return driver;
+}
+
+const pastedHtml = new Map<number, string>();
+
+/** What the editor puts on the clipboard copying `units` units of content. */
+async function pasteHtml(units: number): Promise<string> {
+  let html = pastedHtml.get(units);
+  if (html === undefined) {
+    const driver = createEditorDriver();
+    try {
+      loadMarkdown(driver.editor, Array(units).fill(PASTE_UNIT).join('\n'));
+      await driver.perform(run('select all', (e) => e.commands.selectAll()));
+      await driver.perform(copy());
+      html = driver.clipboard?.()?.html ?? '';
+    } finally {
+      driver.destroy();
+    }
+    pastedHtml.set(units, html);
+  }
+  return html;
+}
+
+// Typed one key at a time, as the user types, into the paragraph to edit.
+const TYPED = 'Typing goes on, one key at a time. ';
+
+function typedText(length: number): string {
+  return TYPED.repeat(Math.ceil(length / TYPED.length)).slice(0, length);
+}
+
+export const load: Operation = {
+  name: 'Loading',
+  open: ({ markdown }): Session => {
+    let driver: EditorDriver | null = null;
+    return {
+      prepare() {
+        driver?.destroy();
+        driver = createEditorDriver();
+      },
+      run() {
+        if (driver) {
+          loadMarkdown(driver.editor, markdown);
+        }
+      },
+      close() {
+        driver?.destroy();
+      },
+    };
+  },
+};
+
+/** Typing `edit` characters, one key at a time. */
+export const keystroke: Operation = {
+  name: 'Typing',
+  open: ({ markdown, edit }): Session => {
+    const driver = openEditor(markdown);
+    const at = driver.editor.state.selection.from;
+    const text = typedText(edit);
+    return {
+      prepare() {
+        const { state, view } = driver.editor;
+        if (state.selection.from !== at) {
+          const tr = state.tr.delete(at, state.selection.from);
+          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at)));
+        }
+      },
+      run: () => driver.perform(type(text)),
+      close: () => driver.destroy(),
+    };
+  },
+};
+
+/** Saving after `edit` units of content were pasted. */
+export const save: Operation = {
+  name: 'Saving',
+  open: async ({ markdown, edit }): Promise<Session> => {
+    const html = await pasteHtml(edit);
+    let driver: EditorDriver | null = null;
+    return {
+      // A new editor each time: one that saved this body before has its
+      // read-back parse cached.
+      async prepare() {
+        driver?.destroy();
+        driver = openEditor(markdown);
+        await driver.perform(paste({ html }));
+      },
+      run() {
+        if (driver) {
+          saveMarkdown(driver.editor);
+        }
+      },
+      close() {
+        driver?.destroy();
+      },
+    };
+  },
+};
+
+/** Pasting `edit` units of content as the editor copies them. */
+export const pasteContent: Operation = {
+  name: 'Pasting',
+  open: async ({ markdown, edit }): Promise<Session> => {
+    const driver = openEditor(markdown);
+    const html = await pasteHtml(edit);
+    return {
+      prepare() {
+        loadMarkdown(driver.editor, markdown);
+        placeCaret(driver);
+      },
+      run: () => driver.perform(paste({ html })),
+      close: () => driver.destroy(),
+    };
+  },
+};
