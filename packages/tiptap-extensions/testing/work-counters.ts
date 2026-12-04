@@ -107,7 +107,7 @@ function installWorkCounters(): void {
   };
   const forChild = sets.forChild;
   sets.forChild = function (offset, node) {
-    if (counts) {
+    if (counts && !(node as { isLeaf: boolean }).isLeaf) {
       const children = this.children ?? [];
       let passed = 0;
       while (

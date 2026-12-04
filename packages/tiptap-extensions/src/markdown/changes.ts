@@ -48,6 +48,20 @@ function fragmentHas(
   return found;
 }
 
+function rangeHas(
+  doc: ProseMirrorNode,
+  from: number,
+  to: number,
+  matches: (node: ProseMirrorNode) => boolean,
+): boolean {
+  let found = false;
+  doc.nodesBetween(from, to, (node) => {
+    found ||= matches(node);
+    return !found;
+  });
+  return found;
+}
+
 function isWithin(
   doc: ProseMirrorNode,
   pos: number,
@@ -65,9 +79,9 @@ function isWithin(
 /**
  * Whether the transaction could have changed anything that depends only on
  * the nodes `matches` takes: it put in, took out or changed one of them, or
- * changed the content of a node `within` takes, or a node in it.
- * Decorations that depend on nothing else can be mapped through any other
- * transaction.
+ * changed the content of a node `within` takes, a node in it or the marks
+ * there. What depends on nothing else stays as it was through any other
+ * transaction, but for where it is.
  */
 export function touchesNodes(
   tr: Transaction,
@@ -97,7 +111,10 @@ export function touchesNodes(
       const node = doc.nodeAt(step.pos);
       return !node || matches(node) || isWithin(doc, step.pos, within);
     }
-    return !(step instanceof AddMarkStep || step instanceof RemoveMarkStep);
+    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+      return within !== undefined && rangeHas(doc, step.from, step.to, within);
+    }
+    return true;
   });
 }
 

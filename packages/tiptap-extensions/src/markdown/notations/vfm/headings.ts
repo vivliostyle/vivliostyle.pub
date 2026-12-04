@@ -794,7 +794,8 @@ export function documentIds(doc: ProseMirrorNode): DocumentId[] {
 const isHeading = (node: ProseMirrorNode) =>
   node.type.name === 'heading' || node.type.name === 'sectionEnd';
 
-// The ids and the sections depend on the headings alone, and on their text.
+// The ids and the sections depend on the headings alone, and on their text
+// and its marks.
 function touchesHeadings(tr: Transaction): boolean {
   return touchesNodes(tr, isHeading, isHeading);
 }
@@ -811,8 +812,8 @@ const findHeadingIds = attributesFinder((doc) =>
 
 const headingIdsKey = new PluginKey<FoundAttributes>('headingIds');
 
-const headingIdOf: NodeAttributesOf = (node, view, getPos, shows) =>
-  headingIdsKey.getState(view.state)?.get(node, view, getPos, shows) ?? null;
+const headingIdOf: NodeAttributesOf = (node, view, ...rest) =>
+  headingIdsKey.getState(view.state)?.get(node, view, ...rest) ?? null;
 
 // The ids depend on every heading before, so the view puts them on rather
 // than the schema.
@@ -904,9 +905,16 @@ function sectionEndsPlugin(): Plugin {
         tr.docChanged && touchesHeadings(tr) ? findSectionEnds(tr.doc) : found,
     },
     nodeAttributes: {
-      sectionEnd: (node, view, getPos, shows) =>
-        sectionEndsKey.getState(view.state)?.get(node, view, getPos, shows) ??
-        null,
+      sectionEnd: (node, view, ...rest) =>
+        sectionEndsKey.getState(view.state)?.get(node, view, ...rest) ?? null,
+    },
+  });
+}
+
+function closingSequencesPlugin(): Plugin {
+  return nodeAttributesPlugin({
+    key: new PluginKey('closingSequences'),
+    nodeAttributes: {
       // The closing sequence is no text of the heading, but has to be seen
       // to be taken off.
       heading: (node) => {
@@ -1083,7 +1091,7 @@ export const SectionEnd = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [sectionEndsPlugin()];
+    return [sectionEndsPlugin(), closingSequencesPlugin()];
   },
 });
 

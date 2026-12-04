@@ -9,17 +9,25 @@ import type {
 
 export type DomAttributes = Readonly<Record<string, string>>;
 
+/** A range of positions in the document. */
+export interface Range {
+  from: number;
+  to: number;
+}
+
 /**
  * The attributes a plugin puts on the DOM of a node of one type. The view
- * keeps a node it did not render anew where the document has an equal one,
- * such as after the same content was loaded again; `shows` tells it the
- * node of the document it shows then.
+ * keeps what it rendered of a node for an equal one, without telling the
+ * node view, so outside `update` the node may be another node equal to the
+ * one shown, only where the top-level nodes in `changed` are; `shows` tells
+ * the view the node of the document it shows then.
  */
 export type NodeAttributesOf = (
   node: ProseMirrorNode,
   view: EditorView,
   getPos: () => number | undefined,
   shows: (node: ProseMirrorNode) => void,
+  changed: Range | null,
 ) => DomAttributes | null;
 
 export interface NodeAttributesSpec<State> extends PluginSpec<State> {
@@ -38,8 +46,51 @@ const sources = new WeakMap<
 >();
 const viewsOf = new WeakMap<EditorView, Set<AttributedNodeView>>();
 
-function sourcesOf(state: EditorState, type: string): Plugin[] {
-  return state.plugins.filter((plugin) => sources.get(plugin)?.[type]);
+const sourcesByType = new WeakMap<
+  readonly Plugin[],
+  Map<string, readonly Plugin[]>
+>();
+
+function sourcesOf(state: EditorState, type: string): readonly Plugin[] {
+  let byType = sourcesByType.get(state.plugins);
+  if (!byType) {
+    byType = new Map();
+    sourcesByType.set(state.plugins, byType);
+  }
+  let found = byType.get(type);
+  if (!found) {
+    found = state.plugins.filter((plugin) => sources.get(plugin)?.[type]);
+    byType.set(type, found);
+  }
+  return found;
+}
+
+/**
+ * Where the top-level nodes of `after` are not those of `before` at the
+ * same place counted from either end. The view renders the nodes outside
+ * it with what it rendered of them.
+ */
+function changedRange(before: ProseMirrorNode, after: ProseMirrorNode): Range {
+  let start = 0;
+  let from = 0;
+  const shorter = Math.min(before.childCount, after.childCount);
+  while (start < shorter && before.child(start) === after.child(start)) {
+    from += after.child(start).nodeSize;
+    start++;
+  }
+  let endBefore = before.childCount;
+  let endAfter = after.childCount;
+  let to = after.content.size;
+  while (
+    endAfter > start &&
+    endBefore > start &&
+    before.child(endBefore - 1) === after.child(endAfter - 1)
+  ) {
+    endBefore--;
+    endAfter--;
+    to -= after.child(endAfter).nodeSize;
+  }
+  return { from, to };
 }
 
 const createView: NodeViewConstructor = (node, view, getPos) =>
@@ -88,7 +139,7 @@ class AttributedNodeView implements NodeView {
       viewsOf.set(view, views);
     }
     views.add(this);
-    this.refresh();
+    this.refresh(null);
   }
 
   private readonly shows = (node: ProseMirrorNode) => {
@@ -100,30 +151,30 @@ class AttributedNodeView implements NodeView {
       return false;
     }
     this.node = node;
-    this.refresh();
+    this.refresh(null);
     return true;
   }
 
   /** Puts on the attributes the plugins give the node now. */
-  refresh(): void {
+  refresh(changed: Range | null): void {
     const { state } = this.view;
     const type = this.node.type.name;
     const plugins = sourcesOf(state, type);
-    let changed = false;
+    let given = false;
     for (const plugin of plugins) {
       const from = plugin.spec.state ? plugin.getState(state) : this.node;
-      const given = this.given.get(plugin);
-      if (given?.from === from) {
+      if (this.given.get(plugin)?.from === from) {
         continue;
       }
       const attributes =
         sources
           .get(plugin)
-          ?.[type]?.(this.node, this.view, this.getPos, this.shows) ?? null;
+          ?.[type]?.(this.node, this.view, this.getPos, this.shows, changed) ??
+        null;
       this.given.set(plugin, { from, attributes });
-      changed = true;
+      given = true;
     }
-    if (changed || this.given.size !== plugins.length) {
+    if (given || this.given.size !== plugins.length) {
       for (const plugin of this.given.keys()) {
         if (!plugins.includes(plugin)) {
           this.given.delete(plugin);
@@ -224,8 +275,9 @@ export function nodeAttributesPlugin<State>(
             rest.state &&
             plugin.getState(view.state) !== plugin.getState(prevState)
           ) {
+            const changed = changedRange(prevState.doc, view.state.doc);
             for (const nodeView of viewsOf.get(view) ?? []) {
-              nodeView.refresh();
+              nodeView.refresh(changed);
             }
           }
         },
@@ -246,20 +298,17 @@ export interface FoundNode {
   attributes: DomAttributes;
 }
 
-const AMBIGUOUS: DomAttributes = {};
-
 /**
  * Attributes a plugin found for the nodes of a document, kept as its state
  * while transactions leave them as they are. A node that did not change is
  * the same object in later documents, so it is found again as that object.
- * The view keeps a node it did not render anew where the document has an
- * equal one, such as after the same content was loaded again, so a node is
- * found by what it is next. One that is in the document more than once, or
- * not there, is found by its position, in the view's document found anew
- * where that is another.
+ * Where the node may be another equal one that the view shows, it is found
+ * as the only node equal to it, and failing that by its position, in the
+ * view's document found anew where that is another.
  */
 export class FoundAttributes {
-  private readonly byNode = new Map<ProseMirrorNode, DomAttributes>();
+  // Null where the same node is in the document more than once.
+  private readonly byNode = new Map<ProseMirrorNode, FoundNode | null>();
   private readonly byPos = new Map<number, FoundNode>();
   private byJson: Map<string, FoundNode | null> | null = null;
 
@@ -268,9 +317,9 @@ export class FoundAttributes {
     private readonly found: readonly FoundNode[],
     private readonly findIn: (doc: ProseMirrorNode) => FoundAttributes,
   ) {
-    for (const { node, pos, attributes } of found) {
-      this.byNode.set(node, this.byNode.has(node) ? AMBIGUOUS : attributes);
-      this.byPos.set(pos, { node, pos, attributes });
+    for (const it of found) {
+      this.byNode.set(it.node, this.byNode.has(it.node) ? null : it);
+      this.byPos.set(it.pos, it);
     }
   }
 
@@ -279,13 +328,17 @@ export class FoundAttributes {
     view: EditorView,
     getPos: () => number | undefined,
     shows: (node: ProseMirrorNode) => void,
+    changed: Range | null,
   ): DomAttributes | null {
-    const own = this.byNode.get(node);
-    if (own && own !== AMBIGUOUS) {
-      return own;
-    }
     const { doc } = view.state;
-    let found = doc === this.doc && !own ? this.equalTo(node) : null;
+    if (changed && doc !== this.doc) {
+      return this.findIn(doc).get(node, view, getPos, shows, changed);
+    }
+    const own = this.byNode.get(node);
+    if (own && !(changed && changed.from <= own.pos && own.pos < changed.to)) {
+      return own.attributes;
+    }
+    let found = doc === this.doc ? this.equalTo(node) : null;
     if (!found) {
       const pos = getPos();
       const where = doc === this.doc ? this : this.findIn(doc);
