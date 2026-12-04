@@ -11,7 +11,7 @@ import { Button } from '@v/ui/button';
 import {
   EditArea,
   EditorStyleContainer,
-} from '../../../components/content-editor';
+} from '../../../components/content-editor/editor-view';
 import { ImageToolbar } from '../../../components/content-editor/image-toolbar';
 import { SelectionToolbar } from '../../../components/content-editor/selection-toolbar';
 import { TriggerMenu } from '../../../components/content-editor/trigger-menu';
