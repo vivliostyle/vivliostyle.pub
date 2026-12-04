@@ -10,7 +10,9 @@ export const BROWSER_METRICS = {
    * the task that handles it is done, and the frame that shows it from its
    * animation frame callbacks on. The wait for that frame is left out, as it
    * depends on when in a frame the input comes. A run without input is
-   * measured from its start to the end of the next frame. In microseconds.
+   * measured from its start to its end, and the frame after it. Modifier
+   * keys, and keys pressed with them for a command, are not counted. In
+   * microseconds.
    */
   nextPaint: { unit: 'µs', fitted: true },
   /**
@@ -49,18 +51,46 @@ function median(values: readonly number[]): number {
     : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
-/** Resolves once the frame after this one has been rendered. */
+/**
+ * Resolves once the frame after this one has been rendered, with how long
+ * it took from its animation frame callbacks on.
+ */
 export function afterNextPaint(): Promise<number> {
   return new Promise((resolve) => {
     requestAnimationFrame(() => {
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => {
-        channel.port1.close();
-        resolve(performance.now());
-      };
-      channel.port2.postMessage(null);
+      afterThisFrame().then(resolve);
     });
   });
+}
+
+/**
+ * Called from an animation frame callback, resolves once the frame has been
+ * rendered, with how long it took from then on.
+ */
+function afterThisFrame(): Promise<number> {
+  const frameAt = performance.now();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve(performance.now() - frameAt);
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
+const MODIFIER_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift']);
+
+function isTyping(event: Event): boolean {
+  return (
+    !(event instanceof KeyboardEvent) ||
+    !(
+      MODIFIER_KEYS.has(event.key) ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+  );
 }
 
 // A paste comes in a task of its own after the key press.
@@ -92,7 +122,7 @@ function record() {
   const inputPaints: Promise<number>[] = [];
   let presses = 0;
   const onInput = (event: Event) => {
-    if (!event.isTrusted) {
+    if (!event.isTrusted || !isTyping(event)) {
       return;
     }
     if (event.type === 'keydown') {
@@ -102,16 +132,10 @@ function record() {
     inputPaints.push(
       new Promise((resolve) => {
         requestAnimationFrame(() => {
-          const frameAt = performance.now();
           const handled = handledAt;
-          const painted = new MessageChannel();
-          painted.port1.onmessage = () => {
-            painted.port1.close();
-            resolve(
-              Math.max(0, handled - pressedAt) + (performance.now() - frameAt),
-            );
-          };
-          painted.port2.postMessage(null);
+          afterThisFrame().then((frame) =>
+            resolve(Math.max(0, handled - pressedAt) + frame),
+          );
         });
       }),
     );
@@ -147,8 +171,8 @@ function record() {
   });
   longTaskObserver.observe({ type: 'longtask' });
 
-  return async (): Promise<Record<BrowserMetric, number>> => {
-    const paintedAt = await afterNextPaint();
+  return async (endedAt: number): Promise<Record<BrowserMetric, number>> => {
+    const frame = await afterNextPaint();
     // Event Timing queues an entry only once the frame has been presented.
     await afterNextPaint();
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -179,7 +203,7 @@ function record() {
       nextPaint:
         (paints.length
           ? paints.reduce((sum, time) => sum + time, 0)
-          : paintedAt - startedAt) * 1000,
+          : endedAt - startedAt + frame) * 1000,
       eventTiming:
         [...interactions.values()].reduce((sum, time) => sum + time, 0) +
         unreported * EVENT_TIMING_THRESHOLD,
@@ -199,7 +223,7 @@ async function measureRun(
   await afterNextPaint();
   const stop = record();
   await session.run();
-  return stop();
+  return stop(performance.now());
 }
 
 export interface BrowserTimingOptions {

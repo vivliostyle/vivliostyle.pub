@@ -4,7 +4,7 @@ import { useSnapshot } from 'valtio';
 
 import { $content, $theme } from '../../stores/accessors';
 import type { ContentId } from '../../stores/proxies/content';
-import { EditorView } from './editor-view';
+import { ContentEditorView } from './view';
 
 export default function ContentEditor({ contentId }: { contentId: ContentId }) {
   const contentSnap = useSnapshot($content).valueOrThrow();
@@ -15,7 +15,7 @@ export default function ContentEditor({ contentId }: { contentId: ContentId }) {
     themeSnap.installPromise && use(themeSnap.installPromise);
 
   return (
-    <EditorView
+    <ContentEditorView
       editor={file.editor}
       bundledCss={installedTheme?.bundledCss ?? ''}
       customCss={

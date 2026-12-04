@@ -1,4 +1,5 @@
 import { Collaboration } from '@tiptap/extension-collaboration';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 
@@ -21,10 +22,10 @@ export function createEditorDriver(): EditorDriver {
   ]);
 }
 
-function placeCaret(driver: EditorDriver): number {
-  const { state, view } = driver.editor;
+/** The end of the paragraph an operation edits. */
+export function editPoint(doc: ProseMirrorNode): number {
   let at = -1;
-  state.doc.descendants((node, pos) => {
+  doc.descendants((node, pos) => {
     if (at === -1 && node.isTextblock && node.textContent === EDIT_POINT) {
       at = pos + node.nodeSize - 1;
     }
@@ -33,6 +34,12 @@ function placeCaret(driver: EditorDriver): number {
   if (at === -1) {
     throw new Error(`The document has no paragraph "${EDIT_POINT}"`);
   }
+  return at;
+}
+
+function placeCaret(driver: EditorDriver): number {
+  const { state, view } = driver.editor;
+  const at = editPoint(state.doc);
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at)));
   return at;
 }
@@ -67,7 +74,8 @@ export async function pasteHtml(units: number): Promise<string> {
 // Typed one key at a time, as the user types, into the paragraph to edit.
 const TYPED = 'Typing goes on, one key at a time. ';
 
-function typedText(length: number): string {
+/** What an operation that types `length` characters types. */
+export function typedText(length: number): string {
   return TYPED.repeat(Math.ceil(length / TYPED.length)).slice(0, length);
 }
 

@@ -8,13 +8,13 @@ import * as Y from 'yjs';
 
 import { PubExtensions } from '@v/tiptap-extensions';
 import { Button } from '@v/ui/button';
-import {
-  EditArea,
-  EditorStyleContainer,
-} from '../../../components/content-editor/editor-view';
 import { ImageToolbar } from '../../../components/content-editor/image-toolbar';
 import { SelectionToolbar } from '../../../components/content-editor/selection-toolbar';
 import { TriggerMenu } from '../../../components/content-editor/trigger-menu';
+import {
+  EditArea,
+  EditorStyleContainer,
+} from '../../../components/content-editor/view';
 import { createObjectUrlImageSaver } from '../../../libs/editor/image-saver';
 import { insertImageFiles } from '../../../libs/editor/insert-image';
 import { createEditorMenuExtensions } from '../../../libs/editor/menu/extensions';

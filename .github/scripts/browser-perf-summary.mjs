@@ -31,10 +31,10 @@ const inMilliseconds = (work, unit) => (unit === 'µs' ? work / 1000 : work);
 const format = (ms) => (ms < 10 ? ms.toFixed(2) : ms.toFixed(1));
 
 lines.push(
-  'Each operation is measured with one size grown from ×1 to ×32 and the others held fixed, in Chromium on the app’s editor. The slope of log(work) over log(scale) is how many powers of the size the work grows by; ❌ marks one beyond what the declared order allows. Times are in milliseconds, the median of the runs. Nothing here fails the check yet.',
+  'Each operation is measured with one size grown from ×1 to ×32 and the others held fixed, in Chromium on the app’s editor. The slope of log(work) over log(scale) is how many powers of the size the work grows by; ❌ marks one beyond what the declared order allows. Times are in milliseconds, summed over a run (which types or pastes as many units as the size of the edit), the median of the runs. Nothing here fails the check yet.',
   '',
-  '- **nextPaint**: the main thread’s time on each key press and paste, handling it and rendering the frame that shows it, without the wait for that frame (where there is no input, from the start of the run to the end of the next frame)',
-  '- **eventTiming**: the duration Event Timing gives each key press, the wait for the frame included; one under 16 ms, which it does not report, counts as 16 ms',
+  '- **nextPaint**: the main thread’s time on the key presses and pastes, handling each and rendering the frame that shows it, without the wait for that frame (where there is no input, the run and the frame after it)',
+  '- **eventTiming**: the durations Event Timing gives the key presses, the wait for the frame included; one under 16 ms, which it does not report, counts as 16 ms',
   '- **longestTask**: the longest the main thread was busy at a stretch, where there is no input',
   '- **longTasks**: the total of the tasks of 50 ms or more the Long Tasks API reports; no slope is fitted to it',
   '',

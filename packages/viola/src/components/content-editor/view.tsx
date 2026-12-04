@@ -144,7 +144,7 @@ export function EditArea() {
 }
 
 /** The editor as the app shows it, with its menus and toolbars. */
-export function EditorView({
+export function ContentEditorView({
   editor,
   bundledCss,
   customCss,

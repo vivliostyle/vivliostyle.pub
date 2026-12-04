@@ -11,6 +11,8 @@ on:
       - packages/viola/src/libs/editor.ts
       - packages/viola/src/libs/editor-sync.ts
       - packages/viola/src/libs/editor/**
+      - packages/viola/src/libs/debounce.ts
+      - packages/viola/package.json
       - packages/viola/src/components/content-editor/**
       - packages/viola/tests/perf/**
       - packages/viola/vitest.perf.config.ts

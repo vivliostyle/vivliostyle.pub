@@ -1,29 +1,31 @@
-/// <reference types="vite/client" />
-
 import type { Editor } from '@tiptap/core';
 import themeCss from '@vivliostyle/theme-base?inline';
 import { createRoot } from 'react-dom/client';
 import { userEvent } from 'vitest/browser';
 
-import { EDIT_POINT } from '@v/tiptap-extensions/testdata/complexity/fixtures';
 import {
+  editPoint,
   keystroke,
   load,
   pasteContent,
   pasteHtml,
   save,
+  typedText,
 } from '@v/tiptap-extensions/testdata/complexity/operations';
 import type {
   Operation,
   Session,
 } from '@v/tiptap-extensions/testing/complexity';
-import { EditorView } from '../../src/components/content-editor/editor-view';
+import { ContentEditorView } from '../../src/components/content-editor/view';
 import { setupEditor } from '../../src/libs/editor';
 import { SandboxFile } from '../../src/libs/sandbox/file';
 import type { ProjectId } from '../../src/stores/proxies/project';
 import { afterNextPaint, type BrowserMetric } from './browser-timing';
 
-let projects = 0;
+const FILENAME = 'manuscript.md';
+
+// The editor saves a second after the last change.
+const SAVE_TIMEOUT = 10_000;
 
 interface OpenEditor {
   editor: Editor;
@@ -32,19 +34,17 @@ interface OpenEditor {
   close(): void;
 }
 
-// The editor saves a second after the last change.
-const SAVE_TIMEOUT = 10_000;
-
 /**
  * The editor as the app sets it up and shows it, kept in IndexedDB under a
  * project of its own, in a pane as high as the window. Its frame is the
  * theme the app starts a project with.
  */
 async function openEditor(markdown: string): Promise<OpenEditor> {
+  const projectId = crypto.randomUUID() as ProjectId;
   const saves: PromiseWithResolvers<string>[] = [];
   const editor = await setupEditor({
-    projectId: `perf-${++projects}` as ProjectId,
-    filename: 'manuscript.md',
+    projectId,
+    filename: FILENAME,
     initialFile: new SandboxFile('text/markdown', markdown),
     onSave: ({ markdown }) => {
       for (const save of saves.splice(0)) {
@@ -65,7 +65,7 @@ async function openEditor(markdown: string): Promise<OpenEditor> {
   pane.style.overflow = 'auto';
   document.body.append(pane);
   const root = createRoot(pane);
-  root.render(<EditorView editor={editor} bundledCss={themeCss} />);
+  root.render(<ContentEditorView editor={editor} bundledCss={themeCss} />);
   while (!editor.isInitialized || !editor.view.dom.isConnected) {
     await afterNextPaint();
   }
@@ -84,23 +84,17 @@ async function openEditor(markdown: string): Promise<OpenEditor> {
       root.unmount();
       editor.destroy();
       pane.remove();
+      indexedDB.deleteDatabase(`viola:editor:${projectId}:${FILENAME}`);
     },
   };
 }
 
 /** Puts the caret at the end of the paragraph to edit, and focuses it. */
-function placeCaret(editor: Editor): number {
-  let at = -1;
-  editor.state.doc.descendants((node, pos) => {
-    if (at === -1 && node.isTextblock && node.textContent === EDIT_POINT) {
-      at = pos + node.nodeSize - 1;
-    }
-    return at === -1;
-  });
-  if (at === -1) {
-    throw new Error(`The document has no paragraph "${EDIT_POINT}"`);
-  }
+async function placeCaret(editor: Editor): Promise<number> {
+  const at = editPoint(editor.state.doc);
   editor.commands.focus(at, { scrollIntoView: true });
+  // The command focuses the view in the next animation frame.
+  await afterNextPaint();
   return at;
 }
 
@@ -148,24 +142,18 @@ async function paste(editor: Editor): Promise<void> {
   }
 }
 
-// Typed one key at a time, as the user types, into the paragraph to edit.
-const TYPED = 'Typing goes on, one key at a time. ';
-
-function typedText(length: number): string {
-  return TYPED.repeat(Math.ceil(length / TYPED.length)).slice(0, length);
-}
-
+/** Reading the markdown into an editor that is already shown. */
 const browserLoad: Operation = {
   name: 'Loading',
   open: ({ markdown }): Session => {
     let opened: OpenEditor | null = null;
     return {
-      prepare() {
+      async prepare() {
         opened?.close();
-        opened = null;
+        opened = await openEditor('');
       },
-      async run() {
-        opened = await openEditor(markdown);
+      run() {
+        opened?.editor.commands.setMarkdown(markdown, { emitUpdate: false });
       },
       close() {
         opened?.close();
@@ -181,7 +169,7 @@ const browserKeystroke: Operation = {
   name: 'Typing',
   open: async ({ markdown, edit }): Promise<Session> => {
     const opened = await openEditor(markdown);
-    const at = placeCaret(opened.editor);
+    const at = await placeCaret(opened.editor);
     const text = typedText(edit);
     let typed = false;
     return {
@@ -192,7 +180,7 @@ const browserKeystroke: Operation = {
           view.dispatch(state.tr.delete(at, state.selection.from));
           await saved;
         }
-        placeCaret(opened.editor);
+        await placeCaret(opened.editor);
       },
       async run() {
         typed = true;
@@ -216,10 +204,10 @@ const browserSave: Operation = {
         opened?.close();
         const html = await pasteHtml(edit);
         opened = await openEditor(markdown);
-        placeCaret(opened.editor);
+        await placeCaret(opened.editor);
         await copyHtml(html);
-        saved = opened.nextSave();
         await paste(opened.editor);
+        saved = opened.nextSave();
       },
       async run() {
         await saved;
@@ -236,18 +224,18 @@ const browserPaste: Operation = {
   open: async ({ markdown, edit }): Promise<Session> => {
     const html = await pasteHtml(edit);
     const opened = await openEditor(markdown);
-    placeCaret(opened.editor);
+    await placeCaret(opened.editor);
     await copyHtml(html);
     let saved: Promise<string> | null = null;
     return {
       async prepare() {
         await saved;
         opened.editor.commands.setMarkdown(markdown, { emitUpdate: false });
-        placeCaret(opened.editor);
+        await placeCaret(opened.editor);
       },
       async run() {
-        saved = opened.nextSave();
         await paste(opened.editor);
+        saved = opened.nextSave();
       },
       close() {
         // Closing the editor cancels the save the last run left pending.
