@@ -1,8 +1,9 @@
 import { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  readAnew,
   readsBackAs,
   unexplainedDifferences,
 } from '../../testing/markdown-properties';
@@ -18,6 +19,7 @@ import {
 } from './extension';
 import { declareNotation, defineNotation } from './notation';
 import { vfmNotations } from './notations/vfm/notations';
+import { MarkdownParser } from './parse';
 import { MarkdownWriteError } from './write';
 
 let editor: Editor | undefined;
@@ -201,6 +203,125 @@ describe('saving against the baseline', () => {
       rule,
     ]);
     expect(getMarkdown(editor, { doc })).toBe('***\n\na\n\n---');
+  });
+});
+
+describe('saving a long document', () => {
+  const filler = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => `para ${from + i}`).join('\n\n');
+
+  /** Saves as the editor does, and returns what it saved. */
+  function save(editor: Editor): string {
+    const markdown = getMarkdown(editor);
+    setMarkdownBaseline(editor, markdown);
+    return markdown;
+  }
+
+  /** Saves, and returns how many characters saving parsed. */
+  function saveCounting(editor: Editor): number {
+    const spy = vi.spyOn(MarkdownParser.prototype, 'parseBody');
+    let saved = '';
+    try {
+      saved = save(editor);
+      return spy.mock.calls.reduce((sum, [body]) => sum + body.length, 0);
+    } finally {
+      spy.mockRestore();
+      expect(readAnew(editor, saved).eq(editor.state.doc)).toBe(true);
+    }
+  }
+
+  it('reads back only the blocks around an edit', () => {
+    const markdown = `${filler(0, 100)}\n\nedit me\n\n${filler(100, 100)}\n`;
+    const editor = load(markdown);
+    appendTo(editor, 'edit me', ' *now*');
+    expect(saveCounting(editor)).toBeLessThan(markdown.length / 4);
+    expect(editor.storage.pubMarkdown.baseline).toBe(
+      markdown.replace('edit me', 'edit me \\*now\\*'),
+    );
+  });
+
+  it('reads back the blocks around an edit after the last save too', () => {
+    const markdown = `${filler(0, 40)}\n\nedit me\n\n${filler(40, 40)}\n`;
+    const editor = load(markdown);
+    for (const text of [' one', ' two', ' three']) {
+      appendTo(editor, 'edit me', text);
+      expect(saveCounting(editor)).toBeLessThan(markdown.length / 4);
+    }
+    expect(editor.storage.pubMarkdown.baseline).toBe(
+      markdown.replace('edit me', 'edit me one two three'),
+    );
+  });
+
+  it.each([
+    ['a top-level definition', '[a]: https://example.com'],
+    ['a definition in a list', '- [a]: https://example.com'],
+    ['a definition in a quote', '> [a]: https://example.com'],
+  ])('escapes text that %s far away would make a link', (_, definition) => {
+    const editor = load(`${definition}\n\n${filler(0, 40)}\n\nlast\n`);
+    appendTo(editor, 'last', ' see [a]');
+    const saved = save(editor);
+    expect(saved).toContain('last see \\[a\\]');
+    expect(readAnew(editor, saved).eq(editor.state.doc)).toBe(true);
+  });
+
+  it('reads back the whole document when an edit changes a definition', () => {
+    const markdown = `[a]: https://example.com\n\n${filler(0, 40)}\n\nsee [a]\n`;
+    const editor = load(markdown);
+    appendTo(editor, '[a]: https://example.com', '/x');
+    expect(saveCounting(editor)).toBeGreaterThanOrEqual(markdown.length);
+    expect(editor.storage.pubMarkdown.baseline).toBe(
+      markdown.replace('.com', '.com/x'),
+    );
+  });
+
+  it('keeps lists apart that a deleted block was between', () => {
+    const editor = load(
+      `${filler(0, 20)}\n\n- a\n\nbetween\n\n- b\n\n${filler(20, 20)}\n`,
+    );
+    const children = topLevel(editor.state.doc);
+    const between = children.findIndex(
+      (child) => child.textContent === 'between',
+    );
+    let pos = 0;
+    for (const child of children.slice(0, between)) {
+      pos += child.nodeSize;
+    }
+    editor.view.dispatch(
+      editor.state.tr.delete(pos, pos + children[between].nodeSize),
+    );
+    const saved = save(editor);
+    expect(saved).toContain('\n\n- a\n\n* b\n\n');
+    expect(readAnew(editor, saved).eq(editor.state.doc)).toBe(true);
+  });
+
+  it('writes new text in the style the last saved document uses most', () => {
+    const editor = load(
+      `*a*\n\n${filler(0, 20)}\n\n_b_ _c_\n\n${filler(20, 20)}\n\nlast\n`,
+    );
+    const textblock = (text: string) => {
+      let found = { pos: 0, size: 0 };
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isTextblock && node.textContent === text) {
+          found = { pos, size: node.nodeSize };
+        }
+      });
+      return found;
+    };
+    const emphasis = textblock('b c');
+    editor.view.dispatch(
+      editor.state.tr.delete(emphasis.pos, emphasis.pos + emphasis.size),
+    );
+    save(editor);
+    const last = textblock('last');
+    const { schema } = editor.state;
+    editor.view.dispatch(
+      editor.state.tr.insert(
+        last.pos + last.size - 1,
+        schema.text(' f', [schema.marks.italic.create()]),
+      ),
+    );
+    const saved = save(editor);
+    expect(saved.slice(saved.indexOf('last'))).toBe('last *f*\n');
   });
 });
 
