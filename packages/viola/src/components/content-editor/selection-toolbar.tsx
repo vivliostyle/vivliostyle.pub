@@ -25,7 +25,10 @@ import {
 } from '../../libs/editor/menu/config';
 import { runEditorMenuCommand } from '../../libs/editor/menu/registry';
 import { formatShortcut } from '../../libs/editor/menu/shortcut';
-import { hasToolbarSelection } from '../../libs/editor/menu/toolbar';
+import {
+  hasToolbarSelection,
+  selectionToolbarState,
+} from '../../libs/editor/menu/toolbar';
 import { triggerMenuState } from '../../libs/editor/menu/trigger-state';
 import type {
   EditorMenuCommand,
@@ -76,10 +79,11 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
   const pointerDownRef = useRef(false);
   const dismissedRef = useRef<Selection | null>(null);
 
-  // Re-render on every transaction so active/enabled states stay current.
+  // Controls are left out: they follow the editor themselves.
   useEditorState({
     editor,
-    selector: ({ transactionNumber }) => transactionNumber,
+    selector: ({ editor: target }) =>
+      target && selectionToolbarState(entries, target, visibleRef.current),
   });
 
   const canShow = useCallback(

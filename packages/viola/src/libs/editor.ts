@@ -1,6 +1,11 @@
-import { Editor, type Extensions } from '@tiptap/core';
+import {
+  Editor,
+  type Extensions,
+  getTextSerializersFromSchema,
+} from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { Placeholder } from '@tiptap/extensions';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { dirname, relative } from 'pathe';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
@@ -39,14 +44,60 @@ function editorPersistenceKey(projectId: ProjectId, filename: string): string {
   return `viola:editor:${projectId}:${filename}`;
 }
 
+/**
+ * The first line of the document's text, as `getText({ blockSeparator: '\n' })`
+ * gives it, that is not blank.
+ */
 export function getEditorSummary(editor: Editor): string {
-  return (
-    editor
-      .getText({ blockSeparator: '\n' })
-      .split('\n')
-      .find((s) => s.trim())
-      ?.trim() || ''
-  );
+  const { doc } = editor.state;
+  const range = { from: 0, to: doc.content.size };
+  const serializers = getTextSerializersFromSchema(editor.schema);
+  let line = '';
+  // True once `line` holds a whole line that is not blank.
+  const append = (text: string): boolean => {
+    const [first, ...rest] = text.split('\n');
+    line += first;
+    for (const next of rest) {
+      if (line.trim()) {
+        return true;
+      }
+      line = next;
+    }
+    return false;
+  };
+  // Walks the nodes as getText does, but stops at that line instead of
+  // building the text of the whole document on every save.
+  const visit = (
+    node: ProseMirrorNode,
+    pos: number,
+    parent: ProseMirrorNode,
+    index: number,
+  ): boolean => {
+    if (node.isBlock && pos > range.from && append('\n')) {
+      return true;
+    }
+    const serializer = serializers[node.type.name];
+    if (serializer) {
+      return append(serializer({ node, pos, parent, index, range }));
+    }
+    if (node.isText) {
+      return append(node.text ?? '');
+    }
+    return visitChildren(node, pos + 1);
+  };
+  const visitChildren = (node: ProseMirrorNode, start: number): boolean => {
+    let pos = start;
+    for (let index = 0; index < node.childCount; index++) {
+      const child = node.child(index);
+      if (visit(child, pos, node, index)) {
+        return true;
+      }
+      pos += child.nodeSize;
+    }
+    return false;
+  };
+  visitChildren(doc, 0);
+  return line.trim();
 }
 
 export async function setupEditor({
