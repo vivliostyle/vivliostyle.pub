@@ -124,6 +124,10 @@ export const save: Operation = {
       // read-back parse cached.
       async prepare() {
         driver?.destroy();
+        // A mounted editor is held by the timer it starts on creation, and
+        // a benchmark's iterations let no timer run: without this, every
+        // editor made so far stays in memory.
+        await new Promise((resolve) => setTimeout(resolve, 0));
         driver = openEditor(markdown);
         await driver.perform(paste({ html }));
       },
