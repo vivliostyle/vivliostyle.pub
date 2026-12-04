@@ -60,7 +60,16 @@ export interface ComplexityDeclaration {
    * Such a metric then has to grow faster than the order allows, so that
    * the reason is removed once a change makes the editor meet it.
    */
-  fails?: Readonly<Record<string, string>>;
+  fails?: Readonly<Record<string, Failure>>;
+}
+
+export interface Failure {
+  reason: string;
+  /**
+   * The order the metric grows by now. It must not grow faster either, so
+   * that a metric that misses its order does not go on to get worse unseen.
+   */
+  now: Order;
 }
 
 /** Runs one prepared session and returns its work by metric. */
@@ -131,7 +140,8 @@ function formatPoints(points: readonly Point[]): string {
 
 /**
  * Throws unless the slope agrees with the declaration's `fails` reason for
- * the metric: within the order without one, beyond it with one.
+ * the metric: within the order without one, beyond it with one, and then
+ * within the order it grows by now.
  */
 export function assertSlope(
   declaration: ComplexityDeclaration,
@@ -141,16 +151,32 @@ export function assertSlope(
 ): number {
   const slope = fitSlope(points);
   const max = declaration.maxSlope ?? maxSlopes[declaration.order];
-  const reason = declaration.fails?.[metric];
+  const failure = declaration.fails?.[metric];
   const within = slope < max;
   const detail = `${metric} grows with slope ${slope.toFixed(2)} (allowed below ${max}): ${formatPoints(points)}`;
-  if (within && reason !== undefined) {
+  if (!failure) {
+    if (!within) {
+      throw new Error(
+        `${describeDeclaration(declaration)} no longer. ${detail}`,
+      );
+    }
+    return slope;
+  }
+  const nowMax = maxSlopes[failure.now];
+  if (nowMax <= max) {
     throw new Error(
-      `${describeDeclaration(declaration)} now, so remove its \`fails\` reason for ${metric} (${reason}). ${detail}`,
+      `The \`fails\` reason for ${metric} of "${describeDeclaration(declaration)}" says it is ${failure.now} now, which the order already allows`,
     );
   }
-  if (!within && reason === undefined) {
-    throw new Error(`${describeDeclaration(declaration)} no longer. ${detail}`);
+  if (within) {
+    throw new Error(
+      `${describeDeclaration(declaration)} now, so remove its \`fails\` reason for ${metric} (${failure.reason}). ${detail}`,
+    );
+  }
+  if (slope >= nowMax) {
+    throw new Error(
+      `${metric} of "${describeDeclaration(declaration)}" is not even ${failure.now} any more (${failure.reason}): it grows with slope ${slope.toFixed(2)} (allowed below ${nowMax}): ${formatPoints(points)}`,
+    );
   }
   return slope;
 }

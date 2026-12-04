@@ -120,7 +120,7 @@ export function describeComplexity(
     let measured: Promise<Map<string, Point[]>> | null = null;
     describe(describeDeclaration(declaration), () => {
       for (const metric of metrics) {
-        const reason = declaration.fails?.[metric];
+        const reason = declaration.fails?.[metric]?.reason;
         const name = reason ? `${metric} (${reason})` : metric;
         it(name, { timeout: options.timeout }, async ({
           annotate,

@@ -1,4 +1,4 @@
-import type { ComplexityDeclaration } from '../../testing/complexity';
+import type { ComplexityDeclaration, Failure } from '../../testing/complexity';
 import type { WorkCounts } from '../../testing/work-counters';
 import { documentLength, editSize, headingCount } from './fixtures';
 import { keystroke, load, pasteContent, save } from './operations';
@@ -15,7 +15,7 @@ const PASTE_REBUILDS =
  * and for saving after a paste.
  */
 export const declarations: (ComplexityDeclaration & {
-  fails?: Partial<Record<keyof WorkCounts | 'time', string>>;
+  fails?: Partial<Record<keyof WorkCounts | 'time', Failure>>;
 })[] = [
   { operation: load, axis: documentLength, order: 'O(n)' },
   { operation: load, axis: headingCount, order: 'O(n)' },
@@ -24,10 +24,17 @@ export const declarations: (ComplexityDeclaration & {
     axis: documentLength,
     order: 'O(1)',
     fails: {
-      visitedNodes:
-        'code block highlighting looks for code blocks in the whole document on every change',
-      mappedDecorations: MAPPED_TOP_LEVEL,
-      time: 'plugins walk the whole document, decorations on every top-level node are mapped, and Yjs and the view go through every top-level node',
+      visitedNodes: {
+        now: 'O(n)',
+        reason:
+          'code block highlighting looks for code blocks in the whole document on every change',
+      },
+      mappedDecorations: { now: 'O(n)', reason: MAPPED_TOP_LEVEL },
+      time: {
+        now: 'O(n)',
+        reason:
+          'plugins walk the whole document, decorations on every top-level node are mapped, and Yjs and the view go through every top-level node',
+      },
     },
   },
   { operation: keystroke, axis: editSize, order: 'O(n)' },
@@ -35,17 +42,20 @@ export const declarations: (ComplexityDeclaration & {
     operation: keystroke,
     axis: headingCount,
     order: 'O(1)',
-    fails: { mappedDecorations: MAPPED_TOP_LEVEL },
+    fails: { mappedDecorations: { now: 'O(n)', reason: MAPPED_TOP_LEVEL } },
   },
   {
     operation: save,
     axis: documentLength,
     order: 'O(1)',
     fails: {
-      parsedCharacters: READ_BACK,
-      visitedNodes:
-        'writing and checking go through every top-level block, also those that did not change',
-      time: READ_BACK,
+      parsedCharacters: { now: 'O(n)', reason: READ_BACK },
+      visitedNodes: {
+        now: 'O(n)',
+        reason:
+          'writing and checking go through every top-level block, also those that did not change',
+      },
+      time: { now: 'O(n)', reason: READ_BACK },
     },
   },
   { operation: save, axis: editSize, order: 'O(n)' },
@@ -55,9 +65,12 @@ export const declarations: (ComplexityDeclaration & {
     axis: documentLength,
     order: 'O(1)',
     fails: {
-      visitedNodes: PASTE_REBUILDS,
-      createdDecorations: PASTE_REBUILDS,
-      time: `${PASTE_REBUILDS}, and Yjs and the view go through every top-level node`,
+      visitedNodes: { now: 'O(n)', reason: PASTE_REBUILDS },
+      createdDecorations: { now: 'O(n)', reason: PASTE_REBUILDS },
+      time: {
+        now: 'O(n)',
+        reason: `${PASTE_REBUILDS}, and Yjs and the view go through every top-level node`,
+      },
     },
   },
   { operation: pasteContent, axis: editSize, order: 'O(n)' },
@@ -66,7 +79,10 @@ export const declarations: (ComplexityDeclaration & {
     axis: headingCount,
     order: 'O(1)',
     fails: {
-      createdDecorations: 'a pasted heading makes the ids of all headings anew',
+      createdDecorations: {
+        now: 'O(n)',
+        reason: 'a pasted heading makes the ids of all headings anew',
+      },
     },
   },
 ];

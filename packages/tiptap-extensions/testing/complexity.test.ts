@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertSlope,
   type ComplexityDeclaration,
+  type Failure,
   fitSlope,
   measureAlong,
   type Operation,
@@ -16,7 +17,7 @@ const growing = (power: number, factor = 3) =>
 
 function declaring(
   order: ComplexityDeclaration['order'],
-  fails?: Record<string, string>,
+  fails?: Record<string, Failure>,
 ): ComplexityDeclaration {
   const operation: Operation = {
     name: 'Working',
@@ -62,13 +63,33 @@ describe('assertSlope', () => {
   });
 
   it('requires work with a reason to go beyond the order', () => {
-    const declaration = declaring('O(1)', { work: 'it walks everything' });
+    const declaration = declaring('O(1)', {
+      work: { now: 'O(n)', reason: 'it walks everything' },
+    });
     expect(() => assertSlope(declaration, 'work', growing(1))).not.toThrow();
     expect(() => assertSlope(declaration, 'work', growing(0))).toThrow(
       /remove its `fails` reason/,
     );
     expect(() => assertSlope(declaration, 'other', growing(1))).toThrow(
       /no longer/,
+    );
+  });
+
+  it('fails work with a reason beyond the order it grows by now', () => {
+    const declaration = declaring('O(1)', {
+      work: { now: 'O(n)', reason: 'it walks everything' },
+    });
+    expect(() => assertSlope(declaration, 'work', growing(2))).toThrow(
+      /not even O\(n\) any more/,
+    );
+  });
+
+  it('refuses a reason whose order the declaration already allows', () => {
+    const declaration = declaring('O(n)', {
+      work: { now: 'O(1)', reason: 'it walks everything' },
+    });
+    expect(() => assertSlope(declaration, 'work', growing(1.5))).toThrow(
+      /the order already allows/,
     );
   });
 
