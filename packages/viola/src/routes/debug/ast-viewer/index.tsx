@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import basex from 'base-x';
-import { useCallback, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
 
+import { Button } from '@v/ui/button';
 import {
   AstViewerContext,
   CssEditorPane,
@@ -13,10 +13,7 @@ import {
   VfmAstViewerPane,
   VfmPreviewPane,
 } from './-components/ast-viewer';
-
-const bs62 = basex(
-  '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
-);
+import { decodeSearchText, encodeSearchText } from './-components/search-text';
 
 const RouteSearchSchema = v.object({
   md: v.optional(v.string()),
@@ -29,75 +26,126 @@ export const Route = createFileRoute('/debug/ast-viewer/')({
   validateSearch: RouteSearchSchema,
 });
 
+interface AstViewerDocument {
+  markdown: string;
+  css: string;
+}
+
+function CopyLinkButton({
+  readDocument,
+}: {
+  readDocument: () => AstViewerDocument;
+}) {
+  const navigate = Route.useNavigate();
+  const [status, setStatus] = useState<'copied' | 'failed'>();
+
+  useEffect(() => {
+    if (!status) {
+      return;
+    }
+    const timer = setTimeout(() => setStatus(undefined), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  const copyLink = async () => {
+    const { markdown, css } = readDocument();
+    await navigate({
+      search: (prev) => ({
+        ...prev,
+        md: markdown ? encodeSearchText(markdown) : undefined,
+        css:
+          css === defaultAstViewerContext.css
+            ? undefined
+            : encodeSearchText(css),
+      }),
+      replace: true,
+    });
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setStatus('copied');
+    } catch (error) {
+      console.error(error);
+      setStatus('failed');
+    }
+  };
+
+  return (
+    <Button variant="outline" size="sm" className="h-6 px-2" onClick={copyLink}>
+      {status === 'copied'
+        ? 'Copied'
+        : status === 'failed'
+          ? 'Copy failed'
+          : 'Copy link'}
+    </Button>
+  );
+}
+
 function AstViewerView() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  const [contextValue, setContextValue] = useState<AstViewerContext>({
+  // Writing the document to the URL on every edit is too slow for large
+  // documents, so it goes there only when a link is copied.
+  const [initialDocument] = useState<AstViewerDocument>(() => ({
+    markdown: (search.md && decodeSearchText(search.md)) ?? '',
+    css:
+      (search.css && decodeSearchText(search.css)) ??
+      defaultAstViewerContext.css,
+  }));
+  // The state is not read back until the next render, so a flushed change is
+  // read from here.
+  const documentRef = useRef(initialDocument);
+  const flushesRef = useRef(new Set<() => void>());
+  const [contextValue, setContextValue] = useState<AstViewerContext>(() => ({
     ...defaultAstViewerContext,
-    markdown: search.md ? new TextDecoder().decode(bs62.decode(search.md)) : '',
-    css: search.css
-      ? new TextDecoder().decode(bs62.decode(search.css))
-      : defaultAstViewerContext.css,
+    ...initialDocument,
     selectingAstTab: search.tab ?? defaultAstViewerContext.selectingAstTab,
-    onMarkdownChange: useCallback(
-      (markdown: string) => {
-        setContextValue((prev) => ({ ...prev, markdown }));
-        navigate({
-          search: (prev) => ({
-            ...prev,
-            md: markdown
-              ? bs62.encode(new TextEncoder().encode(markdown))
-              : undefined,
-          }),
-          replace: true,
-        });
-      },
-      [search],
-    ),
-    onCssChange: useCallback((css: string) => {
+    onMarkdownChange: (markdown) => {
+      documentRef.current = { ...documentRef.current, markdown };
+      setContextValue((prev) => ({ ...prev, markdown }));
+    },
+    onCssChange: (css) => {
+      documentRef.current = { ...documentRef.current, css };
       setContextValue((prev) => ({ ...prev, css }));
+    },
+    onSelectingAstTabChange: (selectingAstTab) => {
+      setContextValue((prev) => ({ ...prev, selectingAstTab }));
       navigate({
         search: (prev) => ({
           ...prev,
-          css:
-            css === defaultAstViewerContext.css
+          tab:
+            selectingAstTab === defaultAstViewerContext.selectingAstTab
               ? undefined
-              : bs62.encode(new TextEncoder().encode(css)),
+              : selectingAstTab,
         }),
         replace: true,
       });
-    }, []),
-    onSelectingAstTabChange: useCallback(
-      (selectingAstTab: 'tree' | 'html' | 'json') => {
-        setContextValue((prev) => ({ ...prev, selectingAstTab }));
-        navigate({
-          search: (prev) => ({
-            ...prev,
-            tab:
-              selectingAstTab === defaultAstViewerContext.selectingAstTab
-                ? undefined
-                : selectingAstTab,
-          }),
-          replace: true,
-        });
-      },
-      [search],
-    ),
-    onEditorAstChange: useCallback((editorAst: unknown) => {
-      setContextValue((prev) => ({ ...prev, editorAst }));
-    }, []),
-    onEditorHtmlChange: useCallback((editorHtml: string) => {
-      setContextValue((prev) => ({ ...prev, editorHtml }));
-    }, []),
-  });
+    },
+    onEditorDocChange: (editorDoc) => {
+      setContextValue((prev) => ({ ...prev, editorDoc }));
+    },
+    registerFlush: (flush) => {
+      flushesRef.current.add(flush);
+      return () => {
+        flushesRef.current.delete(flush);
+      };
+    },
+  }));
+
+  const readDocument = () => {
+    for (const flush of flushesRef.current) {
+      flush();
+    }
+    return documentRef.current;
+  };
 
   return (
     <AstViewerContext.Provider value={contextValue}>
       <div className="grid grid-cols-3 grid-rows-2 divide-x divide-y divide-neutral-300 size-full *:size-full *:overflow-auto *:overscroll-contain *:scrollbar-stable *:scroll-py-4">
         <section>
-          <div className="sticky top-0 z-10 bg-background px-6 py-2 border-b border-neutral-300 text-secondary-foreground font-semibold">
+          <div className="sticky top-0 z-10 flex items-center justify-between bg-background px-6 py-2 border-b border-neutral-300 text-secondary-foreground font-semibold">
             VFM Editor
+            <CopyLinkButton readDocument={readDocument} />
           </div>
           <RawEditorPane />
         </section>
