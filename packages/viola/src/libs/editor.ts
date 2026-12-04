@@ -28,6 +28,7 @@ import { insertExistingAsset } from './editor/insert-asset';
 import { insertImageFiles } from './editor/insert-image';
 import { temmlTypesetter } from './editor/math-typesetter';
 import { createEditorMenuExtensions } from './editor/menu/extensions';
+import { createSavedState } from './editor/saved-state';
 import { YUndoCursorFix } from './editor/y-undo-cursor-fix';
 import { type EditorSyncContext, startEditorSync } from './editor-sync';
 import type { SandboxFile } from './sandbox/file';
@@ -161,7 +162,12 @@ export async function setupEditor({
   const persistence = filename
     ? new IndexeddbPersistence(editorPersistenceKey(projectId, filename), doc)
     : undefined;
+  const savedState = persistence && createSavedState(persistence, doc);
 
+  // What IndexedDB and the server hold may be what the file was written
+  // from, so the changes they bring are saved only once they are known not
+  // to be.
+  let loading = true;
   let failed = false;
   const saveContent = debounce(
     (editor: Editor) => {
@@ -187,6 +193,7 @@ export async function setupEditor({
       }
       setMarkdownBaseline(editor, markdown);
       onSave({ markdown, summary: getEditorSummary(editor) });
+      savedState?.record(markdown);
     },
     1000,
     { trailing: true },
@@ -232,7 +239,9 @@ export async function setupEditor({
   const editor = new Editor({
     extensions,
     onUpdate: ({ editor }) => {
-      saveContent(editor);
+      if (!loading) {
+        saveContent(editor);
+      }
     },
   });
 
@@ -264,13 +273,20 @@ export async function setupEditor({
   // Content without the record was read by an earlier editor and means
   // nothing certain now, so it is read from the file anew.
   const unrecorded = hasContent() && meta.get(NOTATIONS_KEY) === undefined;
-  if (!hasContent() || unrecorded) {
+  const fromFile = !hasContent() || unrecorded;
+  if (fromFile) {
     if (markdown.trim() || unrecorded) {
       editor.commands.setMarkdown(markdown, { emitUpdate: false });
     } else {
       recordMarkdown(editor, markdown);
     }
+    savedState?.record(markdown);
+  } else if (!(await savedState?.matches(markdown))) {
+    // Edits made too shortly before the tab was closed, and changes of other
+    // clients, reach the file only through this save.
+    saveContent(editor);
   }
+  loading = false;
 
   return editor;
 }
