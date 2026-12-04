@@ -4,7 +4,11 @@
 @import "@vivliostyle/theme-base/basic" layer(vs-theme);
 
 .editor-root {
-  height: 100%;
+  /* A size container sized by a chain of percentage heights makes Chrome lay
+     out every block of the document again on each edit; one placed by inset
+     does not, and the content still overflows into the scroller. */
+  position: absolute;
+  inset: 0;
   container-type: size;
 }
 
