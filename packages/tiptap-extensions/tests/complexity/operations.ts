@@ -117,16 +117,24 @@ export const keystroke: Operation = {
 export const save: Operation = {
   name: 'Saving',
   open: async ({ markdown, edit }): Promise<Session> => {
-    const driver = openEditor(markdown);
     const html = await pasteHtml(edit);
+    let driver: EditorDriver | null = null;
     return {
+      // A new editor each time: one that saved this body before has its
+      // read-back parse cached.
       async prepare() {
-        loadMarkdown(driver.editor, markdown);
-        placeCaret(driver);
+        driver?.destroy();
+        driver = openEditor(markdown);
         await driver.perform(paste({ html }));
       },
-      run: () => saveMarkdown(driver.editor),
-      close: () => driver.destroy(),
+      run() {
+        if (driver) {
+          saveMarkdown(driver.editor);
+        }
+      },
+      close() {
+        driver?.destroy();
+      },
     };
   },
 };
