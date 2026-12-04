@@ -281,12 +281,15 @@ export async function setupEditor({
       recordMarkdown(editor, markdown);
     }
     savedState?.record(markdown);
-  } else if (!(await savedState?.matches(markdown))) {
+  }
+  // Before the await: a change that lands while the record is read is then
+  // either in the compared snapshot or saved by its own update.
+  loading = false;
+  if (!fromFile && !(await savedState?.matches(markdown))) {
     // Edits made too shortly before the tab was closed, and changes of other
     // clients, reach the file only through this save.
     saveContent(editor);
   }
-  loading = false;
 
   return editor;
 }

@@ -3,10 +3,11 @@ import 'fake-indexeddb/auto';
 
 import type { Editor } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 
 import type { ProjectId } from '../stores/proxies/project';
-import { setupEditor } from './editor';
+import { type EditorSyncContext, setupEditor } from './editor';
 import type { SandboxFile } from './sandbox/file';
 
 const SAVE_DELAY = 1000;
@@ -26,11 +27,12 @@ let projectId: ProjectId;
 let saved: string[];
 let editor: Editor | undefined;
 
-async function open(file: string): Promise<Editor> {
+async function open(file: string, sync?: EditorSyncContext): Promise<Editor> {
   editor = await setupEditor({
     projectId,
     filename: 'manuscript.md',
     initialFile: { text: async () => file } as SandboxFile,
+    sync,
     onSave: ({ markdown }) => {
       saved.push(markdown);
     },
@@ -48,6 +50,45 @@ async function close(): Promise<void> {
 async function waitForSave(): Promise<void> {
   await vi.advanceTimersByTimeAsync(SAVE_DELAY);
   await settle();
+}
+
+function documentOf(editor: Editor): Y.Doc {
+  return editor.extensionManager.extensions.find(
+    (extension) => extension.name === 'collaboration',
+  )?.options.document;
+}
+
+// What an earlier version of the app, or an earlier editor, left in
+// IndexedDB.
+async function storeInIndexedDB(
+  update: (persistence: IndexeddbPersistence, doc: Y.Doc) => Promise<unknown>,
+) {
+  const doc = new Y.Doc();
+  const persistence = new IndexeddbPersistence(
+    `viola:editor:${projectId}:manuscript.md`,
+    doc,
+  );
+  await persistence.whenSynced;
+  await update(persistence, doc);
+  await persistence.destroy();
+  doc.destroy();
+}
+
+// A server that holds `remote` and answers the pull made on load; the live
+// connection never comes up.
+function serverWith(remote: Y.Doc): EditorSyncContext {
+  return {
+    api: {
+      syncPush: async (
+        _projectId: string,
+        _filename: string,
+        _update: Uint8Array,
+        stateVector: Uint8Array,
+      ) => Y.encodeStateAsUpdate(remote, stateVector),
+      syncWebSocketUrl: () => 'ws://localhost',
+    },
+    auth: { getAccessToken: async () => null },
+  } as unknown as EditorSyncContext;
 }
 
 function append(editor: Editor, text: string) {
@@ -133,9 +174,7 @@ describe('saving the document when it is opened', () => {
 
   it('saves changes that come from another client after the document is opened', async () => {
     const opened = await open(FILE);
-    const doc: Y.Doc = opened.extensionManager.extensions.find(
-      (extension) => extension.name === 'collaboration',
-    )?.options.document;
+    const doc = documentOf(opened);
     const remote = new Y.Doc();
     Y.applyUpdate(remote, Y.encodeStateAsUpdate(doc));
     remote.on('update', (update: Uint8Array) => {
@@ -158,5 +197,56 @@ describe('saving the document when it is opened', () => {
     await open('# Title\n\nChanged elsewhere.\n');
     await waitForSave();
     expect(saved).toEqual([FILE]);
+  });
+
+  it('saves changes that the server brings when the document is opened', async () => {
+    const remote = new Y.Doc();
+    Y.applyUpdate(remote, Y.encodeStateAsUpdate(documentOf(await open(FILE))));
+    await close();
+    const paragraph = remote.getXmlFragment('default').get(2) as Y.XmlElement;
+    (paragraph.get(0) as Y.XmlText).insert(
+      'Second paragraph.'.length,
+      ' Remote.',
+    );
+    await open(FILE, serverWith(remote));
+    await waitForSave();
+    expect(saved).toEqual([
+      '# Title\n\nFirst paragraph.\n\nSecond paragraph. Remote.\n',
+    ]);
+  });
+
+  it('does not save a document that the server holds as it was saved', async () => {
+    const remote = new Y.Doc();
+    Y.applyUpdate(remote, Y.encodeStateAsUpdate(documentOf(await open(FILE))));
+    await close();
+    await open(FILE, serverWith(remote));
+    await waitForSave();
+    expect(saved).toEqual([]);
+  });
+
+  it('saves once a document restored without a record of saving', async () => {
+    await open(FILE);
+    await close();
+    await storeInIndexedDB((persistence) => persistence.del('saved-state'));
+    await open(FILE);
+    await waitForSave();
+    expect(saved).toEqual([FILE]);
+    await close();
+    await open(FILE);
+    await waitForSave();
+    expect(saved).toEqual([FILE]);
+  });
+
+  it('does not save content read anew from the file', async () => {
+    await storeInIndexedDB(async (_persistence, doc) => {
+      doc.getXmlFragment('default').insert(0, [new Y.XmlElement('paragraph')]);
+    });
+    await open(FILE);
+    await waitForSave();
+    expect(saved).toEqual([]);
+    await close();
+    await open(FILE);
+    await waitForSave();
+    expect(saved).toEqual([]);
   });
 });
