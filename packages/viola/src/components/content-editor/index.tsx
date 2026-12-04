@@ -127,6 +127,14 @@ function labelProperties(): React.CSSProperties {
 export function EditArea() {
   const { editor } = useCurrentEditor();
 
+  // The view outlives this component and caches the shadow root it is in,
+  // which is a new one on every mount. Runs after EditorContent moves it in.
+  useLayoutEffect(() => {
+    if (editor && !editor.isDestroyed) {
+      editor.view.updateRoot();
+    }
+  }, [editor]);
+
   return (
     <ImagePlaceholderIcons>
       <EditorContent
