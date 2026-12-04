@@ -8,6 +8,7 @@ import {
   readBlocks,
   type SnapshotBlock,
 } from './snapshot';
+import { opensFrontmatter } from './source';
 import {
   type BodyLayout,
   MarkdownWriteError,
@@ -19,8 +20,6 @@ import {
 const MAX_KEPT = 8;
 
 const BLANK_LINE_RE = /\n[ \t]*\n/;
-// `---` opening the body starts frontmatter when another such line follows.
-const FENCE_START_RE = /^(?:[ \t]*\n)*---[ \t]*(?:\n|$)/;
 
 /** The part written cannot be shown to read right without the rest. */
 class WholeBodyNeeded extends Error {}
@@ -301,15 +300,9 @@ export interface WrittenChange {
 }
 
 /**
- * Writes the blocks of `doc` that changed since `snapshot`, and reads back
- * only them and the blocks around them, which are kept as they are. The
- * rest of the body is kept, and reads as it did, since the reading of a
- * block depends only on what is next to it and on the definitions of the
- * document, which the change leaves as they were.
- *
- * Returns `null` where that cannot be shown: where the change touches a
- * definition or a list or an HTML block that could run on, or where the
- * blocks around it would have to be written anew.
+ * Writes and reads back only the blocks of `doc` that changed since
+ * `snapshot` and the blocks kept around them. Returns `null` where the rest
+ * of the body might not read as it did, so the whole body must be checked.
  */
 export function writeChange(
   { parser, writer, traits }: ChangeContext,
@@ -348,9 +341,6 @@ export function writeChange(
     last?: { body: string; parsed: ParsedBody; nodes: ProseMirrorNode[] };
   } = {};
   const check = (body: string, layout: BodyLayout) => {
-    if (start === 0 && bareStart && FENCE_START_RE.test(body)) {
-      throw new WholeBodyNeeded();
-    }
     const definitions = snapshot.definitionsFor(body, start, end);
     const parsed = parser.parseBody(
       definitions ? `${body}\n\n${definitions}` : body,
@@ -425,6 +415,10 @@ export function writeChange(
       ? ''
       : snapshot.body.slice(snapshot.end(end - 1));
   const body = prefix + markdown + suffix;
+  // A `---` written anywhere can close a fence that opens the body.
+  if (bareStart && opensFrontmatter(body)) {
+    return null;
+  }
   return {
     markdown: body,
     strategy: written.strategy,

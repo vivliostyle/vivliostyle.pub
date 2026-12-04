@@ -20,6 +20,11 @@ export interface SplitSource {
   original: string;
 }
 
+/** Whether a body, put after no frontmatter, would be read as having some. */
+export function opensFrontmatter(body: string): boolean {
+  return FRONTMATTER_RE.test(body);
+}
+
 /** Splits markdown into frontmatter and body, with line endings as `\n`. */
 export function splitSource(markdown: string): SplitSource {
   const bom = markdown.startsWith(BOM);

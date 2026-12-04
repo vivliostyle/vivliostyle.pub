@@ -18,7 +18,7 @@ import {
   upgradeDocumentNotations,
 } from './extension';
 import { declareNotation, defineNotation } from './notation';
-import { vfmNotations } from './notations/vfm/notations';
+import { VFM_2_SYNTAX, vfmNotations } from './notations/vfm/notations';
 import { MarkdownParser } from './parse';
 import { MarkdownWriteError } from './write';
 
@@ -29,10 +29,13 @@ afterEach(() => {
   editor = undefined;
 });
 
-function load(markdown: string): Editor {
+function load(
+  markdown: string,
+  options: Parameters<typeof PubExtensions.configure>[0] = {},
+): Editor {
   editor = new Editor({
     element: null,
-    extensions: [PubExtensions.configure({})],
+    extensions: [PubExtensions.configure(options)],
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
   });
   editor.commands.setMarkdown(markdown);
@@ -272,6 +275,44 @@ describe('saving a long document', () => {
     expect(editor.storage.pubMarkdown.baseline).toBe(
       markdown.replace('.com', '.com/x'),
     );
+  });
+
+  it('escapes text that a footnote definition far away would make a reference', () => {
+    const editor = load(`- [^1]: note\n\n${filler(0, 40)}\n\nlast\n`, {
+      vfm: { ...VFM_2_SYNTAX, undefinedReferences: false },
+    });
+    appendTo(editor, 'last', ' see [^1]');
+    const saved = save(editor);
+    expect(saved.slice(saved.indexOf('last'))).toBe('last see \\[^1\\]\n');
+    expect(readAnew(editor, saved).eq(editor.state.doc)).toBe(true);
+  });
+
+  it.each([
+    [
+      'a thematic break',
+      (editor: Editor) =>
+        editor.view.dispatch(
+          editor.state.tr.insert(
+            editor.state.doc.content.size,
+            editor.state.schema.nodes.horizontalRule.create(),
+          ),
+        ),
+    ],
+    [
+      'a line of dashes in code',
+      (editor: Editor) => appendTo(editor, 'a: 1', '\n---'),
+    ],
+  ])('keeps %s far away from closing a fence that opens the body', (_, edit) => {
+    const editor = load(
+      `---\n\n${filler(0, 40)}\n\n\`\`\`yaml\na: 1\n\`\`\`\n\nlast\n`,
+    );
+    edit(editor);
+    const saved = save(editor);
+    expect(readAnew(editor, saved).eq(editor.state.doc)).toBe(true);
+    appendTo(editor, 'para 5', ' more');
+    const next = save(editor);
+    expect(next.split('para 6\n')).toHaveLength(2);
+    expect(readAnew(editor, next).eq(editor.state.doc)).toBe(true);
   });
 
   it('keeps lists apart that a deleted block was between', () => {

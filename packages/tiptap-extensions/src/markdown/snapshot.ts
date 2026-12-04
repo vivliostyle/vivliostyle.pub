@@ -299,8 +299,8 @@ export class BodySnapshot {
   }
 
   /**
-   * The link reference definitions outside the blocks from `from` to `to`
-   * whose label `text` may use, as markdown to read it with.
+   * The link reference and footnote definitions outside the blocks from
+   * `from` to `to` whose label `text` may use, as markdown to read it with.
    */
   definitionsFor(text: string, from: number, to: number): string {
     const loose = looseLabel(text);
@@ -312,11 +312,7 @@ export class BodySnapshot {
       }
       for (const definition of block.definitions) {
         const label = definition.text.match(LABEL_RE)?.[1];
-        if (
-          definition.kind === 'link' &&
-          label &&
-          loose.includes(looseLabel(label))
-        ) {
+        if (label && loose.includes(looseLabel(label))) {
           found.push(definition.text);
         }
       }
