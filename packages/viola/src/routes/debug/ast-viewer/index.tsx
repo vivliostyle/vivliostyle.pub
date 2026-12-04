@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
 
 import { Button } from '@v/ui/button';
@@ -26,8 +26,16 @@ export const Route = createFileRoute('/debug/ast-viewer/')({
   validateSearch: RouteSearchSchema,
 });
 
-function CopyLinkButton() {
-  const { markdown, css } = useContext(AstViewerContext);
+interface AstViewerDocument {
+  markdown: string;
+  css: string;
+}
+
+function CopyLinkButton({
+  readDocument,
+}: {
+  readDocument: () => AstViewerDocument;
+}) {
   const navigate = Route.useNavigate();
   const [status, setStatus] = useState<'copied' | 'failed'>();
 
@@ -40,6 +48,7 @@ function CopyLinkButton() {
   }, [status]);
 
   const copyLink = async () => {
+    const { markdown, css } = readDocument();
     await navigate({
       search: (prev) => ({
         ...prev,
@@ -77,17 +86,26 @@ function AstViewerView() {
 
   // Writing the document to the URL on every edit is too slow for large
   // documents, so it goes there only when a link is copied.
-  const [contextValue, setContextValue] = useState<AstViewerContext>(() => ({
-    ...defaultAstViewerContext,
+  const [initialDocument] = useState<AstViewerDocument>(() => ({
     markdown: (search.md && decodeSearchText(search.md)) ?? '',
     css:
       (search.css && decodeSearchText(search.css)) ??
       defaultAstViewerContext.css,
+  }));
+  // The state is not read back until the next render, so a flushed change is
+  // read from here.
+  const documentRef = useRef(initialDocument);
+  const flushesRef = useRef(new Set<() => void>());
+  const [contextValue, setContextValue] = useState<AstViewerContext>(() => ({
+    ...defaultAstViewerContext,
+    ...initialDocument,
     selectingAstTab: search.tab ?? defaultAstViewerContext.selectingAstTab,
     onMarkdownChange: (markdown) => {
+      documentRef.current = { ...documentRef.current, markdown };
       setContextValue((prev) => ({ ...prev, markdown }));
     },
     onCssChange: (css) => {
+      documentRef.current = { ...documentRef.current, css };
       setContextValue((prev) => ({ ...prev, css }));
     },
     onSelectingAstTabChange: (selectingAstTab) => {
@@ -106,7 +124,20 @@ function AstViewerView() {
     onEditorDocChange: (editorDoc) => {
       setContextValue((prev) => ({ ...prev, editorDoc }));
     },
+    registerFlush: (flush) => {
+      flushesRef.current.add(flush);
+      return () => {
+        flushesRef.current.delete(flush);
+      };
+    },
   }));
+
+  const readDocument = () => {
+    for (const flush of flushesRef.current) {
+      flush();
+    }
+    return documentRef.current;
+  };
 
   return (
     <AstViewerContext.Provider value={contextValue}>
@@ -114,7 +145,7 @@ function AstViewerView() {
         <section>
           <div className="sticky top-0 z-10 flex items-center justify-between bg-background px-6 py-2 border-b border-neutral-300 text-secondary-foreground font-semibold">
             VFM Editor
-            <CopyLinkButton />
+            <CopyLinkButton readDocument={readDocument} />
           </div>
           <RawEditorPane />
         </section>

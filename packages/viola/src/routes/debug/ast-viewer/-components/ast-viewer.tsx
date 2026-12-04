@@ -20,7 +20,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useDebounce } from 'react-use';
 
 import {
   getMarkdown,
@@ -54,6 +53,11 @@ export interface AstViewerContext {
   onCssChange?: (css: string) => void;
   onSelectingAstTabChange?: (tab: AstTabType) => void;
   onEditorDocChange?: (editorDoc: ProseMirrorNode) => void;
+  /**
+   * Panes hand over a function that publishes their pending change at once,
+   * for readers that cannot wait for it.
+   */
+  registerFlush?: (flush: () => void) => () => void;
 }
 
 export const defaultAstViewerContext: AstViewerContext = {
@@ -74,12 +78,55 @@ export const AstViewerContext = createContext<AstViewerContext>(
 
 const deferMs = 200;
 
+function useDeferredPublish<T>(publish: (value: T) => void) {
+  const { registerFlush } = useContext(AstViewerContext);
+  const publishRef = useRef(publish);
+  publishRef.current = publish;
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingRef = useRef<{ value: T }>(undefined);
+
+  const cancel = useCallback(() => {
+    clearTimeout(timerRef.current);
+    pendingRef.current = undefined;
+  }, []);
+  const flush = useCallback(() => {
+    const pending = pendingRef.current;
+    cancel();
+    if (pending) {
+      publishRef.current(pending.value);
+    }
+  }, [cancel]);
+  const schedule = useCallback(
+    (value: T) => {
+      clearTimeout(timerRef.current);
+      pendingRef.current = { value };
+      timerRef.current = setTimeout(flush, deferMs);
+    },
+    [flush],
+  );
+
+  useEffect(() => cancel, [cancel]);
+  useEffect(() => registerFlush?.(flush), [registerFlush, flush]);
+
+  return { schedule, cancel };
+}
+
 export function RichEditorPane() {
   const context = useContext(AstViewerContext);
   const { onMarkdownChange, onEditorDocChange } = context;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const editorMarkdownRef = useRef<string>(undefined);
-  const flushTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { schedule, cancel } = useDeferredPublish((editor: Editor) => {
+    onEditorDocChange?.(editor.state.doc);
+    try {
+      const markdown = getMarkdown(editor);
+      setMarkdownBaseline(editor, markdown);
+      editorMarkdownRef.current = markdown;
+      onMarkdownChange?.(markdown);
+    } catch (error) {
+      console.error(error);
+    }
+  });
 
   const editor = useEditor({
     extensions: [
@@ -99,23 +146,11 @@ export function RichEditorPane() {
       UndoRedo.configure({}),
       ...createEditorMenuExtensions(),
     ],
-    onUpdate: useCallback(({ editor }: { editor: Editor }) => {
-      clearTimeout(flushTimerRef.current);
-      flushTimerRef.current = setTimeout(() => {
-        onEditorDocChange?.(editor.state.doc);
-        try {
-          const markdown = getMarkdown(editor);
-          setMarkdownBaseline(editor, markdown);
-          editorMarkdownRef.current = markdown;
-          onMarkdownChange?.(markdown);
-        } catch (error) {
-          console.error(error);
-        }
-      }, deferMs);
-    }, []),
+    onUpdate: useCallback(
+      ({ editor }: { editor: Editor }) => schedule(editor),
+      [schedule],
+    ),
   });
-
-  useEffect(() => () => clearTimeout(flushTimerRef.current), []);
 
   useEffect(() => {
     if (context.markdown === editorMarkdownRef.current) {
@@ -124,7 +159,7 @@ export function RichEditorPane() {
     editorMarkdownRef.current = context.markdown;
     editor.commands.setMarkdown(context.markdown);
     // The update that `setMarkdown` emits would write the markdown back.
-    clearTimeout(flushTimerRef.current);
+    cancel();
     onEditorDocChange?.(editor.state.doc);
   }, [context.markdown]);
 
@@ -142,58 +177,74 @@ export function RichEditorPane() {
   );
 }
 
-export function RawEditorPane() {
-  const context = useContext(AstViewerContext);
-  const [contentInEditor, setContentInEditor] = useState(context.markdown);
-
-  const [, cancel] = useDebounce(
-    () => context.onMarkdownChange?.(contentInEditor),
-    deferMs,
-    [contentInEditor],
-  );
+function useDeferredCodeEditor(
+  published: string,
+  publish: ((code: string) => void) | undefined,
+) {
+  const [content, setContent] = useState(published);
+  const sentRef = useRef(published);
+  const publishedRef = useRef(published);
+  publishedRef.current = published;
+  const { schedule, cancel } = useDeferredPublish((code: string) => {
+    sentRef.current = code;
+    publish?.(code);
+  });
 
   useEffect(() => {
-    if (contentInEditor === context.markdown) {
+    if (published === sentRef.current) {
       return;
     }
-    setContentInEditor(context.markdown);
-    setTimeout(cancel, deferMs - 1);
-  }, [context.markdown]);
+    sentRef.current = published;
+    cancel();
+    setContent(published);
+  }, [published]);
+
+  // CodeEditor also reports the content it is given, once it has applied it.
+  const onCodeUpdate = useCallback(
+    (code: string) => {
+      setContent(code);
+      if (code === publishedRef.current) {
+        cancel();
+      } else {
+        schedule(code);
+      }
+    },
+    [schedule, cancel],
+  );
+
+  return { content, onCodeUpdate };
+}
+
+export function RawEditorPane() {
+  const context = useContext(AstViewerContext);
+  const { content, onCodeUpdate } = useDeferredCodeEditor(
+    context.markdown,
+    context.onMarkdownChange,
+  );
 
   return (
     <CodeEditor
       aria-label="Markdown raw editor"
       language="markdown"
-      code={contentInEditor}
-      onCodeUpdate={setContentInEditor}
+      code={content}
+      onCodeUpdate={onCodeUpdate}
     />
   );
 }
 
 export function CssEditorPane() {
   const context = useContext(AstViewerContext);
-  const [contentInEditor, setContentInEditor] = useState(context.css);
-
-  const [, cancel] = useDebounce(
-    () => context.onCssChange?.(contentInEditor),
-    deferMs,
-    [contentInEditor],
+  const { content, onCodeUpdate } = useDeferredCodeEditor(
+    context.css,
+    context.onCssChange,
   );
-
-  useEffect(() => {
-    if (contentInEditor === context.css) {
-      return;
-    }
-    setContentInEditor(context.css);
-    setTimeout(cancel, deferMs - 1);
-  }, [context.css]);
 
   return (
     <CodeEditor
       aria-label="CSS editor"
       language="css"
-      code={contentInEditor}
-      onCodeUpdate={setContentInEditor}
+      code={content}
+      onCodeUpdate={onCodeUpdate}
     />
   );
 }
