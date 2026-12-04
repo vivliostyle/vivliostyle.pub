@@ -70,7 +70,7 @@ function CopyLinkButton({
   };
 
   return (
-    <Button variant="outline" size="sm" onClick={copyLink}>
+    <Button variant="outline" size="sm" className="h-6 px-2" onClick={copyLink}>
       {status === 'copied'
         ? 'Copied'
         : status === 'failed'
