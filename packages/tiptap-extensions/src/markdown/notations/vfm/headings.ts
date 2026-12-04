@@ -2,15 +2,21 @@ import { Extension, InputRule, Node } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import {
   type EditorState,
-  Plugin,
+  type Plugin,
   PluginKey,
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { characterEntitiesLegacy } from 'character-entities-legacy';
 import { decodeString } from 'micromark-util-decode-string';
 
+import {
+  attributesFinder,
+  type FoundAttributes,
+  type FoundNode,
+  type NodeAttributesOf,
+  nodeAttributesPlugin,
+} from '../../../node-attributes';
 import { touchesNodes } from '../../changes';
 import { hasDocumentNotation } from '../../extension';
 import { childrenOf, type UnknownMdastNode } from '../../mdast';
@@ -417,7 +423,7 @@ const HeadingAttributes = Extension.create({
           attributes: {
             default: null,
             parseHTML: () => null,
-            // The id that VFM gives the heading comes from a decoration.
+            // The id that VFM gives the heading is put on by the view.
             renderHTML: (attrs) => renderedAttributes(attrs.attributes),
           },
         },
@@ -687,6 +693,57 @@ export function codeBlockAttributes(info: unknown): InlineAttributes | null {
   return findCodeBlockAttributes(info)?.attributes ?? null;
 }
 
+const textOfHeading = new WeakMap<ProseMirrorNode, string>();
+
+function cachedHeadingText(node: ProseMirrorNode): string {
+  let text = textOfHeading.get(node);
+  if (text === undefined) {
+    text = headingText(node);
+    textOfHeading.set(node, text);
+  }
+  return text;
+}
+
+interface HeadingId {
+  node: ProseMirrorNode;
+  /** Null for a line that ends a section, which VFM writes nothing for. */
+  id: string | null;
+  explicit: boolean;
+}
+
+/**
+ * The ids VFM gives the document's headings by their positions, with the
+ * lines that end sections, as it reads a line that ends none as an empty
+ * heading.
+ */
+function headingIds(doc: ProseMirrorNode): Map<number, HeadingId> {
+  const ids = new Map<number, HeadingId>();
+  const slugger = new Slugger();
+  const ends = sectionEnds(doc);
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'heading') {
+      const own = explicitId(node.attrs.attributes);
+      ids.set(pos, {
+        node,
+        id: own
+          ? slugger.slug(own, true)
+          : slugger.slug(cachedHeadingText(node)),
+        explicit: Boolean(own),
+      });
+      return false;
+    }
+    if (node.type.name === 'sectionEnd') {
+      // VFM reads the line as an empty heading before it ends a section,
+      // and it stays one where it ends none.
+      const id = slugger.slug('');
+      ids.set(pos, { node, id: ends.get(pos) ? null : id, explicit: false });
+      return false;
+    }
+    return !node.isTextblock;
+  });
+  return ids;
+}
+
 /**
  * The ids VFM gives the document's headings, figures, images and code, in
  * the order of the document: a heading's own id, or one made of its text,
@@ -694,27 +751,15 @@ export function codeBlockAttributes(info: unknown): InlineAttributes | null {
  */
 export function documentIds(doc: ProseMirrorNode): DocumentId[] {
   const ids: DocumentId[] = [];
-  const slugger = new Slugger();
-  const ends = sectionEnds(doc);
+  const headings = headingIds(doc);
   doc.descendants((node, pos) => {
     switch (node.type.name) {
-      case 'heading': {
-        const own = explicitId(node.attrs.attributes);
-        ids.push({
-          id: own ? slugger.slug(own, true) : slugger.slug(headingText(node)),
-          kind: 'heading',
-          pos,
-          node,
-          explicit: Boolean(own),
-        });
-        return false;
-      }
+      case 'heading':
       case 'sectionEnd': {
-        // VFM reads the line as an empty heading before it ends a section,
-        // and it stays one where it ends none.
-        const id = slugger.slug('');
-        if (!ends.get(pos)) {
-          ids.push({ id, kind: 'heading', pos, node, explicit: false });
+        const found = headings.get(pos);
+        if (found?.id != null) {
+          const { id, explicit } = found;
+          ids.push({ id, kind: 'heading', pos, node, explicit });
         }
         return false;
       }
@@ -746,8 +791,6 @@ export function documentIds(doc: ProseMirrorNode): DocumentId[] {
   return ids;
 }
 
-const headingIdsKey = new PluginKey<DecorationSet>('headingIds');
-
 const isHeading = (node: ProseMirrorNode) =>
   node.type.name === 'heading' || node.type.name === 'sectionEnd';
 
@@ -756,34 +799,32 @@ function touchesHeadings(tr: Transaction): boolean {
   return touchesNodes(tr, isHeading, isHeading);
 }
 
-function headingIdDecorations(doc: ProseMirrorNode): DecorationSet {
-  return DecorationSet.create(
-    doc,
-    documentIds(doc)
-      .filter((it) => it.kind === 'heading')
-      .map((it) =>
-        Decoration.node(it.pos, it.pos + it.node.nodeSize, { id: it.id }),
-      ),
-  );
-}
+const findHeadingIds = attributesFinder((doc) =>
+  [...headingIds(doc)].map(
+    ([pos, { node, id }]): FoundNode => ({
+      node,
+      pos,
+      attributes: id === null ? {} : { id },
+    }),
+  ),
+);
 
-// The ids depend on every heading before, so they are decorations rather
-// than attributes the heading renders.
+const headingIdsKey = new PluginKey<FoundAttributes>('headingIds');
+
+const headingIdOf: NodeAttributesOf = (node, view, getPos, shows) =>
+  headingIdsKey.getState(view.state)?.get(node, view, getPos, shows) ?? null;
+
+// The ids depend on every heading before, so the view puts them on rather
+// than the schema.
 function headingIdsPlugin(): Plugin {
-  return new Plugin({
+  return nodeAttributesPlugin<FoundAttributes>({
     key: headingIdsKey,
     state: {
-      init: (_, { doc }) => headingIdDecorations(doc),
-      apply: (tr, set) =>
-        !tr.docChanged
-          ? set
-          : touchesHeadings(tr)
-            ? headingIdDecorations(tr.doc)
-            : set.map(tr.mapping, tr.doc),
+      init: (_, { doc }) => findHeadingIds(doc),
+      apply: (tr, found) =>
+        tr.docChanged && touchesHeadings(tr) ? findHeadingIds(tr.doc) : found,
     },
-    props: {
-      decorations: (state) => headingIdsKey.getState(state),
-    },
+    nodeAttributes: { heading: headingIdOf, sectionEnd: headingIdOf },
   });
 }
 
@@ -822,44 +863,58 @@ export function sectionEnds(
   return ends;
 }
 
-const sectionEndsKey = new PluginKey<DecorationSet>('sectionEnds');
-
-function sectionEndDecorations(doc: ProseMirrorNode): DecorationSet {
-  const decorations: Decoration[] = [];
-  for (const [pos, ended] of sectionEnds(doc)) {
-    const node = doc.nodeAt(pos);
-    if (!node) {
-      continue;
+const findSectionEnds = attributesFinder((doc) => {
+  const ends = sectionEnds(doc);
+  const found: FoundNode[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'sectionEnd') {
+      return !node.isTextblock;
     }
-    const text = ended && headingText(ended);
-    decorations.push(
-      Decoration.node(pos, pos + node.nodeSize, {
+    if (!ends.has(pos)) {
+      found.push({ node, pos, attributes: {} });
+      return false;
+    }
+    const ended = ends.get(pos);
+    const text = ended && cachedHeadingText(ended);
+    found.push({
+      node,
+      pos,
+      attributes: {
         'data-hashes': '#'.repeat(Number(node.attrs.level) || 1),
         ...(!ended
           ? { 'data-ends-nothing': '' }
           : text
             ? { 'data-ends': text }
             : { 'data-ends-empty': '' }),
-      }),
-    );
-  }
-  // The closing sequence is no text of the heading, but has to be seen to be
-  // taken off.
-  doc.descendants((node, pos) => {
-    if (node.type.name !== 'heading') {
-      return true;
-    }
-    const closing = closingOf(node).trim();
-    if (closing) {
-      decorations.push(
-        Decoration.node(pos, pos + node.nodeSize, {
-          'data-closing-sequence': closing,
-        }),
-      );
-    }
+      },
+    });
     return false;
   });
-  return DecorationSet.create(doc, decorations);
+  return found;
+});
+
+const sectionEndsKey = new PluginKey<FoundAttributes>('sectionEnds');
+
+function sectionEndsPlugin(): Plugin {
+  return nodeAttributesPlugin<FoundAttributes>({
+    key: sectionEndsKey,
+    state: {
+      init: (_, { doc }) => findSectionEnds(doc),
+      apply: (tr, found) =>
+        tr.docChanged && touchesHeadings(tr) ? findSectionEnds(tr.doc) : found,
+    },
+    nodeAttributes: {
+      sectionEnd: (node, view, getPos, shows) =>
+        sectionEndsKey.getState(view.state)?.get(node, view, getPos, shows) ??
+        null,
+      // The closing sequence is no text of the heading, but has to be seen
+      // to be taken off.
+      heading: (node) => {
+        const closing = closingOf(node).trim();
+        return closing ? { 'data-closing-sequence': closing } : null;
+      },
+    },
+  });
 }
 
 /**
@@ -930,8 +985,8 @@ export const SectionEnd = Node.create({
     return '#'.repeat(Number(node.attrs.level) || 1);
   },
 
-  // VFM writes nothing for the line. What it ends is shown as decorations,
-  // since that depends on the headings before it.
+  // VFM writes nothing for the line. The view shows what it ends, since
+  // that depends on the headings before it.
   renderHTML({ node }) {
     return ['div', { 'data-section-end': String(node.attrs.level ?? 1) }];
   },
@@ -1028,23 +1083,7 @@ export const SectionEnd = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [
-      new Plugin({
-        key: sectionEndsKey,
-        state: {
-          init: (_, { doc }) => sectionEndDecorations(doc),
-          apply: (tr, set) =>
-            !tr.docChanged
-              ? set
-              : touchesHeadings(tr)
-                ? sectionEndDecorations(tr.doc)
-                : set.map(tr.mapping, tr.doc),
-        },
-        props: {
-          decorations: (state) => sectionEndsKey.getState(state),
-        },
-      }),
-    ];
+    return [sectionEndsPlugin()];
   },
 });
 
