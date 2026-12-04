@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
-import { describeComplexity } from '../testing/vitest';
-import { measureWork, WORK_METRICS } from '../testing/work-counters';
-import { declarations } from './complexity/declarations';
+import { declarations } from '../../testdata/complexity/declarations';
+import { describeComplexity } from '../../testing/vitest';
+import { measureWork, WORK_METRICS } from '../../testing/work-counters';
 
 // Counts are exact, so a few scales show the slope; the time of the larger
 // documents is left to the perf project.

@@ -2,10 +2,15 @@
 
 import { afterAll, bench, describe } from 'vitest';
 
+import { documentLength } from '../../testdata/complexity/fixtures';
+import {
+  keystroke,
+  load,
+  pasteContent,
+  save,
+} from '../../testdata/complexity/operations';
 import type { Session } from '../../testing/complexity';
 import { pausableClock } from '../../testing/timing';
-import { documentLength } from '../complexity/fixtures';
-import { keystroke, load, pasteContent, save } from '../complexity/operations';
 
 for (const operation of [load, keystroke, save, pasteContent]) {
   describe(operation.name, () => {
