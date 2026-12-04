@@ -47,7 +47,7 @@ function openEditor(markdown: string): EditorDriver {
 const pastedHtml = new Map<number, string>();
 
 /** What the editor puts on the clipboard copying `units` units of content. */
-async function pasteHtml(units: number): Promise<string> {
+export async function pasteHtml(units: number): Promise<string> {
   let html = pastedHtml.get(units);
   if (html === undefined) {
     const driver = createEditorDriver();
