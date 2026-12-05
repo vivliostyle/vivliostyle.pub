@@ -64,6 +64,8 @@
     "bunshi": "catalog:",
     "comlink": "catalog:",
     "dompurify": "catalog:",
+    "fake-indexeddb": "catalog:",
+    "happy-dom": "catalog:",
     "hono": "catalog:",
     "html-react-parser": "catalog:",
     "lib0": "catalog:",

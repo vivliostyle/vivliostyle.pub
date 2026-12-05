@@ -28,6 +28,7 @@ import { insertExistingAsset } from './editor/insert-asset';
 import { insertImageFiles } from './editor/insert-image';
 import { temmlTypesetter } from './editor/math-typesetter';
 import { createEditorMenuExtensions } from './editor/menu/extensions';
+import { createSavedState } from './editor/saved-state';
 import { YUndoCursorFix } from './editor/y-undo-cursor-fix';
 import { type EditorSyncContext, startEditorSync } from './editor-sync';
 import { whenIdle } from './idle';
@@ -41,7 +42,12 @@ const MARKDOWN_META = 'markdown';
 const NOTATIONS_KEY = 'notations';
 const FRONTMATTER_KEY = 'frontmatter';
 
-function editorPersistenceKey(projectId: ProjectId, filename: string): string {
+export const SAVE_DELAY = 1000;
+
+export function editorPersistenceKey(
+  projectId: ProjectId,
+  filename: string,
+): string {
   return `viola:editor:${projectId}:${filename}`;
 }
 
@@ -162,7 +168,12 @@ export async function setupEditor({
   const persistence = filename
     ? new IndexeddbPersistence(editorPersistenceKey(projectId, filename), doc)
     : undefined;
+  const savedState = persistence && createSavedState(persistence, doc);
 
+  // What IndexedDB and the server hold may be what the file was written
+  // from, so the changes they bring are saved only once they are known not
+  // to be.
+  let loading = true;
   let failed = false;
   // Between keystrokes rather than in the middle of handling one.
   const saveWhenIdle = whenIdle(
@@ -189,10 +200,11 @@ export async function setupEditor({
       }
       setMarkdownBaseline(editor, markdown);
       onSave({ markdown, summary: getEditorSummary(editor) });
+      savedState?.record(markdown);
     },
     { timeout: 1000 },
   );
-  const saveContent = debounce(saveWhenIdle, 1000, { trailing: true });
+  const saveContent = debounce(saveWhenIdle, SAVE_DELAY, { trailing: true });
 
   const extensions = [
     PubExtensions.configure({
@@ -234,7 +246,9 @@ export async function setupEditor({
   const editor = new Editor({
     extensions,
     onUpdate: ({ editor }) => {
-      saveContent(editor);
+      if (!loading) {
+        saveContent(editor);
+      }
     },
   });
 
@@ -267,12 +281,22 @@ export async function setupEditor({
   // Content without the record was read by an earlier editor and means
   // nothing certain now, so it is read from the file anew.
   const unrecorded = hasContent() && meta.get(NOTATIONS_KEY) === undefined;
-  if (!hasContent() || unrecorded) {
+  const fromFile = !hasContent() || unrecorded;
+  if (fromFile) {
     if (markdown.trim() || unrecorded) {
       editor.commands.setMarkdown(markdown, { emitUpdate: false });
     } else {
       recordMarkdown(editor, markdown);
     }
+    savedState?.record(markdown);
+  }
+  // Before the await: a change that lands while the record is read is then
+  // either in the compared snapshot or saved by its own update.
+  loading = false;
+  if (!fromFile && !(await savedState?.matches(markdown))) {
+    // Edits made too shortly before the tab was closed, and changes of other
+    // clients, reach the file only through this save.
+    saveContent(editor);
   }
 
   return editor;
