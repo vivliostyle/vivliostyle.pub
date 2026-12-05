@@ -36,6 +36,7 @@ import {
   BookOpen,
   ChevronDown,
   CirclePlus,
+  Code,
   FilePlus,
   FolderOpen,
   ImageIcon,
@@ -253,7 +254,16 @@ function ProjectDropdownMenu({ children }: React.PropsWithChildren) {
             params={{ projectId: projectSnap.projectId }}
           >
             <Palette />
-            <span>{m.side_menu_customize_theme()}</span>
+            <span>{m.side_menu_theme()}</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link
+            to="/projects/$projectId/custom-css"
+            params={{ projectId: projectSnap.projectId }}
+          >
+            <Code />
+            <span>{m.side_menu_edit_custom_css()}</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

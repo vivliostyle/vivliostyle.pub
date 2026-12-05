@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useEffect, useId, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Check, Loader2 } from '@v/ui/icon';
+import { Check, Code, Loader2 } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../generated/paraglide/messages';
@@ -24,19 +25,12 @@ export const Pane = createPane<ThemePaneProperty>({
   title: () => m.theme_pane_title(),
   content: (props) => (
     <ScrollOverflow>
-      <PaneContainer fullWidth>
+      <PaneContainer>
         <Content {...props} />
       </PaneContainer>
     </ScrollOverflow>
   ),
 });
-
-const ThemeCssEditor = lazy(() => import('../theme-settings'));
-
-// The CSS code editor reports every keystroke; settings fields only finished values
-const isTypingText = () =>
-  document.activeElement instanceof HTMLElement &&
-  document.activeElement.isContentEditable;
 
 function InstalledIcon({ className, ...props }: React.ComponentProps<'svg'>) {
   return <Check {...props} strokeWidth={4} className={cn(className)} />;
@@ -53,19 +47,15 @@ function LoadingIcon({ className, ...props }: React.ComponentProps<'span'>) {
 function Content(_: ThemePaneProperty) {
   const { projectId } = useSnapshot($project).valueOrThrow();
   // The pane survives navigating to another project's theme route, and the
-  // editor state it seeded from the previous project must not carry over.
+  // package name typed for the previous project must not carry over.
   return <ProjectThemeContent key={projectId} />;
 }
 
 function ProjectThemeContent() {
   const themeSnap = useSnapshot($theme).valueOrThrow();
   const packageNameInputDescriptionId = useId();
-  const [stylesheetPath] = useState(() => themeSnap.stylesheets[0]?.path);
-  const [css, setCssState] = useState(
-    () => themeSnap.stylesheets[0]?.css ?? '',
-  );
   const { value: installedTheme } = usePromiseState(themeSnap.installPromise);
-  const { language } = useSnapshot($project).valueOrThrow().bibliography;
+  const { projectId } = useSnapshot($project).valueOrThrow();
   const currentPackageName =
     themeSnap.installingPackageName || installedTheme?.packageName;
 
@@ -74,32 +64,7 @@ function ProjectThemeContent() {
     if (installedTheme && !(installedTheme.packageName in officialThemes)) {
       setPackageNameInput(installedTheme.packageName);
     }
-  });
-
-  const setCss = useCallback(
-    (next: string) => {
-      setCssState(next);
-      if (stylesheetPath) {
-        $theme
-          .valueOrThrow()
-          .updateStylesheet(stylesheetPath, next, { debounce: isTypingText() });
-      }
-    },
-    [stylesheetPath],
-  );
-  useEffect(() => {
-    const theme = $theme.valueOrThrow();
-    const flushWhenHidden = () => {
-      if (document.visibilityState === 'hidden') {
-        theme.flushStylesheetEdits();
-      }
-    };
-    document.addEventListener('visibilitychange', flushWhenHidden);
-    return () => {
-      document.removeEventListener('visibilitychange', flushWhenHidden);
-      theme.flushStylesheetEdits();
-    };
-  }, []);
+  }, [installedTheme]);
 
   return (
     <div className="grid gap-4">
@@ -204,33 +169,17 @@ function ProjectThemeContent() {
         <h3 className="text-l font-bold">
           {m.theme_custom_css_section_title()}
         </h3>
-        <Suspense
-          fallback={
-            <div className="grid place-items-center py-8">
-              <Loader2 className="size-8 animate-spin text-gray-300" />
-            </div>
-          }
-        >
-          <ThemeCssEditor
-            css={css}
-            themeCss={installedTheme?.bundledCss}
-            language={language}
-            onCssChange={setCss}
-          />
-        </Suspense>
-        {/* Kept mounted while empty: a live region is announced when its text
-            changes, not when it appears. */}
-        <p className="text-sm text-destructive" aria-live="polite">
-          {themeSnap.stylesheetBundleError?.kind === 'import' &&
-            (themeSnap.stylesheetBundleError.target
-              ? m.theme_import_error({
-                  target: themeSnap.stylesheetBundleError.target,
-                  message: themeSnap.stylesheetBundleError.message,
-                })
-              : m.theme_import_error_no_target({
-                  message: themeSnap.stylesheetBundleError.message,
-                }))}
+        <p className="text-sm text-gray-500">
+          {m.theme_custom_css_description()}
         </p>
+        <div>
+          <Button asChild variant="outline">
+            <Link to="/projects/$projectId/custom-css" params={{ projectId }}>
+              <Code aria-hidden />
+              {m.theme_edit_custom_css()}
+            </Link>
+          </Button>
+        </div>
       </section>
     </div>
   );
