@@ -121,6 +121,15 @@ export const keystroke: Operation = {
   },
 };
 
+/**
+ * A mounted editor is held by the timer it starts on creation, and a
+ * benchmark's iterations let no timer run: without this, every editor made
+ * so far stays in memory.
+ */
+function letTimersRun(): Promise<unknown> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** Saving after `edit` units of content were pasted. */
 export const save: Operation = {
   name: 'Saving',
@@ -132,10 +141,7 @@ export const save: Operation = {
       // read-back parse cached.
       async prepare() {
         driver?.destroy();
-        // A mounted editor is held by the timer it starts on creation, and
-        // a benchmark's iterations let no timer run: without this, every
-        // editor made so far stays in memory.
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await letTimersRun();
         driver = openEditor(markdown);
         await driver.perform(paste({ html }));
       },
@@ -150,6 +156,69 @@ export const save: Operation = {
     };
   },
 };
+
+/**
+ * What is typed for a save that reads back more than the blocks around the
+ * change, typed after `saved` was typed and saved, one key at a time.
+ */
+export interface TypedBeforeSave {
+  saved: string;
+  typed: string;
+}
+
+/**
+ * A paragraph ending in a space, which is written as an entity, so that the
+ * block is written again until it reads back on its own.
+ */
+export const TRAILING_SPACE: TypedBeforeSave = { saved: '', typed: 'wxyz ' };
+
+/**
+ * A word typed after a dot, which is read as markdown on every key to see
+ * whether it is a bare URL.
+ */
+export const AFTER_DOT: TypedBeforeSave = { saved: ' mno.', typed: 'wxyz' };
+
+function savingAfterTyping(
+  name: string,
+  { saved, typed }: TypedBeforeSave,
+): Operation {
+  return {
+    name,
+    open: ({ markdown }): Session => {
+      let driver: EditorDriver | null = null;
+      return {
+        async prepare() {
+          driver?.destroy();
+          await letTimersRun();
+          driver = openEditor(markdown);
+          if (saved) {
+            await driver.perform(type(saved));
+            saveMarkdown(driver.editor);
+          }
+          await driver.perform(type(typed));
+        },
+        run() {
+          if (driver) {
+            saveMarkdown(driver.editor);
+          }
+        },
+        close() {
+          driver?.destroy();
+        },
+      };
+    },
+  };
+}
+
+export const saveTrailingSpace = savingAfterTyping(
+  'Saving a paragraph ending in a space',
+  TRAILING_SPACE,
+);
+
+export const saveAfterDot = savingAfterTyping(
+  'Saving a word typed after a dot',
+  AFTER_DOT,
+);
 
 /** Pasting `edit` units of content as the editor copies them. */
 export const pasteContent: Operation = {
