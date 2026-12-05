@@ -506,7 +506,18 @@ export default defineConfig(({ mode, command }) => {
         strategy: ['cookie', 'preferredLanguage', 'baseLocale'],
         emitTsDeclarations: true,
       }),
-      TanStackRouterVite(),
+      TanStackRouterVite({
+        autoCodeSplitting: true,
+        codeSplittingOptions: {
+          // The debug pages bring in VFM and other heavy modules that the
+          // app's own pages do not need.
+          defaultBehavior: [],
+          splitBehavior: ({ routeId }) =>
+            routeId.startsWith('/debug/')
+              ? [['component'], ['errorComponent'], ['notFoundComponent']]
+              : undefined,
+        },
+      }),
       react(),
       tailwindcss(),
       serviceWorker(),

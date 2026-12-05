@@ -43,9 +43,7 @@ const DebugAstViewerIndexRoute = DebugAstViewerIndexRouteImport.update({
   id: '/debug/ast-viewer/',
   path: '/debug/ast-viewer/',
   getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/debug/ast-viewer/index.lazy').then((d) => d.Route),
-)
+} as any)
 const mainLayoutIndexRoute = mainLayoutIndexRouteImport.update({
   id: '/',
   path: '/',
