@@ -34,7 +34,7 @@ export {
   codeBlockCaption,
   findSelectedCodeBlock,
   joinCodeBlockInfo,
-  listHighlightLanguages,
+  loadHighlightLanguages,
   resolveVfmLanguage,
   splitCodeBlockInfo,
   withCodeBlockCaption,

@@ -6,7 +6,7 @@ import { keystroke, load, pasteContent, save } from './operations';
 const SEARCHED_CHILDREN =
   'to find the decorations of each top-level node it renders, the view goes through the top-level nodes with decorations in them, such as inline boundaries, highlighted code and footnote numbers, from the first';
 const PASTE_REBUILDS =
-  'pasted footnotes, list items and code blocks make their plugins decorate the whole document anew, and pasted headings make the ids of all headings anew';
+  'pasted footnotes and list items make their plugins decorate the whole document anew, and pasted headings make the ids of all headings anew';
 
 /**
  * How the work of each operation may grow along each axis. A size of the
@@ -28,16 +28,10 @@ export const declarations: (ComplexityDeclaration & {
     axis: documentLength,
     order: 'O(1)',
     fails: {
-      visitedNodes: {
-        now: 'O(n)',
-        reason:
-          'code block highlighting looks for code blocks in the whole document on every change',
-      },
       searchedChildren: { now: 'O(n²)', reason: SEARCHED_CHILDREN },
       time: {
         now: 'O(n)',
-        reason:
-          'plugins walk the whole document, and Yjs and the view go through every top-level node',
+        reason: 'Yjs and the view go through every top-level node',
       },
     },
   },
