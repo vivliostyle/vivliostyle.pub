@@ -25,7 +25,7 @@ export const Pane = createPane<ThemePaneProperty>({
   title: () => m.theme_pane_title(),
   content: (props) => (
     <ScrollOverflow>
-      <PaneContainer fullWidth>
+      <PaneContainer>
         <Content {...props} />
       </PaneContainer>
     </ScrollOverflow>
