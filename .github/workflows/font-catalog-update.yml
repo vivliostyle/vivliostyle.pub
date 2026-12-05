@@ -37,6 +37,7 @@ jobs:
       # checks that merging requires would never run on it
       - uses: actions/create-github-app-token@df432ceedc7162793a195dd1713ff69aefc7379e # v2.0.6
         id: app-token
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           app-id: ${{ secrets.PUB_DEVOPS_GH_APP_ID }}
           private-key: ${{ secrets.PUB_DEVOPS_GH_APP_PRIVATE_KEY }}
@@ -53,7 +54,9 @@ jobs:
           name: font-catalogs
           path: packages/viola/public/_font-catalogs
       - name: Open a pull request
-        if: github.event_name != 'pull_request'
+        # Run from another branch, the push would replace the open pull
+        # request with that branch's commits
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}

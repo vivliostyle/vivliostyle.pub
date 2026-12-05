@@ -9,7 +9,7 @@ export const GOOGLE_FONTS_CATALOG_URL =
 // `regular`, `italic`, `700`, `700italic`
 const VariantSchema = v.pipe(
   v.string(),
-  v.regex(/^(?:regular|italic|\d+(?:italic)?)$/),
+  v.regex(/^(?:regular|italic|[1-9]\d*(?:italic)?)$/),
   v.transform((variant) => ({
     style: variant.endsWith('italic')
       ? ('italic' as const)
