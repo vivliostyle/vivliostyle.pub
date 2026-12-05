@@ -43,7 +43,10 @@ const FRONTMATTER_KEY = 'frontmatter';
 
 export const SAVE_DELAY = 1000;
 
-function editorPersistenceKey(projectId: ProjectId, filename: string): string {
+export function editorPersistenceKey(
+  projectId: ProjectId,
+  filename: string,
+): string {
   return `viola:editor:${projectId}:${filename}`;
 }
 

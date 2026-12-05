@@ -2,28 +2,39 @@
 import 'fake-indexeddb/auto';
 
 import type { Editor } from '@tiptap/core';
+import { openDB } from 'lib0/indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 
 import type { ProjectId } from '../stores/proxies/project';
-import { type EditorSyncContext, SAVE_DELAY, setupEditor } from './editor';
+import {
+  type EditorSyncContext,
+  editorPersistenceKey,
+  SAVE_DELAY,
+  setupEditor,
+} from './editor';
 import type { SandboxFile } from './sandbox/file';
 
-// IndexedDB and hashing settle on real time; only the save's debounce is
-// faked.
-function settle(ms = 50): Promise<void> {
-  const end = Date.now() + ms;
-  return new Promise((resolve) => {
-    const tick = () => (Date.now() >= end ? resolve() : setImmediate(tick));
-    tick();
+// Read-write transactions over the same stores run in the order they were
+// made, so this one completes after every write queued before it.
+async function settle(): Promise<void> {
+  const db = await openDB(persistenceKey(), () => {});
+  const transaction = db.transaction(['updates', 'custom'], 'readwrite');
+  await new Promise((resolve) => {
+    transaction.addEventListener('complete', resolve);
   });
+  db.close();
 }
 
 let projectCount = 0;
 let projectId: ProjectId;
 let saved: string[];
 let editor: Editor | undefined;
+
+function persistenceKey(): string {
+  return editorPersistenceKey(projectId, 'manuscript.md');
+}
 
 async function open(file: string, sync?: EditorSyncContext): Promise<Editor> {
   editor = await setupEditor({
@@ -62,10 +73,7 @@ async function storeInIndexedDB(
   update: (persistence: IndexeddbPersistence, doc: Y.Doc) => Promise<unknown>,
 ) {
   const doc = new Y.Doc();
-  const persistence = new IndexeddbPersistence(
-    `viola:editor:${projectId}:manuscript.md`,
-    doc,
-  );
+  const persistence = new IndexeddbPersistence(persistenceKey(), doc);
   await persistence.whenSynced;
   await update(persistence, doc);
   await persistence.destroy();
