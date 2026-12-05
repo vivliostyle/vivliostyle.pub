@@ -1,0 +1,48 @@
+name: viola-perf
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    # Whole packages the tests load, so that the list holds as files move.
+    paths:
+      - packages/viola/**
+      - packages/tiptap-extensions/**
+      - packages/ui/**
+      - packages/sync-client/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/viola-perf.yml
+      - .github/scripts/browser-perf-summary.mjs
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Shown in the summary, not checked, until the numbers on shared runners
+    # are known to be steady.
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: vivliostyle/vivliostyle.pub/.github/actions/setup@main
+      - name: Install Chromium
+        working-directory: packages/viola
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Measure in the browser
+        working-directory: packages/viola
+        run: >-
+          pnpm test:perf --reporter=default --reporter=json
+          --outputFile.json="$RUNNER_TEMP/browser-perf.json"
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: >-
+          node .github/scripts/browser-perf-summary.mjs
+          "$RUNNER_TEMP/browser-perf.json" >> "$GITHUB_STEP_SUMMARY"
