@@ -30,13 +30,13 @@ import {
 import { cn } from '@v/ui/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@v/ui/tabs';
 import CodeEditor from '../../../../components/code-editor';
-import {
-  EditArea,
-  EditorStyleContainer,
-} from '../../../../components/content-editor';
 import { ImageToolbar } from '../../../../components/content-editor/image-toolbar';
 import { SelectionToolbar } from '../../../../components/content-editor/selection-toolbar';
 import { TriggerMenu } from '../../../../components/content-editor/trigger-menu';
+import {
+  EditArea,
+  EditorStyleContainer,
+} from '../../../../components/content-editor/view';
 import { createObjectUrlImageSaver } from '../../../../libs/editor/image-saver';
 import { insertImageFiles } from '../../../../libs/editor/insert-image';
 import { temmlTypesetter } from '../../../../libs/editor/math-typesetter';

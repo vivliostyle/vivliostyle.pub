@@ -1,8 +1,9 @@
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 
-import { baseDocumentOf } from './base';
+import { recordWritten, writeChange, writtenChildren } from './change';
 import type { NotationDefinition } from './notation';
 import { MarkdownParser, type ParsedBody } from './parse';
+import { type BlockTraits, BodySnapshot } from './snapshot';
 import { joinSource, splitSource } from './source';
 import { MarkdownWriter, type WriteResult } from './write';
 
@@ -46,7 +47,8 @@ export class MarkdownPipeline {
   readonly parser: MarkdownParser;
   readonly writer: MarkdownWriter;
   readonly signature: string;
-  private readonly cache = new Map<string, ParsedBody>();
+  private readonly snapshots = new Map<string, BodySnapshot>();
+  readonly traits: BlockTraits;
 
   constructor(
     schema: Schema,
@@ -55,30 +57,51 @@ export class MarkdownPipeline {
     this.parser = new MarkdownParser(schema, notations);
     this.writer = new MarkdownWriter(this.parser, notations);
     this.signature = notationSignature(notations);
+    this.traits = {
+      isUnwritten: (node) => this.writer.isUnwritten(node),
+      runsOn: (node) => this.writer.runsOn(node),
+      isDefinitionBlock: (node) => this.writer.isDefinitionBlock(node),
+    };
   }
 
-  /** Bodies are parsed once: a save reads back what the next save diffs. */
-  parseBody(body: string): ParsedBody {
-    const cached = this.cache.get(body);
+  /** Bodies are read once: a save reads back what the next save diffs. */
+  private snapshotOf(body: string): BodySnapshot {
+    const cached = this.snapshots.get(body);
     if (cached) {
-      this.cache.delete(body);
-      this.cache.set(body, cached);
+      this.snapshots.delete(body);
+      this.snapshots.set(body, cached);
       return cached;
     }
-    const parsed = this.parser.parseBody(body);
-    this.cache.set(body, parsed);
-    if (this.cache.size > CACHE_SIZE) {
-      const oldest = this.cache.keys().next().value;
+    return this.remember(
+      BodySnapshot.of(this.parser.parseBody(body), this.traits),
+    );
+  }
+
+  private remember(snapshot: BodySnapshot): BodySnapshot {
+    this.snapshots.delete(snapshot.body);
+    this.snapshots.set(snapshot.body, snapshot);
+    if (this.snapshots.size > CACHE_SIZE) {
+      const oldest = this.snapshots.keys().next().value;
       if (oldest !== undefined) {
-        this.cache.delete(oldest);
+        this.snapshots.delete(oldest);
       }
     }
+    return snapshot;
+  }
+
+  parseBody(body: string): ParsedBody {
+    const { whole } = this.snapshotOf(body);
+    if (whole) {
+      return whole;
+    }
+    const parsed = this.parser.parseBody(body);
+    this.remember(BodySnapshot.of(parsed, this.traits));
     return parsed;
   }
 
   parse(markdown: string): ParsedMarkdown {
     const { frontmatter, body } = splitSource(markdown);
-    return { doc: this.parseBody(body).doc, frontmatter };
+    return { doc: this.snapshotOf(body).doc, frontmatter };
   }
 
   /**
@@ -95,36 +118,66 @@ export class MarkdownPipeline {
   ): WriteResult {
     const source = splitSource(options.baseline ?? '');
     const frontmatter = options.frontmatter ?? source.frontmatter;
-    const parsed = this.parseBody(source.body);
-    const base = baseDocumentOf(parsed);
+    const snapshot = this.snapshotOf(source.body);
     // A file of frontmatter alone may end at its closing fence.
     const head = (body: string) =>
       frontmatter && body && !frontmatter.endsWith('\n')
         ? `${frontmatter}\n`
         : frontmatter;
-    const join = (body: string) => head(body) + body;
-    const result = this.writer.writeBody(doc, base, parsed.styles, {
-      bareStart: !frontmatter,
-      // The whole file is read back, so a body that would start frontmatter
-      // of its own is caught too. An unchanged body is parsed already.
-      check: options.approximate
-        ? null
-        : (body, layout) => {
-            const read = splitSource(join(body));
-            const readBody = this.parseBody(read.body);
-            if (read.body !== body) {
-              const first = this.writer.difference(readBody.doc, doc);
-              return new Set(first === -1 ? [] : [first]);
-            }
-            return this.writer.differences(readBody, doc, layout);
-          },
-    });
+    const change =
+      !options.approximate && frontmatter === source.frontmatter
+        ? writeChange(this, doc, snapshot, !frontmatter)
+        : null;
+    if (change?.snapshot) {
+      this.remember(change.snapshot);
+    }
+    const result =
+      change ??
+      this.writeWhole(doc, snapshot, head, Boolean(options.approximate));
     return {
-      ...result,
       markdown: joinSource(
         { ...source, frontmatter: head(result.markdown) },
         result.markdown,
       ),
+      strategy: result.strategy,
     };
+  }
+
+  private writeWhole(
+    doc: ProseMirrorNode,
+    snapshot: BodySnapshot,
+    head: (body: string) => string,
+    approximate: boolean,
+  ): WriteResult {
+    const result = this.writer.writeBody(
+      doc,
+      snapshot.base(),
+      snapshot.styles,
+      {
+        bareStart: !head(''),
+        // The whole file is read back, so a body that would start frontmatter
+        // of its own is caught too. An unchanged body is parsed already.
+        check: approximate
+          ? null
+          : (body, layout) => {
+              const read = splitSource(head(body) + body);
+              const readBody = this.parseBody(read.body);
+              if (read.body !== body) {
+                const first = this.writer.difference(readBody.doc, doc);
+                return new Set(first === -1 ? [] : [first]);
+              }
+              return this.writer.differences(readBody, doc, layout);
+            },
+      },
+    );
+    const reading = this.snapshots.get(result.markdown)?.reading;
+    if (!approximate && reading) {
+      recordWritten(
+        reading,
+        result.layout,
+        writtenChildren(this.writer, doc, 0, doc.childCount),
+      );
+    }
+    return result;
   }
 }

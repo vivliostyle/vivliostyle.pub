@@ -69,3 +69,50 @@ it.each([
   expect(refused.length).toBeLessThan(statistics.saves / 200);
   expect(statistics.strategies.get('generated') ?? 0).toBe(0);
 });
+
+// Long enough that a save reads back only the blocks around an edit.
+it.each([
+  20261204, 7, 8,
+])('saves random edits of long documents as what they mean (seed %i)', {
+  timeout: 240_000,
+}, (seed) => {
+  const statistics: FuzzStatistics = {
+    strategies: new Map(),
+    collateral: 0,
+    saves: 0,
+  };
+  const violations = fuzzMarkdownEdits(createEditor, {
+    seed,
+    documents: 60,
+    edits: 12,
+    statistics,
+    parts: 24,
+  });
+  expect(violations).toEqual([]);
+  expect(statistics.strategies.get('generated') ?? 0).toBe(0);
+});
+
+it.each([
+  20261204, 9,
+])('saves random edits of long documents of VFM syntax as what they mean (seed %i)', {
+  timeout: 240_000,
+}, (seed) => {
+  const statistics: FuzzStatistics = {
+    strategies: new Map(),
+    collateral: 0,
+    saves: 0,
+  };
+  const violations = fuzzMarkdownEdits(createEditor, {
+    seed,
+    documents: 60,
+    edits: 12,
+    statistics,
+    fragments: VFM_FRAGMENTS,
+    inserts: VFM_INSERTS,
+    parts: 24,
+  });
+  const refused = violations.filter((it) => it.property === 'error');
+  expect(violations.filter((it) => it.property !== 'error')).toEqual([]);
+  expect(refused.length).toBeLessThan(statistics.saves / 200);
+  expect(statistics.strategies.get('generated') ?? 0).toBe(0);
+});

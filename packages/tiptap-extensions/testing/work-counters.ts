@@ -1,5 +1,5 @@
 import { Fragment } from '@tiptap/pm/model';
-import { Decoration } from '@tiptap/pm/view';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import { MarkdownParser } from '../src/markdown/parse';
 import type { Measure } from './complexity';
@@ -19,6 +19,18 @@ export interface WorkCounts {
   createdDecorations: number;
   /** Decorations moved through a mapping, which a set does for those on the nodes a change is inside of. */
   mappedDecorations: number;
+  /**
+   * Decorations on a set's own level that it looks through to find those of
+   * a child, which the view has it do for every child of the node it
+   * renders: a node decoration on a top-level node is looked through for
+   * every other top-level node.
+   */
+  searchedDecorations: number;
+  /**
+   * Children with decorations that a set passes, from its first, to find
+   * the decorations of the child the view renders.
+   */
+  searchedChildren: number;
 }
 
 export const WORK_METRICS: readonly (keyof WorkCounts)[] = [
@@ -26,6 +38,8 @@ export const WORK_METRICS: readonly (keyof WorkCounts)[] = [
   'visitedNodes',
   'createdDecorations',
   'mappedDecorations',
+  'searchedDecorations',
+  'searchedChildren',
 ];
 
 let counts: WorkCounts | null = null;
@@ -83,6 +97,31 @@ function installWorkCounters(): void {
       },
     });
   }
+  // `forChild` is how prosemirror-view 1.38 finds the decorations of a
+  // child: it goes through the children with decorations up to the child,
+  // and through every decoration on the set's own level.
+  const sets = DecorationSet.prototype as unknown as {
+    forChild: (offset: number, node: unknown) => unknown;
+    local?: readonly unknown[];
+    children?: readonly unknown[];
+  };
+  const forChild = sets.forChild;
+  sets.forChild = function (offset, node) {
+    if (counts && !(node as { isLeaf: boolean }).isLeaf) {
+      const children = this.children ?? [];
+      let passed = 0;
+      while (
+        passed * 3 < children.length &&
+        Number(children[passed * 3]) < offset
+      ) {
+        passed++;
+      }
+      counts.searchedChildren += passed;
+      counts.searchedDecorations += this.local?.length ?? 0;
+    }
+    return forChild.call(this, offset, node);
+  };
+
   const prototype = Decoration.prototype as unknown as {
     map: (...args: unknown[]) => unknown;
   };
@@ -108,6 +147,8 @@ export async function countWork(
     visitedNodes: 0,
     createdDecorations: 0,
     mappedDecorations: 0,
+    searchedDecorations: 0,
+    searchedChildren: 0,
   };
   counts = counted;
   try {

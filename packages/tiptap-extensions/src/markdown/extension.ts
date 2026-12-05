@@ -467,7 +467,9 @@ export const PubMarkdown = Extension.create<
         ({ commands, dispatch, editor, tr }) => {
           markLoading(tr);
           const { doc } = currentPipeline(editor).parse(markdown);
-          const done = commands.setContent(doc.toJSON(), {
+          // The nodes as read, so that saving finds them unchanged without
+          // comparing them.
+          const done = commands.setContent(doc, {
             emitUpdate: options?.emitUpdate ?? true,
           });
           if (done && dispatch) {
