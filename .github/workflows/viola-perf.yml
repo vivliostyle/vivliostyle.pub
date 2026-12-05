@@ -1,4 +1,4 @@
-name: editor-browser-perf
+name: viola-perf
 
 on:
   pull_request:
@@ -14,7 +14,7 @@ on:
       - packages/sync-client/**
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
-      - .github/workflows/editor-browser-perf.yml
+      - .github/workflows/viola-perf.yml
       - .github/scripts/browser-perf-summary.mjs
   workflow_dispatch:
 

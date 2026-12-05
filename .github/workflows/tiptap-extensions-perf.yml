@@ -1,4 +1,4 @@
-name: editor-perf
+name: tiptap-extensions-perf
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ on:
       - packages/tiptap-extensions/**
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
-      - .github/workflows/editor-perf.yml
+      - .github/workflows/tiptap-extensions-perf.yml
       - .github/scripts/bench-summary.mjs
   workflow_dispatch:
 
