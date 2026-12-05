@@ -1,4 +1,4 @@
-name: editor-perf
+name: tiptap-extensions-perf
 
 on:
   pull_request:
@@ -6,14 +6,12 @@ on:
       - opened
       - synchronize
       - reopened
+    # Whole packages the tests load, so that the list holds as files move.
     paths:
       - packages/tiptap-extensions/**
-      - packages/viola/src/libs/editor.ts
-      - packages/viola/src/libs/editor-sync.ts
-      - packages/viola/src/libs/editor/**
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
-      - .github/workflows/editor-perf.yml
+      - .github/workflows/tiptap-extensions-perf.yml
       - .github/scripts/bench-summary.mjs
   workflow_dispatch:
 

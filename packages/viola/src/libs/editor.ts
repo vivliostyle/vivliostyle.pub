@@ -30,6 +30,7 @@ import { temmlTypesetter } from './editor/math-typesetter';
 import { createEditorMenuExtensions } from './editor/menu/extensions';
 import { YUndoCursorFix } from './editor/y-undo-cursor-fix';
 import { type EditorSyncContext, startEditorSync } from './editor-sync';
+import { whenIdle } from './idle';
 import type { SandboxFile } from './sandbox/file';
 
 export type { EditorSyncContext } from './editor-sync';
@@ -163,7 +164,8 @@ export async function setupEditor({
     : undefined;
 
   let failed = false;
-  const saveContent = debounce(
+  // Between keystrokes rather than in the middle of handling one.
+  const saveWhenIdle = whenIdle(
     (editor: Editor) => {
       let markdown: string;
       try {
@@ -188,9 +190,9 @@ export async function setupEditor({
       setMarkdownBaseline(editor, markdown);
       onSave({ markdown, summary: getEditorSummary(editor) });
     },
-    1000,
-    { trailing: true },
+    { timeout: 1000 },
   );
+  const saveContent = debounce(saveWhenIdle, 1000, { trailing: true });
 
   const extensions = [
     PubExtensions.configure({
@@ -241,6 +243,7 @@ export async function setupEditor({
   let syncProvider: SyncProvider | undefined;
   editor.on('destroy', () => {
     saveContent.cancel();
+    saveWhenIdle.cancel();
     syncProvider?.disconnect();
     persistence?.destroy();
     doc.destroy();

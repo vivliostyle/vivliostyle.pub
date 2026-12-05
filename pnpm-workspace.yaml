@@ -71,6 +71,7 @@ catalog:
   '@types/semver': 7.7.1
   '@valibot/to-json-schema': 1.7.0
   '@vitejs/plugin-react-swc': 4.3.1
+  '@vitest/browser-playwright': 4.1.9
   '@vitest/coverage-v8': 4.1.9
   '@vitest/ui': 4.1.9
   '@vivliostyle/cli': 11.5.0
@@ -102,6 +103,7 @@ catalog:
   outvariant: 1.4.3
   pathe: 2.0.3
   picomatch: 4.0.4
+  playwright: 1.65.2
   pnpm: 11.1.2
   postcss-variable-theming: 0.5.1
   react: 19.2.6
