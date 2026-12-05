@@ -11,5 +11,4 @@ export function looseLabel(text: string): string {
     .replace(/[\s>]+/g, '');
 }
 
-/** The label a definition opens with. */
 export const LABEL_RE = /^ {0,3}\[((?:[^\]\\]|\\.)+)\]:/;
