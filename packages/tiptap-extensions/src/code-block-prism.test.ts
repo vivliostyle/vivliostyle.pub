@@ -3,9 +3,13 @@ import { UndoRedo } from '@tiptap/extensions';
 import { undoDepth } from '@tiptap/pm/history';
 import type { DecorationSet } from '@tiptap/pm/view';
 import refractor from 'refractor';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { flattenRefractorNodes, resolveVfmLanguage } from './code-block-prism';
+import {
+  flattenRefractorNodes,
+  loadHighlightLanguages,
+  resolveVfmLanguage,
+} from './code-block-prism';
 import { getMarkdown, PubExtensions } from './index';
 
 describe('resolveVfmLanguage', () => {
@@ -76,6 +80,10 @@ describe('flattenRefractorNodes', () => {
 });
 
 let editor: Editor | undefined;
+
+beforeAll(async () => {
+  await loadHighlightLanguages();
+});
 
 afterEach(() => {
   editor?.destroy();

@@ -9,18 +9,11 @@ import {
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type React from 'react';
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   findSelectedCodeBlock,
-  listHighlightLanguages,
+  loadHighlightLanguages,
 } from '@v/tiptap-extensions';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../generated/paraglide/messages';
@@ -211,7 +204,21 @@ function LanguageField({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
-  const languages = useMemo(listHighlightLanguages, []);
+  const [languages, setLanguages] = useState<readonly string[]>([]);
+  useEffect(() => {
+    let mounted = true;
+    loadHighlightLanguages().then(
+      (loaded) => {
+        if (mounted) {
+          setLanguages(loaded);
+        }
+      },
+      (error: unknown) => console.error(error),
+    );
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [caret, setCaret] = useState(() => languageRange(value).to);
   const [listMode, setListMode] = useState<ListMode>('closed');
   const [activeIndex, setActiveIndex] = useState(-1);

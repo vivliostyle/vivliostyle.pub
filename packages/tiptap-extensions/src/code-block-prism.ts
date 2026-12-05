@@ -1,17 +1,18 @@
-import {
-  type Attribute,
-  Extension,
-  findChildren,
-  mergeAttributes,
-} from '@tiptap/core';
+import { type Attribute, Extension, mergeAttributes } from '@tiptap/core';
 import { CodeBlock } from '@tiptap/extension-code-block';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMSerializer, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { AttrStep } from '@tiptap/pm/transform';
+import {
+  Decoration,
+  DecorationSet,
+  type EditorView,
+  type NodeView,
+} from '@tiptap/pm/view';
 import { decodeString } from 'micromark-util-decode-string';
+import type refractorModule from 'refractor';
 import type { RefractorNode } from 'refractor';
-import refractor from 'refractor';
 
 import {
   formatAttributes,
@@ -51,9 +52,30 @@ export function findSelectedCodeBlock(
   return { pos: $from.before(), node: $from.parent };
 }
 
+type Refractor = typeof refractorModule;
+
+let refractor: Refractor | null = null;
+let loadingRefractor: Promise<Refractor> | null = null;
+
+// Registering every language takes refractor a long time, so it is loaded
+// once a code block with a language is to be highlighted.
+function loadRefractor(): Promise<Refractor> {
+  loadingRefractor ??= import('refractor').then(
+    (module) => {
+      refractor = module.default;
+      return refractor;
+    },
+    (error: unknown) => {
+      loadingRefractor = null;
+      throw error;
+    },
+  );
+  return loadingRefractor;
+}
+
 /** Language names and aliases the editor and VFM can highlight. */
-export function listHighlightLanguages(): string[] {
-  return [...refractor.listLanguages()].sort();
+export async function loadHighlightLanguages(): Promise<string[]> {
+  return [...(await loadRefractor()).listLanguages()].sort();
 }
 
 // A line break would end the fence line early and turn the rest of the info
@@ -475,73 +497,318 @@ export function flattenRefractorNodes(
   });
 }
 
-function buildDecorations(doc: ProseMirrorNode, nodeName: string) {
-  const decorations: Decoration[] = [];
-  for (const block of findChildren(
-    doc,
-    (node) => node.type.name === nodeName,
-  )) {
-    const language = resolveVfmLanguage(block.node.attrs.language);
-    if (!language || !refractor.registered(language)) {
-      continue;
-    }
-    let from = block.pos + 1;
-    for (const span of flattenRefractorNodes(
-      refractor.highlight(block.node.textContent, language),
-    )) {
-      const to = from + span.text.length;
-      if (span.classes.length > 0) {
-        decorations.push(
-          Decoration.inline(from, to, { class: span.classes.join(' ') }),
-        );
-      }
-      from = to;
-    }
-  }
-  return DecorationSet.create(doc, decorations);
+interface Token {
+  from: number;
+  to: number;
+  class: string;
 }
 
-function prismHighlightPlugin(nodeName: string) {
-  return new Plugin({
-    key: new PluginKey('prismHighlight'),
-    state: {
-      init: (_, { doc }) => buildDecorations(doc, nodeName),
-      apply: (tr, decorationSet, oldState) => {
-        if (!tr.docChanged) {
-          return decorationSet.map(tr.mapping, tr.doc);
+// A code block that does not change stays the same node object, in later
+// documents and in those Yjs builds anew, so its tokens are found once.
+const tokensOfBlock = new WeakMap<ProseMirrorNode, readonly Token[]>();
+
+const needsRefractor = (node: ProseMirrorNode) =>
+  !refractor && resolveVfmLanguage(node.attrs.language) !== null;
+
+/**
+ * The tokens of a code block, at offsets from the start of its content, or
+ * undefined until refractor is loaded.
+ */
+function highlightTokens(node: ProseMirrorNode): readonly Token[] | undefined {
+  let tokens = tokensOfBlock.get(node);
+  if (!tokens) {
+    if (needsRefractor(node)) {
+      return undefined;
+    }
+    const found: Token[] = [];
+    const language = resolveVfmLanguage(node.attrs.language);
+    if (language && refractor?.registered(language)) {
+      let from = 0;
+      for (const span of flattenRefractorNodes(
+        refractor.highlight(node.textContent, language),
+      )) {
+        const to = from + span.text.length;
+        if (span.classes.length > 0) {
+          found.push({ from, to, class: span.classes.join(' ') });
         }
-        const oldBlocks = findChildren(
-          oldState.doc,
-          (node) => node.type.name === nodeName,
-        );
-        const newBlocks = findChildren(
-          tr.doc,
-          (node) => node.type.name === nodeName,
-        );
-        // Range-intersection check (rather than selection heuristics) so that
-        // remote Yjs transactions also trigger re-highlighting.
-        let touchesBlock = newBlocks.length !== oldBlocks.length;
-        if (!touchesBlock) {
-          for (const step of tr.steps) {
-            step.getMap().forEach((fromA, toA) => {
-              touchesBlock ||= oldBlocks.some(
-                (block) =>
-                  fromA <= block.pos + block.node.nodeSize && toA >= block.pos,
-              );
-            });
-            if (touchesBlock) {
-              break;
+        from = to;
+      }
+    }
+    tokens = found;
+    tokensOfBlock.set(node, tokens);
+  }
+  return tokens;
+}
+
+/** Code blocks at these positions are to be highlighted. */
+interface HighlightRequest {
+  positions: readonly number[];
+}
+
+/** Highlights the code blocks anew, in place of what they had. */
+function highlightBlocks(
+  decorations: DecorationSet,
+  doc: ProseMirrorNode,
+  blocks: ReadonlyMap<number, ProseMirrorNode>,
+): DecorationSet {
+  if (blocks.size === 0) {
+    return decorations;
+  }
+  const stale: Decoration[] = [];
+  const added: Decoration[] = [];
+  for (const [pos, node] of blocks) {
+    stale.push(...decorations.find(pos + 1, pos + node.nodeSize - 1));
+    for (const token of highlightTokens(node) ?? []) {
+      added.push(
+        Decoration.inline(pos + 1 + token.from, pos + 1 + token.to, {
+          class: token.class,
+        }),
+      );
+    }
+  }
+  return decorations.remove(stale).add(doc, added);
+}
+
+/** The ranges of the transaction's document that its steps changed. */
+function changedRanges(tr: Transaction): { from: number; to: number }[] {
+  const ranges: { from: number; to: number }[] = [];
+  tr.steps.forEach((step, index) => {
+    const after = tr.mapping.slice(index + 1);
+    if (step instanceof AttrStep) {
+      const pos = after.map(step.pos, 1);
+      ranges.push({ from: pos, to: pos + 1 });
+      return;
+    }
+    step.getMap().forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+      ranges.push({ from: after.map(newStart, -1), to: after.map(newEnd, 1) });
+    });
+  });
+  return ranges;
+}
+
+function isHighlighted(
+  state: EditorState,
+  key: PluginKey<DecorationSet>,
+  pos: number,
+  node: ProseMirrorNode,
+): boolean {
+  const tokens = tokensOfBlock.get(node);
+  return (
+    tokens !== undefined &&
+    (tokens.length === 0 ||
+      (key.getState(state)?.find(pos + 1, pos + node.nodeSize - 1).length ??
+        0) > 0)
+  );
+}
+
+// Code blocks are highlighted ahead of being scrolled to, as far as half a
+// viewport, so that they are seldom seen without.
+const AHEAD = '50% 0px';
+
+/**
+ * Asks for the code blocks of a view to be highlighted as they come into
+ * view, and as they change while in view, in one transaction for those
+ * that do so together.
+ */
+class Highlighter {
+  private readonly observer: IntersectionObserver | null;
+  private readonly blocks = new Map<Element, CodeBlockView>();
+  private readonly requested = new Set<CodeBlockView>();
+
+  constructor(
+    private readonly view: EditorView,
+    private readonly key: PluginKey<DecorationSet>,
+  ) {
+    const Observer = view.dom.ownerDocument.defaultView?.IntersectionObserver;
+    // Scroll containers clip what the root margin alone reaches.
+    this.observer = Observer
+      ? new Observer(
+          (entries) => {
+            for (const entry of entries) {
+              this.blocks.get(entry.target)?.show(entry.isIntersecting);
             }
+          },
+          { rootMargin: AHEAD, scrollMargin: AHEAD },
+        )
+      : null;
+  }
+
+  observe(block: CodeBlockView): void {
+    this.blocks.set(block.dom, block);
+    if (this.observer) {
+      this.observer.observe(block.dom);
+    } else {
+      block.show(true);
+    }
+  }
+
+  unobserve(block: CodeBlockView): void {
+    this.blocks.delete(block.dom);
+    this.requested.delete(block);
+    this.observer?.unobserve(block.dom);
+  }
+
+  request(block: CodeBlockView): void {
+    if (this.requested.size === 0) {
+      // The view may be in the middle of an update, which cannot dispatch.
+      queueMicrotask(() => this.flush());
+    }
+    this.requested.add(block);
+  }
+
+  private flush(): void {
+    if (this.view.isDestroyed) {
+      this.requested.clear();
+      return;
+    }
+    if ([...this.requested].some((block) => needsRefractor(block.node))) {
+      loadRefractor().then(
+        () => this.flush(),
+        (error: unknown) => {
+          this.requested.clear();
+          console.error(error);
+        },
+      );
+      return;
+    }
+    const blocks = [...this.requested];
+    this.requested.clear();
+    const { state } = this.view;
+    const positions = blocks.flatMap((block) => {
+      const pos = block.getPos();
+      const node = pos === undefined ? null : state.doc.nodeAt(pos);
+      return pos !== undefined &&
+        node?.type === block.node.type &&
+        !isHighlighted(state, this.key, pos, node)
+        ? [pos]
+        : [];
+    });
+    if (positions.length > 0) {
+      this.view.dispatch(
+        state.tr.setMeta(this.key, { positions } satisfies HighlightRequest),
+      );
+    }
+  }
+}
+
+/** Renders a code block as its schema does, and highlights it once in view. */
+class CodeBlockView implements NodeView {
+  readonly dom: HTMLElement;
+  readonly contentDOM: HTMLElement | null;
+  private visible = false;
+
+  constructor(
+    public node: ProseMirrorNode,
+    view: EditorView,
+    readonly getPos: () => number | undefined,
+    private readonly highlighter: Highlighter,
+  ) {
+    const spec = node.type.spec.toDOM?.(node);
+    if (!spec) {
+      throw new Error(`${node.type.name} has no DOM`);
+    }
+    const rendered = DOMSerializer.renderSpec(view.dom.ownerDocument, spec);
+    this.dom = rendered.dom as HTMLElement;
+    this.contentDOM = (rendered.contentDOM as HTMLElement | undefined) ?? null;
+    this.highlighter.observe(this);
+  }
+
+  show(visible: boolean): void {
+    this.visible = visible;
+    if (visible) {
+      this.highlighter.request(this);
+    }
+  }
+
+  update(node: ProseMirrorNode): boolean {
+    if (!node.sameMarkup(this.node)) {
+      return false;
+    }
+    this.node = node;
+    if (this.visible) {
+      this.highlighter.request(this);
+    }
+    return true;
+  }
+
+  destroy(): void {
+    this.highlighter.unobserve(this);
+  }
+}
+
+/**
+ * Highlights a code block where it is in view, or where a change is inside
+ * it, but not where it is loaded or pasted: a long document has many more
+ * code blocks than are shown.
+ */
+function prismHighlightPlugin(nodeName: string) {
+  const key = new PluginKey<DecorationSet>('prismHighlight');
+  const highlighters = new WeakMap<EditorView, Highlighter>();
+  const highlighterOf = (view: EditorView) => {
+    let highlighter = highlighters.get(view);
+    if (!highlighter) {
+      highlighter = new Highlighter(view, key);
+      highlighters.set(view, highlighter);
+    }
+    return highlighter;
+  };
+
+  const blocksIn = (
+    doc: ProseMirrorNode,
+    from: number,
+    to: number,
+    found: Map<number, ProseMirrorNode>,
+  ) => {
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (node.type.name === nodeName) {
+        // A block wholly inside the change is new, unless it is one found
+        // before, as when Yjs puts back the blocks it did not change.
+        const inside = from <= pos && pos + node.nodeSize <= to;
+        if (!inside || tokensOfBlock.has(node)) {
+          found.set(pos, node);
+        }
+        return false;
+      }
+      return !node.isTextblock;
+    });
+  };
+
+  return new Plugin<DecorationSet>({
+    key,
+    state: {
+      init: (_, { doc }) => {
+        const blocks = new Map<number, ProseMirrorNode>();
+        blocksIn(doc, 0, doc.content.size, blocks);
+        return highlightBlocks(DecorationSet.empty, doc, blocks);
+      },
+      apply: (tr, decorations) => {
+        const blocks = new Map<number, ProseMirrorNode>();
+        if (tr.docChanged) {
+          for (const { from, to } of changedRanges(tr)) {
+            blocksIn(tr.doc, from, to, blocks);
           }
         }
-        return touchesBlock
-          ? buildDecorations(tr.doc, nodeName)
-          : decorationSet.map(tr.mapping, tr.doc);
+        const request: HighlightRequest | undefined = tr.getMeta(key);
+        for (const pos of request?.positions ?? []) {
+          const node = tr.doc.nodeAt(pos);
+          if (node?.type.name === nodeName) {
+            blocks.set(pos, node);
+          }
+        }
+        return highlightBlocks(
+          tr.docChanged ? decorations.map(tr.mapping, tr.doc) : decorations,
+          tr.doc,
+          blocks,
+        );
       },
     },
     props: {
       decorations(state) {
         return this.getState(state);
+      },
+      nodeViews: {
+        [nodeName]: (node, view, getPos) =>
+          new CodeBlockView(node, view, getPos, highlighterOf(view)),
       },
     },
   });
