@@ -2,7 +2,8 @@ name: font-catalog-update
 
 # Regenerates the snapshot of the Google Fonts catalog that the app serves as
 # a static asset, and opens a pull request when it changed. Requires the
-# repository secret GOOGLE_FONTS_API_KEY (Web Fonts Developer API key).
+# repository secret GOOGLE_FONTS_API_KEY (Web Fonts Developer API key), and a
+# GitHub App that may write contents and pull requests here.
 #
 # On a pull request that changes how the snapshot is made, it only checks that
 # the answer of the API still normalizes, and keeps the result as an artifact.
@@ -30,9 +31,17 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
+      # A pull request opened with GITHUB_TOKEN starts no workflow, so the
+      # checks that merging requires would never run on it
+      - uses: actions/create-github-app-token@df432ceedc7162793a195dd1713ff69aefc7379e # v2.0.6
+        id: app-token
+        with:
+          app-id: ${{ secrets.PUB_DEVOPS_GH_APP_ID }}
+          private-key: ${{ secrets.PUB_DEVOPS_GH_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: vivliostyle/vivliostyle.pub/.github/actions/setup@main
       - name: Regenerate the catalog
         run: pnpm --filter @v/viola fonts:update-catalog
@@ -46,20 +55,24 @@ jobs:
       - name: Open a pull request
         if: github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
         run: |
           if [ -z "$(git status --porcelain packages/viola/public/_font-catalogs)" ]; then
             echo "The catalog did not change."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "$(gh api "/users/${APP_SLUG}[bot]" --jq .id)+${APP_SLUG}[bot]@users.noreply.github.com"
+          # The checkout left the credentials of GITHUB_TOKEN, which git
+          # would send instead of the token in the URL
+          git config --unset-all http.https://github.com/.extraheader
           git switch -C "$BRANCH"
           git add packages/viola/public/_font-catalogs
           git commit -m "chore(viola): update the font catalog"
           # The branch is rebuilt from main on every run, so an open pull
           # request of an earlier run takes the new snapshot
-          git push --force origin "$BRANCH"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "$BRANCH"
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
             gh pr create --head "$BRANCH" --base main \
               --title "chore(viola): update the font catalog" \
