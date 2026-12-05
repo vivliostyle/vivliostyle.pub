@@ -2,6 +2,8 @@
 import 'fake-indexeddb/auto';
 
 import type { Editor } from '@tiptap/core';
+import * as encoding from 'lib0/encoding';
+import { digest as sha256 } from 'lib0/hash/sha256';
 import { openDB } from 'lib0/indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IndexeddbPersistence } from 'y-indexeddb';
@@ -236,6 +238,33 @@ describe('saving the document when it is opened', () => {
     await open(FILE);
     await close();
     await storeInIndexedDB((persistence) => persistence.del('saved-state'));
+    await open(FILE);
+    await waitForSave();
+    expect(saved).toEqual([FILE]);
+    await close();
+    await open(FILE);
+    await waitForSave();
+    expect(saved).toEqual([FILE]);
+  });
+
+  it('saves once a document restored with a record of an earlier format', async () => {
+    await open(FILE);
+    await close();
+    // As the first format recorded the state the file was written from: a
+    // hash of the file, then the snapshot.
+    await storeInIndexedDB((persistence, doc) => {
+      const encoder = encoding.createEncoder();
+      encoding.writeVarUint(encoder, 1);
+      encoding.writeVarUint8Array(
+        encoder,
+        sha256(new TextEncoder().encode(FILE)),
+      );
+      encoding.writeVarUint8Array(encoder, Y.encodeSnapshot(Y.snapshot(doc)));
+      return persistence.set(
+        'saved-state',
+        encoding.toUint8Array(encoder).buffer,
+      );
+    });
     await open(FILE);
     await waitForSave();
     expect(saved).toEqual([FILE]);

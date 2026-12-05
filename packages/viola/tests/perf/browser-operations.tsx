@@ -4,12 +4,17 @@ import { createRoot } from 'react-dom/client';
 import { userEvent } from 'vitest/browser';
 
 import {
+  AFTER_DOT,
   editPoint,
   keystroke,
   load,
   pasteContent,
   pasteHtml,
   save,
+  saveAfterDot,
+  saveTrailingSpace,
+  TRAILING_SPACE,
+  type TypedBeforeSave,
   typedText,
 } from '@v/tiptap-extensions/testdata/complexity/operations';
 import type {
@@ -219,6 +224,39 @@ const browserSave: Operation = {
   },
 };
 
+function browserSavingAfterTyping(
+  name: string,
+  { saved, typed }: TypedBeforeSave,
+): Operation {
+  return {
+    name,
+    open: ({ markdown }): Session => {
+      let opened: OpenEditor | null = null;
+      let saving: Promise<string> | null = null;
+      return {
+        async prepare() {
+          opened?.close();
+          opened = await openEditor(markdown);
+          await placeCaret(opened.editor);
+          if (saved) {
+            const savedFirst = opened.nextSave();
+            await typeKeys(saved);
+            await savedFirst;
+          }
+          await typeKeys(typed);
+          saving = opened.nextSave();
+        },
+        async run() {
+          await saving;
+        },
+        close() {
+          opened?.close();
+        },
+      };
+    },
+  };
+}
+
 const browserPaste: Operation = {
   name: 'Pasting',
   open: async ({ markdown, edit }): Promise<Session> => {
@@ -270,6 +308,23 @@ export const browserOperations = new Map<Operation, BrowserOperation>([
   ],
   // The save runs a second after the paste, so its next paint is that wait.
   [save, { operation: browserSave, metrics: ['longestTask', 'longTasks'] }],
+  [
+    saveTrailingSpace,
+    {
+      operation: browserSavingAfterTyping(
+        saveTrailingSpace.name,
+        TRAILING_SPACE,
+      ),
+      metrics: ['longestTask', 'longTasks'],
+    },
+  ],
+  [
+    saveAfterDot,
+    {
+      operation: browserSavingAfterTyping(saveAfterDot.name, AFTER_DOT),
+      metrics: ['longestTask', 'longTasks'],
+    },
+  ],
   // The paste comes in a task after the key press's, and so outside the
   // interaction Event Timing gives the key press.
   [

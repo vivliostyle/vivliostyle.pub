@@ -6,6 +6,7 @@ import {
   inlinePieces,
   type SourceSegment,
 } from './inline-reuse';
+import { LABEL_RE, looseLabel } from './labels';
 import { keyOf, matchSequences } from './match';
 import {
   type ChildrenOptions,
@@ -101,6 +102,50 @@ function labelKey(label: string): string {
 
 type Definitions = ReadonlyMap<string, { url: string; title: string | null }>;
 
+const LABELS_RE = new RegExp(LABEL_RE.source, 'gm');
+
+/**
+ * Top-level blocks of link reference definitions. A block read back on its
+ * own is read with those whose labels it may use, and only those: the others
+ * cannot change its reading, and a long document has many.
+ */
+class DefinitionBlocks {
+  private readonly labels: readonly string[][];
+  private readonly read = new Map<string, ProseMirrorNode[] | null>();
+
+  constructor(
+    private readonly texts: readonly string[],
+    private readonly parse: (text: string) => ProseMirrorNode[] | null,
+  ) {
+    this.labels = texts.map((text) =>
+      Array.from(text.matchAll(LABELS_RE), (match) => looseLabel(match[1])),
+    );
+  }
+
+  /**
+   * The blocks `markdown` may use, as text and as the nodes they read as,
+   * or `null` when it may use none.
+   */
+  usedBy(
+    markdown: string,
+  ): { text: string; blocks: ProseMirrorNode[] | null } | null {
+    const loose = looseLabel(markdown);
+    const used = this.texts.filter((_, index) =>
+      this.labels[index].some((label) => loose.includes(label)),
+    );
+    if (used.length === 0) {
+      return null;
+    }
+    const text = used.join('\n\n');
+    let blocks = this.read.get(text);
+    if (blocks === undefined) {
+      blocks = this.parse(text);
+      this.read.set(text, blocks);
+    }
+    return { text, blocks };
+  }
+}
+
 function readDefinitions(texts: readonly string[]): Definitions {
   const definitions = new Map<string, { url: string; title: string | null }>();
   for (const text of texts) {
@@ -129,10 +174,10 @@ export interface WriteBodyOptions {
    */
   check: ((body: string, layout: BodyLayout) => ReadonlySet<number>) | null;
   /**
-   * The text of the link reference definitions among the top-level blocks
-   * of the whole document, when `doc` is only a part of it.
+   * The texts of the top-level blocks of link reference definitions of the
+   * whole document, when `doc` is only a part of it.
    */
-  definitions?: string | null;
+  definitions?: readonly string[];
 }
 
 export type WriteStrategy = 'reused' | 'repaired' | 'generated';
@@ -358,15 +403,18 @@ export class MarkdownWriter {
       throw new MarkdownWriteError('', unwritable);
     }
     const { check } = options;
-    const text =
-      options.definitions === undefined
-        ? this.definitionsOf(doc)
-        : options.definitions;
-    this.definitions = text === null ? null : this.parsedDefinitions(text);
+    const texts = options.definitions ?? this.definitionsOf(doc);
+    this.definitions = new DefinitionBlocks(texts, (text) => {
+      try {
+        return childrenOf(this.parser.parseBody(text).doc);
+      } catch {
+        return null;
+      }
+    });
     let references: Definitions | undefined;
     this.references = (label) => {
       references ??= readDefinitions([
-        ...(text === null ? [] : [text]),
+        ...texts,
         ...(base?.detached?.values() ?? []),
       ]);
       return references.get(labelKey(label));
@@ -592,12 +640,9 @@ export class MarkdownWriter {
     label: string,
   ) => { url: string; title: string | null } | undefined = () => undefined;
   /** The document's link reference definitions, which any block can use. */
-  private definitions: {
-    text: string;
-    blocks: () => ProseMirrorNode[] | null;
-  } | null = null;
+  private definitions = new DefinitionBlocks([], () => null);
 
-  private definitionsOf(doc: ProseMirrorNode): string | null {
+  private definitionsOf(doc: ProseMirrorNode): string[] {
     const texts: string[] = [];
     doc.forEach((child) => {
       if (
@@ -607,7 +652,7 @@ export class MarkdownWriter {
         texts.push(child.textContent);
       }
     });
-    return texts.length === 0 ? null : texts.join('\n\n');
+    return texts;
   }
 
   /** Whether the node is a top-level block read as link reference definitions. */
@@ -618,33 +663,13 @@ export class MarkdownWriter {
     );
   }
 
-  // Only reading a block back on its own needs them as nodes.
-  private parsedDefinitions(text: string): {
-    text: string;
-    blocks: () => ProseMirrorNode[] | null;
-  } {
-    let blocks: ProseMirrorNode[] | null | undefined;
-    return {
-      text,
-      blocks: () => {
-        if (blocks === undefined) {
-          try {
-            blocks = childrenOf(this.parser.parseBody(text).doc);
-          } catch {
-            blocks = null;
-          }
-        }
-        return blocks;
-      },
-    };
-  }
-
   private readsAlone(markdown: string, node: ProseMirrorNode): boolean {
     try {
       // Definitions elsewhere in the document can make text a link.
-      const blocks = this.definitions?.blocks();
+      const used = this.definitions.usedBy(markdown);
+      const blocks = used?.blocks;
       const read = this.parser.parseBody(
-        blocks ? `${markdown}\n\n${this.definitions?.text}` : markdown,
+        blocks ? `${markdown}\n\n${used.text}` : markdown,
       ).doc;
       return (
         this.difference(
