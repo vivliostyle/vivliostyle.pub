@@ -13,6 +13,7 @@
     "paraglide": "paraglide-js compile --project project.inlang --outdir src/generated/paraglide --strategy cookie preferredLanguage baseLocale --emit-ts-declarations",
     "i18n:translate": "inlang machine translate --project project.inlang",
     "i18n:validate": "inlang validate --project project.inlang",
+    "fonts:update-catalog": "node scripts/update-font-catalog.ts",
     "typecheck": "pnpm paraglide && tsc -b"
   },
   "devDependencies": {
