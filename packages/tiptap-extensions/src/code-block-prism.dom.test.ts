@@ -89,7 +89,7 @@ class DeferredHighlighter implements CodeHighlighter {
   }
 
   async listLanguages(): Promise<string[]> {
-    return ['js', 'javascript'];
+    return ['javascript', 'js'];
   }
 
   /** Answers the requests made so far, or as many of them as given. */
@@ -225,6 +225,26 @@ describe('code block highlighting', () => {
     );
   });
 
+  it('highlights a code block whose view is made anew while its tokens are found', async () => {
+    const editor = mount();
+    loadMarkdown(editor, markdown);
+    const [first] = codeBlockElements(editor);
+    FakeIntersectionObserver.show([first]);
+    await settle();
+    expect(highlighter.pending).toHaveLength(1);
+
+    editor.chain().setTextSelection(2).wrapIn('blockquote').run();
+    const [moved] = codeBlockElements(editor);
+    expect(moved).not.toBe(first);
+    FakeIntersectionObserver.show([moved]);
+    await settle();
+    expect(highlighter.pending).toHaveLength(1);
+
+    await highlighter.answer();
+    expect(highlighted(editor)[0]).toContain('const');
+    expect(moved.querySelector('.token.keyword')?.textContent).toBe('const');
+  });
+
   it('highlights a code block that changes out of view when it comes into view', async () => {
     const editor = mount();
     loadMarkdown(editor, markdown);
@@ -318,8 +338,8 @@ describe('code block highlighting', () => {
   it('lists the languages of the highlighter it is given', async () => {
     const editor = mount();
     expect(await highlightLanguages(editor.state)).toEqual([
-      'js',
       'javascript',
+      'js',
     ]);
   });
 });

@@ -563,7 +563,10 @@ class Highlighter {
   private readonly observer: IntersectionObserver | null;
   private readonly blocks = new Map<Element, CodeBlockView>();
   private readonly requested = new Set<CodeBlockView>();
-  private readonly finding = new WeakSet<ProseMirrorNode>();
+  // The views waiting for the tokens of a node, while they are being found.
+  // A view replaced meanwhile by one showing the same node, as when the block
+  // is moved, joins the wait instead of asking again.
+  private readonly waiting = new WeakMap<ProseMirrorNode, Set<CodeBlockView>>();
 
   constructor(
     private readonly view: EditorView,
@@ -636,22 +639,32 @@ class Highlighter {
 
   private findTokens(node: ProseMirrorNode, block: CodeBlockView): void {
     const language = resolveVfmLanguage(node.attrs.language);
-    if (language === null || this.finding.has(node)) {
+    if (language === null) {
       return;
     }
-    this.finding.add(node);
-    codeHighlighterOf(this.view.state)
-      .highlight(node.textContent, language)
+    const waiting = this.waiting.get(node);
+    if (waiting) {
+      waiting.add(block);
+      return;
+    }
+    this.waiting.set(node, new Set([block]));
+    const highlighter = codeHighlighterOf(this.view.state);
+    // A highlighter that throws, as when its worker cannot start, must not
+    // leave the node waiting.
+    Promise.resolve()
+      .then(() => highlighter.highlight(node.textContent, language))
       .then(
         (tokens) => {
           tokensOfBlock.set(node, tokens);
-          if (this.blocks.get(block.dom) === block) {
-            this.request(block);
+          for (const block of this.waiting.get(node) ?? []) {
+            if (this.blocks.get(block.dom) === block) {
+              this.request(block);
+            }
           }
         },
         (error: unknown) => console.error(error),
       )
-      .finally(() => this.finding.delete(node));
+      .finally(() => this.waiting.delete(node));
   }
 }
 
