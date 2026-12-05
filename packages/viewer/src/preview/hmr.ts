@@ -1,7 +1,7 @@
 import type { HotPayload } from 'vite/types/hmrPayload.d.ts';
 
 // The in-worker Vite server of `@v/cli-bundle` posts its HMR payloads here.
-const hmrChannelName = 'worker:vite-hmr';
+const hmrChannelName = '@v:cli-bundle:vite-hmr';
 
 /**
  * Calls `onFullReload` with the changed path on every `full-reload` payload:

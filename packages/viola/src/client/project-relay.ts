@@ -77,7 +77,7 @@ async function serveProjectResource(
 // without the project instantly wins the race with a 404. Here tabs stay
 // silent unless they own the requested project.
 export function startProjectRelay(): () => void {
-  const channel = new BroadcastChannel('host:project');
+  const channel = new BroadcastChannel('@v:viola:project');
   channel.addEventListener('message', async (event: MessageEvent) => {
     const data = event.data as Partial<ProjectServeRequest> | undefined;
     if (data?.type !== 'vs:project-serve' || !data.id || !data.url) {

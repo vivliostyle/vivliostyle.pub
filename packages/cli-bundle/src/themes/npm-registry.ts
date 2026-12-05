@@ -41,7 +41,7 @@ const parseSpecifier = (specifier: string) => {
 };
 
 const themeRegistry = Comlink.wrap<typeof ThemeRegistry>(
-  new BroadcastChannel('worker:theme-registry'),
+  new BroadcastChannel('@v:viola:theme-registry'),
 );
 
 export default class NpmRegistry {

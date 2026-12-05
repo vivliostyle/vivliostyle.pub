@@ -93,8 +93,8 @@ Four coordinated browser contexts (cross-origin isolation matters):
 
 Communication is layered:
 
-- **Comlink over BroadcastChannel** (`worker:cli`, `host:project`, `worker:theme-registry`). The iframe relays Comlink messages between the host's BroadcastChannel and a MessageChannel that bridges to the worker (see `packages/viola/src/iframe.ts`).
-- **The in-worker Vite's HMR payloads** go to a BroadcastChannel on the sandbox origin (`worker:vite-hmr`) instead of a WebSocket; the preview stage subscribes to it and reloads in place. No Vite client runs anywhere.
+- **Comlink over BroadcastChannel** (`@v:viola:cli`, `@v:viola:project`, `@v:viola:theme-registry`). The iframe relays Comlink messages between the host's BroadcastChannel and a MessageChannel that bridges to the worker (see `packages/viola/src/iframe.ts`).
+- **The in-worker Vite's HMR payloads** go to a BroadcastChannel on the sandbox origin (`@v:cli-bundle:vite-hmr`) instead of a WebSocket; the preview stage subscribes to it and reloads in place. No Vite client runs anywhere.
 - **The preview stage is driven through Comlink over a `MessagePort`** that its embedder transfers to it; the stage and the extension view embedding it are on different origins, so everything goes through that controller.
 - **Service workers** intercept `/vivliostyle/...` requests and leave the app's static assets (`/_cli/`, `/_viewer/`) to the network:
   - Host SW (`sw-host.ts`) relays them over the project channel to the host tab that owns the project (the print tab addresses it as `/vivliostyle/p/<projectId>/...`), which serves them through `cli.serve()`.
@@ -115,7 +115,7 @@ All responses set COEP `require-corp` + COOP `same-origin` + CORP `cross-origin`
     - State that one feature owns for the page's lifetime stays in that feature's own module. A proxy under `libs/` still must not import `stores/`.
     - State tied to one mounted pane that must start fresh on every mount is a bunshi molecule scoped to the pane.
   - `templates/basic/`, `templates/minimal/` — project starter templates packed into `.tar.gz` on the fly by the `serveTemplates` Vite plugin and extracted into memfs via `setupTemplate`.
-  - `src/client/` — service worker entry (`sw.ts` branches on hostname to call `setupSwHost` or `setupSwIframe`), the CLI worker entry (`cli-worker.ts`), and the host page's end of the `host:project` relay that the host SW forwards to.
+  - `src/client/` — service worker entry (`sw.ts` branches on hostname to call `setupSwHost` or `setupSwIframe`), the CLI worker entry (`cli-worker.ts`), and the host page's end of the `@v:viola:project` relay that the host SW forwards to.
 
 - **`packages/cli-bundle/`** (`@v/cli-bundle`) — the browserified Vivliostyle CLI worker. Build is **Rolldown directly** (not Vite), config in `rolldown.config.ts`. Emits three outputs:
   1. `dist/index.js` — the worker bundle (ESM, ~5 MB).
@@ -170,6 +170,7 @@ Tests (`src/index.test.ts`) validate the build artifact, not behavior: they pars
 ## Conventions
 
 - **Comments explain *why*, not *what*.** Don't write comments that paraphrase the code below them — well-named identifiers already convey the *what*. Reserve comments for behaviour that is counter-intuitive from the code alone: a hidden invariant, a workaround for a specific upstream bug, a non-obvious ordering constraint, a deliberate departure from a sibling code path. A *why* comment is only warranted when the reasoning isn't already evident from the code — when the *why* is obvious from the construct itself (e.g. a `Suspense` boundary placed around a lazy component), drop the comment too. If removing a comment would not leave a future reader confused, don't write it. Avoid restating the surrounding diff or task ("added for X flow", "used by Y caller") — that context belongs in the commit message / PR description and rots quickly. Look at `packages/cli-bundle/rolldown.config.ts` for the intended density.
+- **Worker and channel names** are `@v:{package}:{name}`, so DevTools tells whose they are: the `name` of a `Worker` takes the package that starts it, and a `BroadcastChannel` the package that exposes an API on it or posts events to it, not the one that calls or listens (e.g. a worker `@v/viola` starts is `@v:viola:…`).
 - **Biome** (`biome.json`) is the only formatter/linter. Single quotes, semicolons, 2-space indent. Import order is enforced: URLs → protocol packages → third-party packages → blank line → `@v/*` and relative imports.
 - **pnpm catalog**: dependency versions are pinned in `pnpm-workspace.yaml`'s `catalog:` section, and packages reference them with `"catalog:"`. When upgrading a dep, edit the catalog (not the individual `package.json`).
 - **Patches**: `patches/buffer@6.0.3.patch` is applied via `patchedDependencies` in `pnpm-workspace.yaml` (moved there from `package.json#pnpm.patchedDependencies` in pnpm 11). The `allowBuilds` key in the same file controls which packages may run install scripts.
