@@ -16,9 +16,6 @@ import {
   type WriteStrategy,
 } from './write';
 
-/** How far the blocks kept around a change may reach to a blank line. */
-const MAX_KEPT = 8;
-
 const BLANK_LINE_RE = /\n[ \t]*\n/;
 
 /** The part written cannot be shown to read right without the rest. */
@@ -144,9 +141,6 @@ function surround(
     (start === change.from ||
       !BLANK_LINE_RE.test(snapshot.separator(start - 1)))
   ) {
-    if (change.from - start >= MAX_KEPT) {
-      return null;
-    }
     start--;
     do {
       docStart--;
@@ -159,9 +153,6 @@ function surround(
     end < blocks.length &&
     (end === change.to || !BLANK_LINE_RE.test(snapshot.separator(end - 1)))
   ) {
-    if (end - change.to >= MAX_KEPT) {
-      return null;
-    }
     while (!pairing.same(docEnd, end)) {
       docEnd++;
     }

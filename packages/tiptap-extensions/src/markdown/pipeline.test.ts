@@ -255,6 +255,20 @@ describe('saving a long document', () => {
     );
   });
 
+  it('reads back only the blocks around an edit among blocks without blank lines', () => {
+    const chain = Array.from(
+      { length: 20 },
+      (_, i) => `\`\`\`\ncode ${i}\n\`\`\`\ntext ${i}`,
+    ).join('\n');
+    const markdown = `${filler(0, 200)}\n\n${chain}\n\n${filler(200, 200)}\n`;
+    const editor = load(markdown);
+    appendTo(editor, 'text 10', ' more');
+    expect(saveCounting(editor)).toBeLessThan(markdown.length / 4);
+    expect(editor.storage.pubMarkdown.baseline).toBe(
+      markdown.replace('text 10', 'text 10 more'),
+    );
+  });
+
   it.each([
     ['a top-level definition', '[a]: https://example.com'],
     ['a definition in a list', '- [a]: https://example.com'],
