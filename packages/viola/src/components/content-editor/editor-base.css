@@ -5,8 +5,8 @@
 
 .editor-root {
   /* A size container sized by a chain of percentage heights makes Chrome lay
-     out every block of the document again on each edit; one placed by inset
-     does not, and the content still overflows into the scroller. */
+     out every block again on each edit. Placed by inset in the positioned
+     shadow host instead, the content still overflows into the scroller. */
   position: absolute;
   inset: 0;
   container-type: size;
