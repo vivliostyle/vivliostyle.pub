@@ -214,14 +214,14 @@ async function init() {
   await setupWorker({
     initWorker: () =>
       new Worker(new URL('./client/cli-worker.js', import.meta.url), {
-        name: 'worker:cli',
+        name: '@v:viola:cli',
         type: 'module',
       }),
     initCallback: () => {
-      setupChannel('worker:cli');
+      setupChannel('@v:cli');
     },
   });
-  setupChannel('worker:theme-registry');
+  setupChannel('@v:theme-registry');
 }
 
 if (location.pathname.startsWith('/extension')) {

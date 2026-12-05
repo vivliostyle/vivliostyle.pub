@@ -35,7 +35,7 @@ export function setupSwIframe() {
   });
 }
 
-const channel = new BroadcastChannel('worker:cli');
+const channel = new BroadcastChannel('@v:cli');
 const cli = Comlink.wrap<typeof import('@v/cli-bundle')>(channel);
 
 async function handleNavigate(event: FetchEvent) {
