@@ -1,19 +1,10 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import { digest as sha256 } from 'lib0/hash/sha256';
 import type { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 
 const SAVED_STATE_KEY = 'saved-state';
-const FORMAT_VERSION = 1;
-
-function digest(markdown: string): Uint8Array {
-  return sha256(new TextEncoder().encode(markdown));
-}
-
-function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((byte, i) => byte === b[i]);
-}
+const FORMAT_VERSION = 2;
 
 /**
  * Which state of the document the file was last written from, kept on this
@@ -29,7 +20,9 @@ export function createSavedState(
     record(markdown: string) {
       const encoder = encoding.createEncoder();
       encoding.writeVarUint(encoder, FORMAT_VERSION);
-      encoding.writeVarUint8Array(encoder, digest(markdown));
+      // The text itself rather than a hash of it: hashing in JavaScript
+      // holds the main thread for as long as the file is, on every save.
+      encoding.writeVarString(encoder, markdown);
       // The delete set is part of it: deleting text does not advance the
       // state vector.
       encoding.writeVarUint8Array(encoder, Y.encodeSnapshot(Y.snapshot(doc)));
@@ -57,7 +50,7 @@ export function createSavedState(
           return false;
         }
         return (
-          equalBytes(decoding.readVarUint8Array(decoder), digest(markdown)) &&
+          decoding.readVarString(decoder) === markdown &&
           Y.equalSnapshots(
             Y.decodeSnapshot(decoding.readVarUint8Array(decoder)),
             Y.snapshot(doc),
