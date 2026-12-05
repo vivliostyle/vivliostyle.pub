@@ -7,10 +7,8 @@ import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 
 import type { ProjectId } from '../stores/proxies/project';
-import { type EditorSyncContext, setupEditor } from './editor';
+import { type EditorSyncContext, SAVE_DELAY, setupEditor } from './editor';
 import type { SandboxFile } from './sandbox/file';
-
-const SAVE_DELAY = 1000;
 
 // IndexedDB and hashing settle on real time; only the save's debounce is
 // faked.

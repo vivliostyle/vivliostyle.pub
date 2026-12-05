@@ -41,6 +41,8 @@ const MARKDOWN_META = 'markdown';
 const NOTATIONS_KEY = 'notations';
 const FRONTMATTER_KEY = 'frontmatter';
 
+export const SAVE_DELAY = 1000;
+
 function editorPersistenceKey(projectId: ProjectId, filename: string): string {
   return `viola:editor:${projectId}:${filename}`;
 }
@@ -195,7 +197,7 @@ export async function setupEditor({
       onSave({ markdown, summary: getEditorSummary(editor) });
       savedState?.record(markdown);
     },
-    1000,
+    SAVE_DELAY,
     { trailing: true },
   );
 
