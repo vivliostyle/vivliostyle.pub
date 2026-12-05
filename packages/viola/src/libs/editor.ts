@@ -12,6 +12,7 @@ import * as Y from 'yjs';
 
 import type { SyncProvider } from '@v/sync-client';
 import {
+  CodeHighlighting,
   currentNotations,
   type DocumentRecord,
   getMarkdown,
@@ -23,6 +24,7 @@ import {
 } from '@v/tiptap-extensions';
 import type { ProjectId } from '../stores/proxies/project';
 import { debounce } from './debounce';
+import { workerHighlighter } from './editor/code-highlighter';
 import { createSandboxImageSaver } from './editor/image-saver';
 import { insertExistingAsset } from './editor/insert-asset';
 import { insertImageFiles } from './editor/insert-image';
@@ -233,6 +235,7 @@ export async function setupEditor({
       },
     }),
     MathTypesetting.configure({ typesetter: temmlTypesetter }),
+    CodeHighlighting.configure({ highlighter: workerHighlighter }),
     Placeholder.configure({
       placeholder: 'Start typing...',
     }),

@@ -1,15 +1,9 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { UndoRedo } from '@tiptap/extensions';
 import { undoDepth } from '@tiptap/pm/history';
-import type { DecorationSet } from '@tiptap/pm/view';
-import refractor from 'refractor';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  flattenRefractorNodes,
-  loadHighlightLanguages,
-  resolveVfmLanguage,
-} from './code-block-prism';
+import { resolveVfmLanguage } from './code-block-prism';
 import { getMarkdown, PubExtensions } from './index';
 
 describe('resolveVfmLanguage', () => {
@@ -49,41 +43,7 @@ describe('resolveVfmLanguage', () => {
   });
 });
 
-describe('flattenRefractorNodes', () => {
-  it('produces spans matching refractor token classes', () => {
-    const source = 'const answer = 42;';
-    const spans = flattenRefractorNodes(refractor.highlight(source, 'js'));
-
-    expect(spans.map((span) => span.text).join('')).toBe(source);
-    expect(spans).toContainEqual({
-      text: 'const',
-      classes: ['token', 'keyword'],
-    });
-    expect(spans).toContainEqual({
-      text: '42',
-      classes: ['token', 'number'],
-    });
-  });
-
-  it('merges ancestor classes of nested tokens', () => {
-    const spans = flattenRefractorNodes(
-      refractor.highlight(`\`a\${b}\``, 'js'),
-    );
-    const interpolation = spans.find((span) => span.text === 'b');
-
-    expect(interpolation?.classes).toEqual([
-      'token',
-      'template-string',
-      'interpolation',
-    ]);
-  });
-});
-
 let editor: Editor | undefined;
-
-beforeAll(async () => {
-  await loadHighlightLanguages();
-});
 
 afterEach(() => {
   editor?.destroy();
@@ -102,8 +62,8 @@ function createEditor(content: JSONContent[], caret: number): Editor {
     extensions: [PubExtensions.configure({}), UndoRedo],
     content: { type: 'doc', content },
   });
-  // A headless editor's state has no plugins, so undo history and
-  // highlighting have to be installed by hand.
+  // A headless editor's state has no plugins, so undo history has to be
+  // installed by hand.
   editor.view.updateState(
     editor.state.reconfigure({ plugins: editor.extensionManager.plugins }),
   );
@@ -115,36 +75,20 @@ function language(editor: Editor): unknown {
   return editor.state.doc.firstChild?.attrs.language;
 }
 
-function highlightedTexts(editor: Editor): string[] {
-  const plugin = editor.state.plugins.find((p) =>
-    (p as unknown as { key: string }).key.startsWith('prismHighlight'),
-  );
-  const decorations: DecorationSet | undefined = plugin?.getState(editor.state);
-  if (!decorations) {
-    throw new Error('prismHighlight is not installed');
-  }
-  return decorations
-    .find()
-    .map((d) => editor.state.doc.textBetween(d.from, d.to));
-}
-
 describe('setCodeBlockInfo', () => {
   it('replaces the info string in one undoable step', () => {
     const editor = createEditor([codeBlock({ language: 'text' })], 5);
-    expect(highlightedTexts(editor)).toEqual([]);
 
     expect(editor.commands.setCodeBlockInfo('js  title="a b"')).toBe(true);
 
     expect(language(editor)).toBe('js  title="a b"');
     expect(editor.state.doc.textContent).toBe(code);
     expect(editor.state.selection.from).toBe(5);
-    expect(highlightedTexts(editor)).toContain('const');
     expect(getMarkdown(editor)).toBe(`\`\`\`js  title="a b"\n${code}\n\`\`\``);
     expect(undoDepth(editor.state)).toBe(1);
 
     editor.commands.undo();
     expect(language(editor)).toBe('text');
-    expect(highlightedTexts(editor)).toEqual([]);
   });
 
   it('keeps the info string on one line', () => {

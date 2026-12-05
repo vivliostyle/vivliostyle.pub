@@ -34,11 +34,18 @@ export {
   codeBlockCaption,
   findSelectedCodeBlock,
   joinCodeBlockInfo,
-  loadHighlightLanguages,
   resolveVfmLanguage,
   splitCodeBlockInfo,
   withCodeBlockCaption,
 } from './code-block-prism';
+export {
+  type CodeHighlighter,
+  CodeHighlighting,
+  type CodeHighlightingOptions,
+  type HighlightToken,
+  highlightLanguages,
+  inProcessHighlighter,
+} from './code-highlighter';
 export {
   type AssetDragPayload,
   CUSTOM_DRAG_MIME_NAME,
