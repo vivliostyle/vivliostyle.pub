@@ -47,7 +47,7 @@ function LoadingIcon({ className, ...props }: React.ComponentProps<'span'>) {
 function Content(_: ThemePaneProperty) {
   const { projectId } = useSnapshot($project).valueOrThrow();
   // The pane survives navigating to another project's theme route, and the
-  // editor state it seeded from the previous project must not carry over.
+  // package name typed for the previous project must not carry over.
   return <ProjectThemeContent key={projectId} />;
 }
 
@@ -64,7 +64,7 @@ function ProjectThemeContent() {
     if (installedTheme && !(installedTheme.packageName in officialThemes)) {
       setPackageNameInput(installedTheme.packageName);
     }
-  });
+  }, [installedTheme]);
 
   return (
     <div className="grid gap-4">
