@@ -5,7 +5,6 @@ import { keystroke, load, pasteContent, save } from './operations';
 
 const MAPPED_TOP_LEVEL =
   'every decoration on a top-level node, such as the id of each heading, is mapped through every change';
-const READ_BACK = 'the read-back check parses the whole document again';
 const PASTE_REBUILDS =
   'pasted headings, footnotes, list items and code blocks make their plugins decorate the whole document anew';
 
@@ -48,15 +47,6 @@ export const declarations: (ComplexityDeclaration & {
     operation: save,
     axis: documentLength,
     order: 'O(1)',
-    fails: {
-      parsedCharacters: { now: 'O(n)', reason: READ_BACK },
-      visitedNodes: {
-        now: 'O(n)',
-        reason:
-          'writing and checking go through every top-level block, also those that did not change',
-      },
-      time: { now: 'O(n)', reason: READ_BACK },
-    },
   },
   { operation: save, axis: editSize, order: 'O(n)' },
   { operation: save, axis: headingCount, order: 'O(1)' },

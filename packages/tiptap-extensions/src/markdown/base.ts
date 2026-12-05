@@ -43,7 +43,7 @@ export interface BaseDocument extends BaseContent {
   detached?: ReadonlyMap<number, string>;
 }
 
-function baseNodeOf(
+export function baseNodeOf(
   parsed: ParsedBody,
   node: ProseMirrorNode,
 ): BaseNode | null {
