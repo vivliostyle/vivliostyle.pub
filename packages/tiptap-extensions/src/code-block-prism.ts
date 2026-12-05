@@ -540,8 +540,6 @@ function highlightTokens(node: ProseMirrorNode): readonly Token[] | undefined {
   return tokens;
 }
 
-const highlightKey = new PluginKey<DecorationSet>('prismHighlight');
-
 /** Code blocks at these positions are to be highlighted. */
 interface HighlightRequest {
   positions: readonly number[];
@@ -590,6 +588,7 @@ function changedRanges(tr: Transaction): { from: number; to: number }[] {
 
 function isHighlighted(
   state: EditorState,
+  key: PluginKey<DecorationSet>,
   pos: number,
   node: ProseMirrorNode,
 ): boolean {
@@ -597,8 +596,8 @@ function isHighlighted(
   return (
     tokens !== undefined &&
     (tokens.length === 0 ||
-      (highlightKey.getState(state)?.find(pos + 1, pos + node.nodeSize - 1)
-        .length ?? 0) > 0)
+      (key.getState(state)?.find(pos + 1, pos + node.nodeSize - 1).length ??
+        0) > 0)
   );
 }
 
@@ -616,7 +615,10 @@ class Highlighter {
   private readonly blocks = new Map<Element, CodeBlockView>();
   private readonly requested = new Set<CodeBlockView>();
 
-  constructor(private readonly view: EditorView) {
+  constructor(
+    private readonly view: EditorView,
+    private readonly key: PluginKey<DecorationSet>,
+  ) {
     const Observer = view.dom.ownerDocument.defaultView?.IntersectionObserver;
     // Scroll containers clip what the root margin alone reaches.
     this.observer = Observer
@@ -662,7 +664,10 @@ class Highlighter {
     if ([...this.requested].some((block) => needsRefractor(block.node))) {
       loadRefractor().then(
         () => this.flush(),
-        () => this.requested.clear(),
+        (error: unknown) => {
+          this.requested.clear();
+          console.error(error);
+        },
       );
       return;
     }
@@ -674,29 +679,16 @@ class Highlighter {
       const node = pos === undefined ? null : state.doc.nodeAt(pos);
       return pos !== undefined &&
         node?.type === block.node.type &&
-        !isHighlighted(state, pos, node)
+        !isHighlighted(state, this.key, pos, node)
         ? [pos]
         : [];
     });
     if (positions.length > 0) {
       this.view.dispatch(
-        state.tr
-          .setMeta(highlightKey, { positions } satisfies HighlightRequest)
-          .setMeta('addToHistory', false),
+        state.tr.setMeta(this.key, { positions } satisfies HighlightRequest),
       );
     }
   }
-}
-
-const highlighters = new WeakMap<EditorView, Highlighter>();
-
-function highlighterOf(view: EditorView): Highlighter {
-  let highlighter = highlighters.get(view);
-  if (!highlighter) {
-    highlighter = new Highlighter(view);
-    highlighters.set(view, highlighter);
-  }
-  return highlighter;
 }
 
 /** Renders a code block as its schema does, and highlights it once in view. */
@@ -704,12 +696,12 @@ class CodeBlockView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement | null;
   private visible = false;
-  private readonly highlighter: Highlighter;
 
   constructor(
     public node: ProseMirrorNode,
     view: EditorView,
     readonly getPos: () => number | undefined,
+    private readonly highlighter: Highlighter,
   ) {
     const spec = node.type.spec.toDOM?.(node);
     if (!spec) {
@@ -718,7 +710,6 @@ class CodeBlockView implements NodeView {
     const rendered = DOMSerializer.renderSpec(view.dom.ownerDocument, spec);
     this.dom = rendered.dom as HTMLElement;
     this.contentDOM = (rendered.contentDOM as HTMLElement | undefined) ?? null;
-    this.highlighter = highlighterOf(view);
     this.highlighter.observe(this);
   }
 
@@ -751,6 +742,17 @@ class CodeBlockView implements NodeView {
  * code blocks than are shown.
  */
 function prismHighlightPlugin(nodeName: string) {
+  const key = new PluginKey<DecorationSet>('prismHighlight');
+  const highlighters = new WeakMap<EditorView, Highlighter>();
+  const highlighterOf = (view: EditorView) => {
+    let highlighter = highlighters.get(view);
+    if (!highlighter) {
+      highlighter = new Highlighter(view, key);
+      highlighters.set(view, highlighter);
+    }
+    return highlighter;
+  };
+
   const blocksIn = (
     doc: ProseMirrorNode,
     from: number,
@@ -772,7 +774,7 @@ function prismHighlightPlugin(nodeName: string) {
   };
 
   return new Plugin<DecorationSet>({
-    key: highlightKey,
+    key,
     state: {
       init: (_, { doc }) => {
         const blocks = new Map<number, ProseMirrorNode>();
@@ -786,7 +788,7 @@ function prismHighlightPlugin(nodeName: string) {
             blocksIn(tr.doc, from, to, blocks);
           }
         }
-        const request: HighlightRequest | undefined = tr.getMeta(highlightKey);
+        const request: HighlightRequest | undefined = tr.getMeta(key);
         for (const pos of request?.positions ?? []) {
           const node = tr.doc.nodeAt(pos);
           if (node?.type.name === nodeName) {
@@ -806,7 +808,7 @@ function prismHighlightPlugin(nodeName: string) {
       },
       nodeViews: {
         [nodeName]: (node, view, getPos) =>
-          new CodeBlockView(node, view, getPos),
+          new CodeBlockView(node, view, getPos, highlighterOf(view)),
       },
     },
   });

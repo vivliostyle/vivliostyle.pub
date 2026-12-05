@@ -213,7 +213,7 @@ function LanguageField({
           setLanguages(loaded);
         }
       },
-      () => {},
+      (error: unknown) => console.error(error),
     );
     return () => {
       mounted = false;

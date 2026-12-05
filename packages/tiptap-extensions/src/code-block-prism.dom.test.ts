@@ -3,6 +3,7 @@
 import { Editor } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import type { DecorationSet } from '@tiptap/pm/view';
+import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import {
   afterEach,
   beforeAll,
@@ -230,6 +231,21 @@ describe('code block highlighting', () => {
     expect(highlighted(local)[0]).toEqual(
       expect.arrayContaining(['var', 'const']),
     );
+  });
+
+  it('leaves what Yjs undoes together as it was', async () => {
+    const editor = mount(new Y.Doc());
+    loadMarkdown(editor, markdown);
+    yUndoPluginKey.getState(editor.state)?.undoManager.stopCapturing();
+    const end = editor.state.doc.child(0).nodeSize + 8;
+
+    editor.commands.insertContentAt(end, 'x');
+    FakeIntersectionObserver.show(codeBlockElements(editor));
+    await flush();
+    expect(highlighted(editor)[0]).toContain('const');
+    editor.commands.insertContentAt(end + 1, 'y');
+    editor.commands.undo();
+    expect(editor.state.doc.child(1).textContent).toBe('between');
   });
 });
 
