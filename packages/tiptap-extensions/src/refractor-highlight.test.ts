@@ -94,19 +94,18 @@ const SAMPLE = [
 ].join('\n');
 
 describe('highlighting as VFM does', () => {
-  it('finds the tokens VFM renders, in every language', () => {
+  it('reads the tokens VFM renders', () => {
     expect(vfmTokens(SAMPLE, 'js')).toContainEqual({
       from: 0,
       to: 5,
       class: 'token keyword',
     });
-    const differ = listLanguages().filter((language) => {
-      const ours = highlightTokens(SAMPLE, language);
-      return (
-        JSON.stringify(ours) !== JSON.stringify(vfmTokens(SAMPLE, language))
-      );
-    });
-    expect(differ).toEqual([]);
+  });
+
+  it.each(listLanguages())('finds the tokens VFM renders in %s', (language) => {
+    expect(highlightTokens(SAMPLE, language)).toEqual(
+      vfmTokens(SAMPLE, language),
+    );
   });
 
   it('finds no tokens in a language it does not know, as VFM', () => {
