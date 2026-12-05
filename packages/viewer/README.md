@@ -11,7 +11,7 @@ The stage takes its input from search parameters:
 
 `src` must be on the stage's own origin, since the publication's scripts run in the stage window. The other parameters are initial values. Documents without an `@page` size are laid out on A4.
 
-In the preview, the stage lays the publication out once per load, then presents the pages in its own view modes, scale and paging without making core lay out again. It reloads in place on every `full-reload` that the in-worker Vite posts to the `@v:cli-bundle:vite-hmr` BroadcastChannel. The embedder drives it through Comlink: once the frame has loaded, it posts `{ command: 'viewer-stage-bind' }` to the frame window with a `MessagePort`, on which the stage exposes a `StageController`. That contract is the package's only export, `@v/viewer/protocol`.
+In the preview, the stage lays the publication out once per load, then presents the pages in its own view modes, scale and paging without making core lay out again. It reloads in place on every `full-reload` that the in-worker Vite posts to the `@v:vite-hmr` BroadcastChannel. The embedder drives it through Comlink: once the frame has loaded, it posts `{ command: 'viewer-stage-bind' }` to the frame window with a `MessagePort`, on which the stage exposes a `StageController`. That contract is the package's only export, `@v/viewer/protocol`.
 
 With `print=true` the stage is a top-level tab instead: it lays the publication out, opens the print dialog once every page is laid out, then closes itself. All of the stage's own CSS sits under `@media screen`, so in print only core's rules apply to the pages.
 

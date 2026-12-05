@@ -32,7 +32,7 @@ export function setupSwHost() {
   });
 }
 
-const channel = new BroadcastChannel('@v:viola:project');
+const channel = new BroadcastChannel('@v:project');
 const pending = new Map<
   string,
   (result: ConstructorParameters<typeof Response>) => void

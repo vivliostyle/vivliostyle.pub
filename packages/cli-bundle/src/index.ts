@@ -36,7 +36,7 @@ const commonHeaders = {
 
 // Read by the preview stage (`@v/viewer`), which reloads in place; no Vite
 // client ever connects to this server.
-const hmrChannel = new BroadcastChannel('@v:cli-bundle:vite-hmr');
+const hmrChannel = new BroadcastChannel('@v:vite-hmr');
 function sendHotPayload(payload: HotPayload) {
   hmrChannel.postMessage(payload);
 }

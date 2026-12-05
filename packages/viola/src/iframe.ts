@@ -218,10 +218,10 @@ async function init() {
         type: 'module',
       }),
     initCallback: () => {
-      setupChannel('@v:viola:cli');
+      setupChannel('@v:cli');
     },
   });
-  setupChannel('@v:viola:theme-registry');
+  setupChannel('@v:theme-registry');
 }
 
 if (location.pathname.startsWith('/extension')) {

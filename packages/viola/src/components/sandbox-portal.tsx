@@ -36,14 +36,14 @@ function IframeSandbox({ projectId }: { projectId: ProjectId }) {
       if (event.source !== iframe.contentWindow) return;
       if (event.data?.command !== 'bind') return;
       const [messagePort] = event.ports;
-      if (event.data.channel === '@v:viola:cli') {
+      if (event.data.channel === '@v:cli') {
         const cli = Comlink.wrap<typeof import('@v/cli-bundle')>(messagePort);
         if (import.meta.env.DEV && window.__debug.cli) {
           window.__debug.cli[projectId] = cli;
         }
         cliWorkerResolver.resolve(cli);
         cliResolved = true;
-      } else if (event.data.channel === '@v:viola:theme-registry') {
+      } else if (event.data.channel === '@v:theme-registry') {
         const themeRegistry = await import('@v/theme-registry');
         if (import.meta.env.DEV) {
           window.__debug.themeRegistry = themeRegistry;
