@@ -21,6 +21,7 @@ import { Route as mainLayoutProjectsProjectIdIndexRouteImport } from './routes/(
 import { Route as mainLayoutProjectsProjectIdThemeRouteImport } from './routes/(main)/_layout/projects/$projectId/theme'
 import { Route as mainLayoutProjectsProjectIdPreviewRouteImport } from './routes/(main)/_layout/projects/$projectId/preview'
 import { Route as mainLayoutProjectsProjectIdMediaRouteImport } from './routes/(main)/_layout/projects/$projectId/media'
+import { Route as mainLayoutProjectsProjectIdCustomCssRouteImport } from './routes/(main)/_layout/projects/$projectId/custom-css'
 import { Route as mainLayoutProjectsProjectIdBibliographyRouteImport } from './routes/(main)/_layout/projects/$projectId/bibliography'
 import { Route as mainLayoutProjectsProjectIdEditSplatRouteImport } from './routes/(main)/_layout/projects/$projectId/edit/$'
 
@@ -89,6 +90,12 @@ const mainLayoutProjectsProjectIdMediaRoute =
     path: '/projects/$projectId/media',
     getParentRoute: () => mainLayoutRoute,
   } as any)
+const mainLayoutProjectsProjectIdCustomCssRoute =
+  mainLayoutProjectsProjectIdCustomCssRouteImport.update({
+    id: '/projects/$projectId/custom-css',
+    path: '/projects/$projectId/custom-css',
+    getParentRoute: () => mainLayoutRoute,
+  } as any)
 const mainLayoutProjectsProjectIdBibliographyRoute =
   mainLayoutProjectsProjectIdBibliographyRouteImport.update({
     id: '/projects/$projectId/bibliography',
@@ -111,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/debug/indexeddb-persistence/': typeof DebugIndexeddbPersistenceIndexRoute
   '/extension/$': typeof mainLayoutExtensionSplatRoute
   '/projects/$projectId/bibliography': typeof mainLayoutProjectsProjectIdBibliographyRoute
+  '/projects/$projectId/custom-css': typeof mainLayoutProjectsProjectIdCustomCssRoute
   '/projects/$projectId/media': typeof mainLayoutProjectsProjectIdMediaRoute
   '/projects/$projectId/preview': typeof mainLayoutProjectsProjectIdPreviewRoute
   '/projects/$projectId/theme': typeof mainLayoutProjectsProjectIdThemeRoute
@@ -126,6 +134,7 @@ export interface FileRoutesByTo {
   '/debug/indexeddb-persistence': typeof DebugIndexeddbPersistenceIndexRoute
   '/extension/$': typeof mainLayoutExtensionSplatRoute
   '/projects/$projectId/bibliography': typeof mainLayoutProjectsProjectIdBibliographyRoute
+  '/projects/$projectId/custom-css': typeof mainLayoutProjectsProjectIdCustomCssRoute
   '/projects/$projectId/media': typeof mainLayoutProjectsProjectIdMediaRoute
   '/projects/$projectId/preview': typeof mainLayoutProjectsProjectIdPreviewRoute
   '/projects/$projectId/theme': typeof mainLayoutProjectsProjectIdThemeRoute
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/debug/indexeddb-persistence/': typeof DebugIndexeddbPersistenceIndexRoute
   '/(main)/_layout/extension/$': typeof mainLayoutExtensionSplatRoute
   '/(main)/_layout/projects/$projectId/bibliography': typeof mainLayoutProjectsProjectIdBibliographyRoute
+  '/(main)/_layout/projects/$projectId/custom-css': typeof mainLayoutProjectsProjectIdCustomCssRoute
   '/(main)/_layout/projects/$projectId/media': typeof mainLayoutProjectsProjectIdMediaRoute
   '/(main)/_layout/projects/$projectId/preview': typeof mainLayoutProjectsProjectIdPreviewRoute
   '/(main)/_layout/projects/$projectId/theme': typeof mainLayoutProjectsProjectIdThemeRoute
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/debug/indexeddb-persistence/'
     | '/extension/$'
     | '/projects/$projectId/bibliography'
+    | '/projects/$projectId/custom-css'
     | '/projects/$projectId/media'
     | '/projects/$projectId/preview'
     | '/projects/$projectId/theme'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/debug/indexeddb-persistence'
     | '/extension/$'
     | '/projects/$projectId/bibliography'
+    | '/projects/$projectId/custom-css'
     | '/projects/$projectId/media'
     | '/projects/$projectId/preview'
     | '/projects/$projectId/theme'
@@ -191,6 +203,7 @@ export interface FileRouteTypes {
     | '/debug/indexeddb-persistence/'
     | '/(main)/_layout/extension/$'
     | '/(main)/_layout/projects/$projectId/bibliography'
+    | '/(main)/_layout/projects/$projectId/custom-css'
     | '/(main)/_layout/projects/$projectId/media'
     | '/(main)/_layout/projects/$projectId/preview'
     | '/(main)/_layout/projects/$projectId/theme'
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mainLayoutProjectsProjectIdMediaRouteImport
       parentRoute: typeof mainLayoutRoute
     }
+    '/(main)/_layout/projects/$projectId/custom-css': {
+      id: '/(main)/_layout/projects/$projectId/custom-css'
+      path: '/projects/$projectId/custom-css'
+      fullPath: '/projects/$projectId/custom-css'
+      preLoaderRoute: typeof mainLayoutProjectsProjectIdCustomCssRouteImport
+      parentRoute: typeof mainLayoutRoute
+    }
     '/(main)/_layout/projects/$projectId/bibliography': {
       id: '/(main)/_layout/projects/$projectId/bibliography'
       path: '/projects/$projectId/bibliography'
@@ -314,6 +334,7 @@ interface mainLayoutRouteChildren {
   mainLayoutIndexRoute: typeof mainLayoutIndexRoute
   mainLayoutExtensionSplatRoute: typeof mainLayoutExtensionSplatRoute
   mainLayoutProjectsProjectIdBibliographyRoute: typeof mainLayoutProjectsProjectIdBibliographyRoute
+  mainLayoutProjectsProjectIdCustomCssRoute: typeof mainLayoutProjectsProjectIdCustomCssRoute
   mainLayoutProjectsProjectIdMediaRoute: typeof mainLayoutProjectsProjectIdMediaRoute
   mainLayoutProjectsProjectIdPreviewRoute: typeof mainLayoutProjectsProjectIdPreviewRoute
   mainLayoutProjectsProjectIdThemeRoute: typeof mainLayoutProjectsProjectIdThemeRoute
@@ -328,6 +349,8 @@ const mainLayoutRouteChildren: mainLayoutRouteChildren = {
   mainLayoutExtensionSplatRoute: mainLayoutExtensionSplatRoute,
   mainLayoutProjectsProjectIdBibliographyRoute:
     mainLayoutProjectsProjectIdBibliographyRoute,
+  mainLayoutProjectsProjectIdCustomCssRoute:
+    mainLayoutProjectsProjectIdCustomCssRoute,
   mainLayoutProjectsProjectIdMediaRoute: mainLayoutProjectsProjectIdMediaRoute,
   mainLayoutProjectsProjectIdPreviewRoute:
     mainLayoutProjectsProjectIdPreviewRoute,
