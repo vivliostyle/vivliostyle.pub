@@ -24,14 +24,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Every commit on main is measured.
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  # A commit on main has a group of its own, as a group keeps only one run
+  # pending and cancels the others, so that every commit is measured.
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     permissions:
       contents: read
       pull-requests: write
@@ -40,7 +41,10 @@ jobs:
       - name: Install Chromium
         working-directory: packages/viola
         run: pnpm exec playwright install --with-deps --only-shell chromium
+      # Below the job's, so that the summary and the comment still say what
+      # failed when retries pile up.
       - name: Measure in the browser
+        timeout-minutes: 40
         working-directory: packages/viola
         run: >-
           pnpm test:perf --reporter=default --reporter=json

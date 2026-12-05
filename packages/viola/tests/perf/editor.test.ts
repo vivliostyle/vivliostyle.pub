@@ -51,6 +51,9 @@ for (const declaration of declarations) {
     task,
     annotate,
   }) => {
+    // A retry keeps the meta of the attempt before, which an attempt that
+    // fails before measuring would otherwise report as its own.
+    delete task.meta.browserComplexity;
     const fails: ComplexityDeclaration['fails'] = declaration.fails;
     for (const [name, { checked }] of Object.entries(BROWSER_METRICS)) {
       const measures = browser.metrics.some((metric) => metric === name);

@@ -1,7 +1,7 @@
 // Writes the complexity the editor shows in the browser, from the JSON report
 // of `vitest run` on the browser perf tests, as a markdown table. Given a
 // second path, it also writes there a comment for the pull request if a test
-// failed, and sets the step's `failed` output.
+// failed or there is no report, and sets the step's `failed` output.
 import {
   appendFileSync,
   existsSync,
@@ -13,10 +13,35 @@ const [reportPath, commentPath] = process.argv.slice(2);
 
 const title = '## Editor in the browser';
 
+/** Writes the comment unless `failures` is empty, and the step's output. */
+function finish(lead, failures) {
+  if (commentPath && failures.length > 0) {
+    const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
+    const run = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
+    writeFileSync(
+      commentPath,
+      [title, '', `${lead} See [the run](${run}).`, '', ...failures, ''].join(
+        '\n',
+      ),
+    );
+  }
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `failed=${failures.length > 0}\n`,
+    );
+  }
+}
+
 if (!reportPath || !existsSync(reportPath)) {
   console.log(
     [title, '', 'The browser perf tests wrote no report.'].join('\n'),
   );
+  // The job fails then, and a comment left by an earlier run would not be
+  // about this one.
+  finish('The browser perf tests wrote no report.', [
+    '- The tests did not finish, or did not start.',
+  ]);
   process.exit(0);
 }
 
@@ -105,27 +130,19 @@ const failures = failed.flatMap((test) => {
   const message = (test.failureMessages.at(-1) ?? '').split('\n')[0];
   return [`- ${test.fullName}: ${message}`];
 });
+// A file that fails to load has no tests to list.
+for (const file of report.testResults) {
+  if (file.status === 'failed' && file.message) {
+    failures.push(`- ${file.name}: ${file.message.split('\n')[0]}`);
+  }
+}
 if (failures.length > 0) {
   lines.push('', 'These failed:', '', ...failures);
 }
 
 console.log(lines.join('\n'));
 
-if (commentPath && failures.length > 0) {
-  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
-  const run = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
-  writeFileSync(
-    commentPath,
-    [
-      title,
-      '',
-      `The complexity the editor shows in Chromium no longer matches its declarations, after measuring again on failure. The [job’s summary](${run}) has every slope.`,
-      '',
-      ...failures,
-      '',
-    ].join('\n'),
-  );
-}
-if (process.env.GITHUB_OUTPUT) {
-  appendFileSync(process.env.GITHUB_OUTPUT, `failed=${failures.length > 0}\n`);
-}
+finish(
+  'The complexity the editor shows in Chromium no longer matches its declarations, after measuring again on failure. The job’s summary has every slope.',
+  failures,
+);
