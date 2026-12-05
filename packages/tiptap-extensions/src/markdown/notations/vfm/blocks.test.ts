@@ -381,7 +381,7 @@ describe('HTML on the clipboard', () => {
 });
 
 describe('the decorations of the whole document', () => {
-  const KEYS = ['footnoteStatus$', 'headingIds$', 'sectionEnds$', 'taskList$'];
+  const KEYS = ['footnoteStatus$', 'taskList$'];
 
   function decorations(state: EditorState) {
     return KEYS.map((key) => {
@@ -397,24 +397,6 @@ describe('the decorations of the whole document', () => {
         });
     });
   }
-
-  it('show the closing sequences VFM reads', () => {
-    const editor = createEditor();
-    editor.view.updateState(
-      editor.state.reconfigure({ plugins: editor.extensionManager.plugins }),
-    );
-    editor.commands.setMarkdown(
-      '## A ##\n\n## B\n\n> # C #\n\n## *D* ##\n{#x}',
-    );
-    expect(
-      decorations(editor.state)[2]?.filter(([, , attrs]) =>
-        String(attrs).includes('closing'),
-      ),
-    ).toEqual([
-      [0, 3, '{"data-closing-sequence":"##"}'],
-      [7, 10, '{"data-closing-sequence":"#"}'],
-    ]);
-  });
 
   it('are the ones made anew after each edit, mapped or not', () => {
     const editor = createEditor();

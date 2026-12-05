@@ -7,6 +7,10 @@ import {
 import { type EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+import {
+  type DomAttributes,
+  nodeAttributesPlugin,
+} from '../../../node-attributes';
 import { touchesNodes } from '../../changes';
 import { hasDocumentNotation } from '../../extension';
 import {
@@ -82,10 +86,8 @@ function findItem(
 
 const taskListKey = new PluginKey<DecorationSet>('taskList');
 
-const LIST_NODES = new Set(['bulletList', 'orderedList', 'listItem']);
-
-function isListNode(node: ProseMirrorNode): boolean {
-  return LIST_NODES.has(node.type.name);
+function isListItem(node: ProseMirrorNode): boolean {
+  return node.type.name === 'listItem';
 }
 
 function checkbox(checked: boolean) {
@@ -117,23 +119,11 @@ function checkbox(checked: boolean) {
 }
 
 // The checkbox is a widget in the item's first paragraph, where VFM puts it
-// in a loose list, and the list's class depends on its items.
+// in a loose list.
 function taskDecorations(doc: ProseMirrorNode): DecorationSet {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === 'bulletList' || node.type.name === 'orderedList') {
-      let tasks = false;
-      node.forEach((item) => {
-        tasks ||= item.attrs.checked != null;
-      });
-      if (tasks) {
-        decorations.push(
-          Decoration.node(pos, pos + node.nodeSize, {
-            class: 'contains-task-list',
-          }),
-        );
-      }
-    } else if (node.type.name === 'listItem' && node.attrs.checked != null) {
+    if (node.type.name === 'listItem' && node.attrs.checked != null) {
       const checked = Boolean(node.attrs.checked);
       decorations.push(
         Decoration.widget(pos + 2, checkbox(checked), {
@@ -147,6 +137,16 @@ function taskDecorations(doc: ProseMirrorNode): DecorationSet {
     return !node.isTextblock;
   });
   return DecorationSet.create(doc, decorations);
+}
+
+// The class of a list depends on its items, which the schema cannot render
+// it from.
+function taskListClass(list: ProseMirrorNode): DomAttributes | null {
+  let tasks = false;
+  list.forEach((item) => {
+    tasks ||= item.attrs.checked != null;
+  });
+  return tasks ? { class: 'contains-task-list' } : null;
 }
 
 const TaskList = Extension.create({
@@ -282,12 +282,19 @@ const TaskList = Extension.create({
           apply: (tr, set) =>
             !tr.docChanged
               ? set
-              : touchesNodes(tr, isListNode)
+              : touchesNodes(tr, isListItem)
                 ? taskDecorations(tr.doc)
                 : set.map(tr.mapping, tr.doc),
         },
         props: {
           decorations: (state) => taskListKey.getState(state),
+        },
+      }),
+      nodeAttributesPlugin({
+        key: new PluginKey('taskLists'),
+        nodeAttributes: {
+          bulletList: taskListClass,
+          orderedList: taskListClass,
         },
       }),
     ];

@@ -8,7 +8,7 @@
  */
 
 /** In the size `n` along the declaration's axis. */
-export type Order = 'O(1)' | 'O(n)';
+export type Order = 'O(1)' | 'O(n)' | 'O(n²)';
 
 /**
  * The largest slope an order allows. A constant leaves room for the cost of
@@ -18,6 +18,7 @@ export type Order = 'O(1)' | 'O(n)';
 export const DEFAULT_MAX_SLOPES: Readonly<Record<Order, number>> = {
   'O(1)': 0.3,
   'O(n)': 1.3,
+  'O(n²)': 2.3,
 };
 
 export const DEFAULT_SCALES: readonly number[] = [1, 2, 4, 8, 16, 32];
