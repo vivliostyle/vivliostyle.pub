@@ -1,8 +1,8 @@
+import * as v from 'valibot';
 import { expect, test } from 'vitest';
 
 import {
   type FontCatalog,
-  isFontCatalog,
   loadFontCatalog,
   serializeFontCatalog,
 } from './catalog';
@@ -114,7 +114,7 @@ test.each([
     },
   ],
 ])('refuses %s', (_, malformed) => {
-  expect(() => normalizeGoogleFonts(malformed)).toThrow(/Google Fonts/);
+  expect(() => normalizeGoogleFonts(malformed)).toThrow(v.ValiError);
 });
 
 test('serializes one family per line and reads back the same', () => {
@@ -132,11 +132,8 @@ test('loads a catalog and refuses a malformed one', async () => {
   );
   await expect(
     loadFontCatalog('/c.json', answer({ provider: 'google' })),
-  ).rejects.toThrow(/malformed/);
+  ).rejects.toThrow(v.ValiError);
   await expect(loadFontCatalog('/c.json', answer({}, 404))).rejects.toThrow(
     /404/,
-  );
-  expect(isFontCatalog({ ...catalog, families: [{ family: 'A' }] })).toBe(
-    false,
   );
 });
