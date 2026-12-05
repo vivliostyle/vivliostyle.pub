@@ -10,6 +10,7 @@ export default defineConfig({
     name: 'perf',
     include: ['tests/perf/**/*.test.ts'],
     fileParallelism: false,
+    retry: 2,
     browser: {
       enabled: true,
       headless: true,

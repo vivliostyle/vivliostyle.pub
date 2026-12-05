@@ -7,6 +7,11 @@ const SEARCHED_CHILDREN =
   'to find the decorations of each top-level node it renders, the view goes through the top-level nodes with decorations in them, such as inline boundaries, highlighted code and footnote numbers, from the first';
 const PASTE_REBUILDS =
   'pasted footnotes and list items make their plugins decorate the whole document anew, and pasted headings make the ids of all headings anew';
+const TOP_LEVEL_WALKS = 'Yjs and the view go through every top-level node';
+const PASTE_TIME = `${PASTE_REBUILDS}, and ${TOP_LEVEL_WALKS}`;
+
+/** The times `@v/viola` checks the declarations by in the browser. */
+type BrowserTime = 'nextPaint' | 'longestTask';
 
 /**
  * How the work of each operation may grow along each axis. A size of the
@@ -14,7 +19,7 @@ const PASTE_REBUILDS =
  * and for saving after a paste.
  */
 export const declarations: (ComplexityDeclaration & {
-  fails?: Partial<Record<keyof WorkCounts | 'time', Failure>>;
+  fails?: Partial<Record<keyof WorkCounts | 'time' | BrowserTime, Failure>>;
 })[] = [
   {
     operation: load,
@@ -29,10 +34,8 @@ export const declarations: (ComplexityDeclaration & {
     order: 'O(1)',
     fails: {
       searchedChildren: { now: 'O(n²)', reason: SEARCHED_CHILDREN },
-      time: {
-        now: 'O(n)',
-        reason: 'Yjs and the view go through every top-level node',
-      },
+      time: { now: 'O(n)', reason: TOP_LEVEL_WALKS },
+      nextPaint: { now: 'O(n)', reason: TOP_LEVEL_WALKS },
     },
   },
   { operation: keystroke, axis: editSize, order: 'O(n)' },
@@ -57,10 +60,8 @@ export const declarations: (ComplexityDeclaration & {
           'a pasted footnote renumbers the footnotes after it, so the view renders the paragraphs that have them anew',
       },
       searchedChildren: { now: 'O(n²)', reason: SEARCHED_CHILDREN },
-      time: {
-        now: 'O(n)',
-        reason: `${PASTE_REBUILDS}, and Yjs and the view go through every top-level node`,
-      },
+      time: { now: 'O(n)', reason: PASTE_TIME },
+      nextPaint: { now: 'O(n)', reason: PASTE_TIME },
     },
   },
   { operation: pasteContent, axis: editSize, order: 'O(n)' },

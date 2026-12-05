@@ -14,27 +14,29 @@ export const BROWSER_METRICS = {
    * keys, and keys pressed with them for a command, are not counted. In
    * microseconds.
    */
-  nextPaint: { unit: 'µs', fitted: true },
+  nextPaint: { unit: 'µs', fitted: true, checked: true },
   /**
    * The duration Event Timing gives each interaction of the run, from the
    * key press to the next paint. It reports none shorter than 16 ms, so
    * such an interaction counts as 16 ms, and the metric grows only once
-   * interactions take longer than a frame. In milliseconds.
+   * interactions take longer than a frame. In milliseconds. Its slope is not
+   * checked: below a frame it counts the key presses, not the work, and
+   * above it moves in steps of a frame.
    */
-  eventTiming: { unit: 'ms', fitted: true },
+  eventTiming: { unit: 'ms', fitted: true, checked: false },
   /**
    * The longest time the main thread did not get to a task posted every few
    * milliseconds: the longest task or frame of the run, at any length. Only
    * for runs without key presses, since after input the browser holds such
    * tasks back until the next frame. In microseconds.
    */
-  longestTask: { unit: 'µs', fitted: true },
+  longestTask: { unit: 'µs', fitted: true, checked: true },
   /**
    * The total duration of the tasks of 50 ms or more that the Long Tasks API
    * reports. Most sizes have none, so no slope is fitted to it. In
    * milliseconds.
    */
-  longTasks: { unit: 'ms', fitted: false },
+  longTasks: { unit: 'ms', fitted: false, checked: false },
 } as const;
 
 export type BrowserMetric = keyof typeof BROWSER_METRICS;
