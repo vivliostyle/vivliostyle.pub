@@ -20,14 +20,20 @@ export interface SplitSource {
   original: string;
 }
 
+/** Whether a body, put after no frontmatter, would be read as having some. */
+export function opensFrontmatter(body: string): boolean {
+  return FRONTMATTER_RE.test(body);
+}
+
 /** Splits markdown into frontmatter and body, with line endings as `\n`. */
 export function splitSource(markdown: string): SplitSource {
   const bom = markdown.startsWith(BOM);
   const text = bom ? markdown.slice(1) : markdown;
-  const crlf = text.match(/\r\n/g)?.length ?? 0;
-  const lf = text.match(/\n/g)?.length ?? 0;
+  const cr = text.includes('\r');
+  const crlf = cr ? (text.match(/\r\n/g)?.length ?? 0) : 0;
+  const lf = crlf > 0 ? (text.match(/\n/g)?.length ?? 0) : 0;
   const eol = crlf > 0 && crlf * 2 >= lf ? '\r\n' : '\n';
-  const normalized = text.replace(/\r\n?/g, '\n');
+  const normalized = cr ? text.replace(/\r\n?/g, '\n') : text;
   const frontmatter = normalized.match(FRONTMATTER_RE)?.[0] ?? '';
   return {
     frontmatter,
@@ -47,11 +53,11 @@ export function joinSource(
   body: string,
 ): string {
   const markdown = frontmatter + body;
-  const lines = markdown.split('\n');
   let joined: string;
   if (!original.includes('\r')) {
-    joined = eol === '\n' ? markdown : lines.join(eol);
+    joined = eol === '\n' ? markdown : markdown.split('\n').join(eol);
   } else {
+    const lines = markdown.split('\n');
     const originalLines = [...original.matchAll(/([^\r\n]*)(\r\n|\n|\r|$)/g)]
       .filter((match) => match[0] !== '' || match.index < original.length)
       .map((match) => ({ text: match[1], ending: match[2] }));

@@ -128,6 +128,11 @@ export interface WriteBodyOptions {
    * only the blocks written anew are checked, one by one.
    */
   check: ((body: string, layout: BodyLayout) => ReadonlySet<number>) | null;
+  /**
+   * The text of the link reference definitions among the top-level blocks
+   * of the whole document, when `doc` is only a part of it.
+   */
+  definitions?: string | null;
 }
 
 export type WriteStrategy = 'reused' | 'repaired' | 'generated';
@@ -347,17 +352,25 @@ export class MarkdownWriter {
     base: BaseDocument | null,
     styles: ReadonlyMap<string, string>,
     options: WriteBodyOptions,
-  ): WriteResult {
+  ): WriteResult & { layout: BodyLayout } {
     const unwritable = this.unwritableBlock(doc);
     if (unwritable !== -1) {
       throw new MarkdownWriteError('', unwritable);
     }
     const { check } = options;
-    this.definitions = this.definitionsOf(doc);
-    this.references = readDefinitions([
-      ...(this.definitions ? [this.definitions.text] : []),
-      ...(base?.detached?.values() ?? []),
-    ]);
+    const text =
+      options.definitions === undefined
+        ? this.definitionsOf(doc)
+        : options.definitions;
+    this.definitions = text === null ? null : this.parsedDefinitions(text);
+    let references: Definitions | undefined;
+    this.references = (label) => {
+      references ??= readDefinitions([
+        ...(text === null ? [] : [text]),
+        ...(base?.detached?.values() ?? []),
+      ]);
+      return references.get(labelKey(label));
+    };
     const state = (levels: WriteState['levels']): WriteState => ({
       ...this.initialState(styles, options.bareStart),
       reuse: levels !== 'all',
@@ -368,7 +381,7 @@ export class MarkdownWriter {
     });
     if (!check) {
       return {
-        markdown: this.writeDocument(doc, base, state(new Map())).markdown,
+        ...this.writeDocument(doc, base, state(new Map())),
         strategy: 'reused',
       };
     }
@@ -379,7 +392,7 @@ export class MarkdownWriter {
       const written = this.writeDocument(doc, base, state(levels));
       const differing = check(written.markdown, written.layout);
       if (differing.size === 0) {
-        return { markdown: written.markdown, strategy };
+        return { ...written, strategy };
       }
       strategy = 'repaired';
       last = { markdown: written.markdown, differing };
@@ -410,11 +423,23 @@ export class MarkdownWriter {
     const generated = this.writeDocument(doc, base, state('all'));
     const differing = check(generated.markdown, generated.layout);
     if (differing.size === 0) {
-      return { markdown: generated.markdown, strategy: 'generated' };
+      return { ...generated, strategy: 'generated' };
     }
     throw new MarkdownWriteError(
       last?.markdown ?? generated.markdown,
       Math.min(...(last?.differing ?? differing)),
+    );
+  }
+
+  /**
+   * Whether a top-level block can run on into a neighbour of its kind: a
+   * list into a list, an HTML block into what follows.
+   */
+  runsOn(node: ProseMirrorNode): boolean {
+    return (
+      Boolean(this.nodeWriters.get(node.type.name)?.listMarker) ||
+      (node.type.name === RAW_BLOCK &&
+        /^ {0,3}</.test(node.firstChild?.text ?? ''))
     );
   }
 
@@ -563,14 +588,16 @@ export class MarkdownWriter {
     return differing;
   }
 
-  private references: Definitions = new Map();
+  private references: (
+    label: string,
+  ) => { url: string; title: string | null } | undefined = () => undefined;
   /** The document's link reference definitions, which any block can use. */
-  private definitions: { text: string; blocks: ProseMirrorNode[] } | null =
-    null;
+  private definitions: {
+    text: string;
+    blocks: () => ProseMirrorNode[] | null;
+  } | null = null;
 
-  private definitionsOf(
-    doc: ProseMirrorNode,
-  ): { text: string; blocks: ProseMirrorNode[] } | null {
+  private definitionsOf(doc: ProseMirrorNode): string | null {
     const texts: string[] = [];
     doc.forEach((child) => {
       if (
@@ -580,31 +607,49 @@ export class MarkdownWriter {
         texts.push(child.textContent);
       }
     });
-    if (texts.length === 0) {
-      return null;
-    }
-    const text = texts.join('\n\n');
-    try {
-      return { text, blocks: childrenOf(this.parser.parseBody(text).doc) };
-    } catch {
-      return null;
-    }
+    return texts.length === 0 ? null : texts.join('\n\n');
+  }
+
+  /** Whether the node is a top-level block read as link reference definitions. */
+  isDefinitionBlock(node: ProseMirrorNode): boolean {
+    return (
+      node.type.name === RAW_BLOCK &&
+      DEFINITION_RE.test(node.firstChild?.text ?? '')
+    );
+  }
+
+  // Only reading a block back on its own needs them as nodes.
+  private parsedDefinitions(text: string): {
+    text: string;
+    blocks: () => ProseMirrorNode[] | null;
+  } {
+    let blocks: ProseMirrorNode[] | null | undefined;
+    return {
+      text,
+      blocks: () => {
+        if (blocks === undefined) {
+          try {
+            blocks = childrenOf(this.parser.parseBody(text).doc);
+          } catch {
+            blocks = null;
+          }
+        }
+        return blocks;
+      },
+    };
   }
 
   private readsAlone(markdown: string, node: ProseMirrorNode): boolean {
     try {
       // Definitions elsewhere in the document can make text a link.
-      const definitions = this.definitions;
+      const blocks = this.definitions?.blocks();
       const read = this.parser.parseBody(
-        definitions ? `${markdown}\n\n${definitions.text}` : markdown,
+        blocks ? `${markdown}\n\n${this.definitions?.text}` : markdown,
       ).doc;
       return (
         this.difference(
           read,
-          this.schema.topNodeType.create(null, [
-            node,
-            ...(definitions?.blocks ?? []),
-          ]),
+          this.schema.topNodeType.create(null, [node, ...(blocks ?? [])]),
         ) === -1
       );
     } catch {
@@ -613,7 +658,7 @@ export class MarkdownWriter {
   }
 
   /** Empty paragraphs have no markdown, so they are left out. */
-  private isUnwritten(node: ProseMirrorNode): boolean {
+  isUnwritten(node: ProseMirrorNode): boolean {
     return (
       node.type === this.schema.topNodeType.contentMatch.defaultType &&
       isEmptyTextblock(node)
@@ -983,7 +1028,7 @@ export class MarkdownWriter {
           state,
         ),
       escape: (text) => this.escapeAll(text),
-      definition: (label) => this.references.get(labelKey(label)),
+      definition: (label) => this.references(label),
     };
     const writer = this.nodeWriters.get(node.type.name);
     if (writer) {

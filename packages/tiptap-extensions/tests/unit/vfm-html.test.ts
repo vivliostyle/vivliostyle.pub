@@ -146,7 +146,7 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<section class="level1"><h1 id="title">Title</h1></section>',
         editor: '<h1>Title</h1>',
         reason:
-          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
+          'VFM wraps a heading in a section, and gives every heading an id, which the view of the editor puts on: they depend on the headings before.',
       },
     },
     {
@@ -447,7 +447,7 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<section class="level1"><h1 class="cls" id="id" key="val">H1</h1></section>',
         editor: '<h1 class="cls" id="id">H1</h1>',
         reason:
-          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before. The editor puts only listed attributes on its elements; the document keeps the others.',
+          'VFM wraps a heading in a section, and gives every heading an id, which the view of the editor puts on: they depend on the headings before. The editor puts only listed attributes on its elements; the document keeps the others.',
       },
     },
     {
@@ -456,7 +456,7 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<section class="level1"><h1 class="blk" id="h1">H1</h1></section>',
         editor: '<h1 class="blk">H1</h1>',
         reason:
-          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
+          'VFM wraps a heading in a section, and gives every heading an id, which the view of the editor puts on: they depend on the headings before.',
       },
     },
     {
@@ -465,7 +465,7 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<h2 id="d">D</h2>',
         editor: '<h2>D</h2>',
         reason:
-          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
+          'VFM wraps a heading in a section, and gives every heading an id, which the view of the editor puts on: they depend on the headings before.',
       },
     },
     {
@@ -474,7 +474,7 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<section class="level1"><h1 id="heading-test-foo">Heading <em>test</em> {#foo}</h1></section>',
         editor: '<h1>Heading <em>test</em> {#foo}</h1>',
         reason:
-          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
+          'VFM wraps a heading in a section, and gives every heading an id, which the view of the editor puts on: they depend on the headings before.',
       },
     },
     {
@@ -483,7 +483,7 @@ const comparisons: Record<string, Comparison[]> = {
         vfm: '<section class="level1"><h1 hidden="" id="h">H</h1></section>',
         editor: '<h1 hidden="">H</h1>',
         reason:
-          'VFM wraps a heading in a section, and gives every heading an id, which the editor sets as decorations: they depend on the headings before.',
+          'VFM wraps a heading in a section, and gives every heading an id, which the view of the editor puts on: they depend on the headings before.',
       },
     },
     {
@@ -712,7 +712,7 @@ const comparisons: Record<string, Comparison[]> = {
         editor:
           '<ul><li class="task-list-item" data-checked="false"><p>task</p></li><li class="task-list-item" data-checked="true"><p>done</p></li></ul>',
         reason:
-          'The checkbox and the class of the list are decorations, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.',
+          'The view of the editor puts on the checkbox and the class of the list, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.',
       },
     },
     {
@@ -722,7 +722,7 @@ const comparisons: Record<string, Comparison[]> = {
         editor:
           '<ul><li class="task-list-item" data-checked="false"><p>a</p><p>para</p></li></ul>',
         reason:
-          'The checkbox and the class of the list are decorations, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.',
+          'The view of the editor puts on the checkbox and the class of the list, which follow the items, so an item says whether it is checked for the clipboard, and a list item always holds a paragraph in the editor.',
       },
     },
   ],

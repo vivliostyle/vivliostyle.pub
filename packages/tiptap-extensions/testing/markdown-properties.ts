@@ -21,6 +21,7 @@ export interface PropertyViolation {
     | 'identity'
     | 'locality'
     | 'round trip'
+    | 'reading'
     | 'judge'
     | 'regeneration'
     | 'error';
@@ -31,6 +32,15 @@ export interface PropertyViolation {
 
 const LIST_TYPES = new Set(['bulletList', 'orderedList']);
 
+/**
+ * `markdown` read as a whole, as the editor would read the file, not as the
+ * pipeline remembers it from writing it.
+ */
+export function readAnew(editor: Editor, markdown: string): ProseMirrorNode {
+  return markdownPipeline(editor).parser.parseBody(splitSource(markdown).body)
+    .doc;
+}
+
 /** Whether `markdown` reads back as `doc`, as the writer checks it. */
 export function readsBackAs(
   editor: Editor,
@@ -38,7 +48,7 @@ export function readsBackAs(
   doc: ProseMirrorNode,
 ): boolean {
   const { writer } = markdownPipeline(editor);
-  return writer.difference(parseMarkdown(editor, markdown).doc, doc) === -1;
+  return writer.difference(readAnew(editor, markdown), doc) === -1;
 }
 
 function holdsRaw(node: ProseMirrorNode): boolean {
@@ -63,7 +73,7 @@ export function unexplainedDifferences(
   markdown: string,
   doc: ProseMirrorNode,
 ): string[] {
-  const read = (text: string) => parseMarkdown(editor, text).doc;
+  const read = (text: string) => readAnew(editor, text);
   const { unexplained } = judgeReadBack(
     doc,
     read(markdown),
@@ -299,7 +309,7 @@ export function checkMarkdownProperties(
       violations.push({
         property: 'round trip',
         detail: 'writing the document without a baseline',
-        actual: String(parseMarkdown(editor, generated.markdown).doc),
+        actual: String(readAnew(editor, generated.markdown)),
         expected: String(original),
       });
     }
@@ -334,7 +344,7 @@ export function checkMarkdownProperties(
           violations.push({
             property: 'round trip',
             detail,
-            actual: String(parseMarkdown(editor, output).doc),
+            actual: String(readAnew(editor, output)),
             expected: String(doc),
           });
         }
@@ -648,11 +658,14 @@ export function fuzzMarkdownEdits(
     statistics,
     fragments = FRAGMENTS,
     inserts = INSERTS,
+    parts = 5,
   }: {
     seed: number;
     documents: number;
     edits: number;
     statistics?: FuzzStatistics;
+    /** The most fragments a document is made of. */
+    parts?: number;
     /** What documents are made of. */
     fragments?: readonly string[];
     /** What is typed into them. */
@@ -663,9 +676,11 @@ export function fuzzMarkdownEdits(
   const pick = <T>(items: readonly T[]): T => items[rnd(items.length)];
   const violations: PropertyViolation[] = [];
   for (let n = 0; n < documents; n++) {
-    const parts = Array.from({ length: 1 + rnd(5) }, () => pick(fragments));
-    let markdown = parts[0];
-    for (const part of parts.slice(1)) {
+    const chosen = Array.from({ length: 1 + rnd(parts) }, () =>
+      pick(fragments),
+    );
+    let markdown = chosen[0];
+    for (const part of chosen.slice(1)) {
       markdown += pick(['\n', '\n\n', '\n\n', '\n\n\n']) + part;
     }
     markdown += pick(['', '\n', '\n\n']);
@@ -718,12 +733,24 @@ export function fuzzMarkdownEdits(
             expected: baseline,
           });
         }
+        const read = readAnew(editor, result.markdown);
         if (!readsBackAs(editor, result.markdown, doc)) {
           violations.push({
             property: 'round trip',
             detail,
-            actual: String(parseMarkdown(editor, result.markdown).doc),
+            actual: String(read),
             expected: String(doc),
+          });
+        }
+        // What the pipeline keeps of a body it wrote by changing a few
+        // blocks of the last one, for the next save to compare with.
+        const remembered = parseMarkdown(editor, result.markdown).doc;
+        if (!remembered.eq(read)) {
+          violations.push({
+            property: 'reading',
+            detail,
+            actual: String(remembered),
+            expected: String(read),
           });
         }
         const unexplained = unexplainedDifferences(

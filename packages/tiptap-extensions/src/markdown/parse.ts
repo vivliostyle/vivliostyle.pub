@@ -63,6 +63,26 @@ export interface ParsedBody {
   /** Where the content of the textblocks in `ranges` was written. */
   inlines: WeakMap<ProseMirrorNode, InlineSource>;
   styles: ReadonlyMap<string, string>;
+  /** Each use of a style the styles are tallied from, in source order. */
+  styleUses: readonly StyleUse[];
+  /** The definitions of the body, wherever they are, in source order. */
+  definitions: readonly SourceDefinition[];
+}
+
+export interface StyleUse {
+  offset: number;
+  key: string;
+  value: string;
+}
+
+/**
+ * A link reference definition, which changes what text anywhere else reads
+ * as, or a footnote definition, as the editor holds its source.
+ */
+export interface SourceDefinition {
+  kind: 'link' | 'footnote';
+  offset: number;
+  text: string;
 }
 
 function rangeOf(node: UnknownMdastNode): { start: number; end: number } {
@@ -217,6 +237,7 @@ class Converter {
   private marks: readonly Mark[] = [];
   readonly ranges = new WeakMap<ProseMirrorNode, SourceRange>();
   readonly inlineSources = new WeakMap<ProseMirrorNode, InlineSource>();
+  readonly definitions: SourceDefinition[] = [];
   private readonly context: ParseContext;
   /** How deep the phrasing being converted is; 1 is a textblock's own. */
   private inlineDepth = 0;
@@ -333,6 +354,16 @@ class Converter {
       const result: ProseMirrorNode[] = [];
       for (let index = 0; index < children.length; index++) {
         const child = children[index];
+        if (
+          child.type === 'definition' ||
+          child.type === 'footnoteDefinition'
+        ) {
+          this.definitions.push({
+            kind: child.type === 'definition' ? 'link' : 'footnote',
+            offset: rangeOf(child).start,
+            text: this.source(child),
+          });
+        }
         const element = this.htmlElementAt(children, index, 'block');
         let nodes: readonly ProseMirrorNode[];
         let last = child;
@@ -658,32 +689,41 @@ class Converter {
   }
 }
 
-function tallyStyles(
+function styleUsesOf(
   root: UnknownMdastNode,
   body: string,
   specs: ReadonlyMap<string, StyleSpec>,
-): Map<string, string> {
-  const counts = new Map<string, Map<string, number>>();
+): StyleUse[] {
+  const uses: StyleUse[] = [];
   const visit = (node: UnknownMdastNode) => {
     for (const [key, spec] of specs) {
       const detect = spec.detect?.[node.type];
       if (!detect || !node.position) {
         continue;
       }
-      const value = detect(
-        node,
-        body.slice(node.position.start.offset, node.position.end.offset),
-      );
-      if (typeof value !== 'string') {
-        continue;
+      const { start, end } = node.position;
+      const value = detect(node, body.slice(start.offset, end.offset));
+      if (typeof value === 'string' && start.offset !== undefined) {
+        uses.push({ offset: start.offset, key, value });
       }
-      const tally = counts.get(key) ?? new Map<string, number>();
-      tally.set(value, (tally.get(value) ?? 0) + 1);
-      counts.set(key, tally);
     }
     childrenOf(node).forEach(visit);
   };
   visit(root);
+  return uses;
+}
+
+/**
+ * The style each key is used with most, or, where several are used as
+ * often, the one used first.
+ */
+export function stylesOf(uses: Iterable<StyleUse>): Map<string, string> {
+  const counts = new Map<string, Map<string, number>>();
+  for (const { key, value } of uses) {
+    const tally = counts.get(key) ?? new Map<string, number>();
+    tally.set(value, (tally.get(value) ?? 0) + 1);
+    counts.set(key, tally);
+  }
   const styles = new Map<string, string>();
   for (const [key, tally] of counts) {
     let best: [string, number] | undefined;
@@ -764,12 +804,16 @@ export class MarkdownParser {
       this.htmlElements,
       this.meaningful,
     );
+    const doc = converter.root(root);
+    const styleUses = styleUsesOf(root, body, this.styleSpecs);
     return {
       body,
-      doc: converter.root(root),
+      doc,
       ranges: converter.ranges,
       inlines: converter.inlineSources,
-      styles: tallyStyles(root, body, this.styleSpecs),
+      styles: stylesOf(styleUses),
+      styleUses,
+      definitions: converter.definitions,
     };
   }
 }

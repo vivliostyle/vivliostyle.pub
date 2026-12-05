@@ -8,6 +8,7 @@
     "./package.json": "./package.json",
     ".": "./src/index.ts",
     "./testing/*": "./testing/*.ts",
+    "./testdata/*": "./testdata/*.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {

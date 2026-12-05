@@ -58,6 +58,8 @@ async function close(): Promise<void> {
 
 async function waitForSave(): Promise<void> {
   await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+  // Then the save waits for the browser to be idle.
+  await vi.runOnlyPendingTimersAsync();
   await settle();
 }
 
