@@ -9,7 +9,7 @@ function highlightWorker(): Comlink.Remote<CodeHighlightWorker> {
   worker ??= Comlink.wrap<CodeHighlightWorker>(
     new Worker(new URL('./code-highlight-worker.ts', import.meta.url), {
       type: 'module',
-      name: 'code-highlight',
+      name: '@v:viola:code-highlight',
     }),
   );
   return worker;
