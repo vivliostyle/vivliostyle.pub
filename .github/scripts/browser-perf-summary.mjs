@@ -92,10 +92,19 @@ if (reasons.length > 0) {
   );
 }
 
-const failures = failed.map(
-  (test) =>
-    `- ${test.fullName}: ${(test.failureMessages[0] ?? '').split('\n')[0]}`,
-);
+// The meta and the last failure message are of the last attempt, which the
+// table shows.
+const failures = failed.flatMap((test) => {
+  const errors =
+    test.meta?.browserComplexity?.metrics.flatMap(
+      (metric) => metric.error ?? [],
+    ) ?? [];
+  if (errors.length > 0) {
+    return errors.map((error) => `- ${error}`);
+  }
+  const message = (test.failureMessages.at(-1) ?? '').split('\n')[0];
+  return [`- ${test.fullName}: ${message}`];
+});
 if (failures.length > 0) {
   lines.push('', 'These failed:', '', ...failures);
 }
