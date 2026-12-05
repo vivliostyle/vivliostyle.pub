@@ -11,9 +11,8 @@ import {
   type NodeView,
 } from '@tiptap/pm/view';
 import { decodeString } from 'micromark-util-decode-string';
-import type refractorModule from 'refractor';
-import type { RefractorNode } from 'refractor';
 
+import { codeHighlighterOf, type HighlightToken } from './code-highlighter';
 import {
   formatAttributes,
   renderedAttributes,
@@ -50,32 +49,6 @@ export function findSelectedCodeBlock(
     return null;
   }
   return { pos: $from.before(), node: $from.parent };
-}
-
-type Refractor = typeof refractorModule;
-
-let refractor: Refractor | null = null;
-let loadingRefractor: Promise<Refractor> | null = null;
-
-// Registering every language takes refractor a long time, so it is loaded
-// once a code block with a language is to be highlighted.
-function loadRefractor(): Promise<Refractor> {
-  loadingRefractor ??= import('refractor').then(
-    (module) => {
-      refractor = module.default;
-      return refractor;
-    },
-    (error: unknown) => {
-      loadingRefractor = null;
-      throw error;
-    },
-  );
-  return loadingRefractor;
-}
-
-/** Language names and aliases the editor and VFM can highlight. */
-export async function loadHighlightLanguages(): Promise<string[]> {
-  return [...(await loadRefractor()).listLanguages()].sort();
 }
 
 // A line break would end the fence line early and turn the rest of the info
@@ -476,68 +449,26 @@ const CodeFenceEnter = Extension.create({
   },
 });
 
-interface HighlightSpan {
-  text: string;
-  classes: string[];
-}
-
-// Nested refractor elements are flattened into spans carrying all ancestor
-// classes, because ProseMirror inline decorations cannot nest.
-export function flattenRefractorNodes(
-  nodes: RefractorNode[],
-  classes: string[] = [],
-): HighlightSpan[] {
-  return nodes.flatMap((node) => {
-    if (node.type === 'text') {
-      return [{ text: node.value, classes }];
-    }
-    return flattenRefractorNodes(node.children, [
-      ...new Set([...classes, ...(node.properties.className ?? [])]),
-    ]);
-  });
-}
-
-interface Token {
-  from: number;
-  to: number;
-  class: string;
-}
-
 // A code block that does not change stays the same node object, in later
 // documents and in those Yjs builds anew, so its tokens are found once.
-const tokensOfBlock = new WeakMap<ProseMirrorNode, readonly Token[]>();
-
-const needsRefractor = (node: ProseMirrorNode) =>
-  !refractor && resolveVfmLanguage(node.attrs.language) !== null;
+const tokensOfBlock = new WeakMap<ProseMirrorNode, readonly HighlightToken[]>();
 
 /**
  * The tokens of a code block, at offsets from the start of its content, or
- * undefined until refractor is loaded.
+ * undefined until the highlighter has found them.
  */
-function highlightTokens(node: ProseMirrorNode): readonly Token[] | undefined {
-  let tokens = tokensOfBlock.get(node);
-  if (!tokens) {
-    if (needsRefractor(node)) {
-      return undefined;
-    }
-    const found: Token[] = [];
-    const language = resolveVfmLanguage(node.attrs.language);
-    if (language && refractor?.registered(language)) {
-      let from = 0;
-      for (const span of flattenRefractorNodes(
-        refractor.highlight(node.textContent, language),
-      )) {
-        const to = from + span.text.length;
-        if (span.classes.length > 0) {
-          found.push({ from, to, class: span.classes.join(' ') });
-        }
-        from = to;
-      }
-    }
-    tokens = found;
-    tokensOfBlock.set(node, tokens);
-  }
-  return tokens;
+function highlightTokens(
+  node: ProseMirrorNode,
+): readonly HighlightToken[] | undefined {
+  return (
+    tokensOfBlock.get(node) ??
+    (resolveVfmLanguage(node.attrs.language) === null ? [] : undefined)
+  );
+}
+
+/** What a highlight decoration was made for. */
+interface HighlightSpec {
+  block: ProseMirrorNode;
 }
 
 /** Code blocks at these positions are to be highlighted. */
@@ -557,12 +488,27 @@ function highlightBlocks(
   const stale: Decoration[] = [];
   const added: Decoration[] = [];
   for (const [pos, node] of blocks) {
-    stale.push(...decorations.find(pos + 1, pos + node.nodeSize - 1));
-    for (const token of highlightTokens(node) ?? []) {
+    const tokens = highlightTokens(node);
+    const language = resolveVfmLanguage(node.attrs.language);
+    // Until the tokens of an edited block come, it keeps those it had, moved
+    // with the edit, unless they were found in another language.
+    stale.push(
+      ...decorations.find(
+        pos + 1,
+        pos + node.nodeSize - 1,
+        (spec: HighlightSpec) =>
+          tokens !== undefined ||
+          resolveVfmLanguage(spec.block.attrs.language) !== language,
+      ),
+    );
+    for (const token of tokens ?? []) {
       added.push(
-        Decoration.inline(pos + 1 + token.from, pos + 1 + token.to, {
-          class: token.class,
-        }),
+        Decoration.inline(
+          pos + 1 + token.from,
+          pos + 1 + token.to,
+          { class: token.class },
+          { block: node } satisfies HighlightSpec,
+        ),
       );
     }
   }
@@ -592,12 +538,15 @@ function isHighlighted(
   pos: number,
   node: ProseMirrorNode,
 ): boolean {
-  const tokens = tokensOfBlock.get(node);
+  const tokens = highlightTokens(node);
+  const decorations =
+    key.getState(state)?.find(pos + 1, pos + node.nodeSize - 1) ?? [];
   return (
     tokens !== undefined &&
-    (tokens.length === 0 ||
-      (key.getState(state)?.find(pos + 1, pos + node.nodeSize - 1).length ??
-        0) > 0)
+    decorations.length > 0 === tokens.length > 0 &&
+    decorations.every(
+      (decoration) => (decoration.spec as HighlightSpec).block === node,
+    )
   );
 }
 
@@ -614,6 +563,7 @@ class Highlighter {
   private readonly observer: IntersectionObserver | null;
   private readonly blocks = new Map<Element, CodeBlockView>();
   private readonly requested = new Set<CodeBlockView>();
+  private readonly finding = new WeakSet<ProseMirrorNode>();
 
   constructor(
     private readonly view: EditorView,
@@ -661,33 +611,47 @@ class Highlighter {
       this.requested.clear();
       return;
     }
-    if ([...this.requested].some((block) => needsRefractor(block.node))) {
-      loadRefractor().then(
-        () => this.flush(),
-        (error: unknown) => {
-          this.requested.clear();
-          console.error(error);
-        },
-      );
-      return;
-    }
     const blocks = [...this.requested];
     this.requested.clear();
     const { state } = this.view;
-    const positions = blocks.flatMap((block) => {
+    const positions: number[] = [];
+    for (const block of blocks) {
       const pos = block.getPos();
       const node = pos === undefined ? null : state.doc.nodeAt(pos);
-      return pos !== undefined &&
-        node?.type === block.node.type &&
-        !isHighlighted(state, this.key, pos, node)
-        ? [pos]
-        : [];
-    });
+      if (pos === undefined || node?.type !== block.node.type) {
+        continue;
+      }
+      if (highlightTokens(node) === undefined) {
+        this.findTokens(node, block);
+      } else if (!isHighlighted(state, this.key, pos, node)) {
+        positions.push(pos);
+      }
+    }
     if (positions.length > 0) {
       this.view.dispatch(
         state.tr.setMeta(this.key, { positions } satisfies HighlightRequest),
       );
     }
+  }
+
+  private findTokens(node: ProseMirrorNode, block: CodeBlockView): void {
+    const language = resolveVfmLanguage(node.attrs.language);
+    if (language === null || this.finding.has(node)) {
+      return;
+    }
+    this.finding.add(node);
+    codeHighlighterOf(this.view.state)
+      .highlight(node.textContent, language)
+      .then(
+        (tokens) => {
+          tokensOfBlock.set(node, tokens);
+          if (this.blocks.get(block.dom) === block) {
+            this.request(block);
+          }
+        },
+        (error: unknown) => console.error(error),
+      )
+      .finally(() => this.finding.delete(node));
   }
 }
 

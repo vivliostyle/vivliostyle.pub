@@ -13,7 +13,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   findSelectedCodeBlock,
-  loadHighlightLanguages,
+  highlightLanguages,
 } from '@v/tiptap-extensions';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../generated/paraglide/messages';
@@ -157,6 +157,7 @@ function CodeBlockForm({
         }}
       >
         <LanguageField
+          editor={editor}
           value={fields.language}
           onChange={(language) => update({ language })}
           onBlur={sort}
@@ -194,10 +195,12 @@ function CodeBlockForm({
 }
 
 function LanguageField({
+  editor,
   value,
   onChange,
   onBlur,
 }: {
+  editor: Editor;
   value: string;
   onChange: (value: string) => void;
   onBlur: () => void;
@@ -207,7 +210,7 @@ function LanguageField({
   const [languages, setLanguages] = useState<readonly string[]>([]);
   useEffect(() => {
     let mounted = true;
-    loadHighlightLanguages().then(
+    highlightLanguages(editor.state).then(
       (loaded) => {
         if (mounted) {
           setLanguages(loaded);
@@ -218,7 +221,7 @@ function LanguageField({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [editor]);
   const [caret, setCaret] = useState(() => languageRange(value).to);
   const [listMode, setListMode] = useState<ListMode>('closed');
   const [activeIndex, setActiveIndex] = useState(-1);

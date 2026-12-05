@@ -22,6 +22,7 @@ import {
 } from 'react';
 
 import {
+  CodeHighlighting,
   getMarkdown,
   MathTypesetting,
   PubExtensions,
@@ -37,6 +38,7 @@ import {
   EditArea,
   EditorStyleContainer,
 } from '../../../../components/content-editor/view';
+import { workerHighlighter } from '../../../../libs/editor/code-highlighter';
 import { createObjectUrlImageSaver } from '../../../../libs/editor/image-saver';
 import { insertImageFiles } from '../../../../libs/editor/insert-image';
 import { temmlTypesetter } from '../../../../libs/editor/math-typesetter';
@@ -140,6 +142,7 @@ export function RichEditorPane() {
         },
       }),
       MathTypesetting.configure({ typesetter: temmlTypesetter }),
+      CodeHighlighting.configure({ highlighter: workerHighlighter }),
       Placeholder.configure({
         placeholder: 'Start typing...',
       }),
