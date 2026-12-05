@@ -77,7 +77,7 @@ export function EditorStyleContainer({
     sheets.custom.replaceSync(toHostScope(customCss));
   }, [sheets, customCss]);
   return (
-    <div ref={node} className="h-full">
+    <div ref={node} className="relative h-full">
       {root && <ShadowContent root={root}>{children}</ShadowContent>}
     </div>
   );
