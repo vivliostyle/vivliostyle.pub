@@ -1,13 +1,21 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useMatch, useNavigate } from '@tanstack/react-router';
+import { lazy, use, useCallback, useEffect, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
-import { Loader2 } from '@v/ui/icon';
 import { m } from '../../generated/paraglide/messages';
-import { usePromiseState } from '../../hooks/use-promise-state';
 import { $project, $theme } from '../../stores/accessors';
+import {
+  isSameSearch,
+  searchFromView,
+  type ThemeCssEditorSearch,
+  viewFromSearch,
+} from '../theme-settings/view';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
 
-type CustomCssPaneProperty = object;
+type CustomCssPaneProperty = {
+  /** The view the URL asked for when the pane opened. */
+  initialSearch?: ThemeCssEditorSearch;
+};
 
 declare global {
   interface PanePropertyMap {
@@ -33,20 +41,77 @@ const isTypingText = () =>
   document.activeElement instanceof HTMLElement &&
   document.activeElement.isContentEditable;
 
-function Content(_: CustomCssPaneProperty) {
+// Typing a search query would otherwise navigate on every keystroke.
+const URL_UPDATE_DELAY = 300;
+
+/**
+ * Writes the view to the URL while the route of this pane is the current one.
+ * The pane owns the view, since it stays open beside the preview while
+ * another route is current; once its route is current again, a URL that
+ * lacks the view gets it back.
+ */
+function useViewInUrl(
+  projectId: string,
+  initialSearch: ThemeCssEditorSearch = {},
+) {
+  const match = useMatch({
+    from: '/(main)/_layout/projects/$projectId/custom-css',
+    shouldThrow: false,
+  });
+  const search = match?.search;
+  const [initialView] = useState(() => viewFromSearch(initialSearch));
+  const [view, setView] = useState(initialView);
+  const navigate = useNavigate();
+  useEffect(() => {
+    const next = searchFromView(view);
+    if (!search || isSameSearch(search, next)) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void navigate({
+        to: '/projects/$projectId/custom-css',
+        params: { projectId },
+        search: next,
+        replace: true,
+        resetScroll: false,
+      });
+    }, URL_UPDATE_DELAY);
+    return () => clearTimeout(timer);
+  }, [view, search, navigate, projectId]);
+  return { initialView, onViewChange: setView };
+}
+
+function Content({ initialSearch }: CustomCssPaneProperty) {
   const { projectId } = useSnapshot($project).valueOrThrow();
   // The pane survives navigating to another project's custom CSS route, and
   // the editor state it seeded from the previous project must not carry over.
-  return <ProjectCustomCssContent key={projectId} />;
+  return (
+    <ProjectCustomCssContent
+      key={projectId}
+      projectId={projectId}
+      initialSearch={initialSearch}
+    />
+  );
 }
 
-function ProjectCustomCssContent() {
+function ProjectCustomCssContent({
+  projectId,
+  initialSearch,
+}: {
+  projectId: string;
+  initialSearch?: ThemeCssEditorSearch;
+}) {
   const themeSnap = useSnapshot($theme).valueOrThrow();
+  // The defaults of the settings come from the theme, so the editor shows
+  // once it is installed rather than changing them under the user.
+  const installedTheme = themeSnap.installPromise
+    ? use(themeSnap.installPromise)
+    : undefined;
+  const { initialView, onViewChange } = useViewInUrl(projectId, initialSearch);
   const [stylesheetPath] = useState(() => themeSnap.stylesheets[0]?.path);
   const [css, setCssState] = useState(
     () => themeSnap.stylesheets[0]?.css ?? '',
   );
-  const { value: installedTheme } = usePromiseState(themeSnap.installPromise);
   const { language } = useSnapshot($project).valueOrThrow().bibliography;
 
   const setCss = useCallback(
@@ -76,20 +141,14 @@ function ProjectCustomCssContent() {
 
   return (
     <div className="grid gap-2">
-      <Suspense
-        fallback={
-          <div className="grid place-items-center py-8">
-            <Loader2 className="size-8 animate-spin text-gray-300" />
-          </div>
-        }
-      >
-        <ThemeCssEditor
-          css={css}
-          themeCss={installedTheme?.bundledCss}
-          language={language}
-          onCssChange={setCss}
-        />
-      </Suspense>
+      <ThemeCssEditor
+        css={css}
+        themeCss={installedTheme?.bundledCss}
+        language={language}
+        onCssChange={setCss}
+        initialView={initialView}
+        onViewChange={onViewChange}
+      />
       {/* Kept mounted while empty: a live region is announced when its text
           changes, not when it appears. */}
       <p className="text-sm text-destructive" aria-live="polite">

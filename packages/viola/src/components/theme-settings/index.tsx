@@ -1,8 +1,9 @@
 import {
   lazy,
-  Suspense,
+  use,
   useCallback,
   useDeferredValue,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useOptimistic,
@@ -12,16 +13,11 @@ import {
 } from 'react';
 
 import { Button } from '@v/ui/button';
-import { Code, Loader2, SlidersHorizontal, TriangleAlert } from '@v/ui/icon';
+import { LoadingUI } from '@v/ui/custom/loading-ui';
+import { Code, SlidersHorizontal, TriangleAlert } from '@v/ui/icon';
 import { m } from '../../generated/paraglide/messages';
 import { PrerenderedViews, usePrerender } from '../../hooks/use-prerender';
 import {
-  Fulfilled,
-  Rejected,
-  usePromiseState,
-} from '../../hooks/use-promise-state';
-import {
-  DEFAULT_THEME_SCOPE,
   loadThemeVariableSchema,
   parseThemeCss,
   resolvePageDefaults,
@@ -50,10 +46,13 @@ import type { CommitHandler } from './setting-row';
 import { SettingsList } from './settings-list';
 import { SettingsSectionSelect, SettingsToc } from './settings-toc';
 import { SettingsSearchField, SettingsToolbar } from './settings-toolbar';
+import {
+  defaultThemeCssEditorView,
+  type ThemeCssEditorMode,
+  type ThemeCssEditorView,
+} from './view';
 
 const CodeEditor = lazy(() => import('../code-editor'));
-
-type Mode = 'gui' | 'css';
 
 const PAGE_SIZE = 150;
 
@@ -64,21 +63,37 @@ export interface ThemeCssEditorProps {
   /** Language of the document, for defaults declared under `:lang()`. */
   language?: string;
   onCssChange: (css: string) => void;
+  /** The view to open with; later changes do not reach the editor. */
+  initialView?: ThemeCssEditorView;
+  onViewChange?: (view: ThemeCssEditorView) => void;
 }
 
-function Spinner() {
-  return (
-    <div className="grid place-items-center py-8">
-      <Loader2 className="size-8 animate-spin text-gray-300" />
-    </div>
-  );
+type SchemaResult =
+  | { ok: true; schema: ThemeVariableSchema }
+  | { ok: false; schema?: undefined };
+
+// Kept outside the editor: a mount that suspends throws its state away, and
+// each retry of it would otherwise request a schema that failed once more.
+let schemaRequest: Promise<SchemaResult> | undefined;
+function requestSchema(retry = false): Promise<SchemaResult> {
+  if (!schemaRequest || retry) {
+    schemaRequest = loadThemeVariableSchema().then(
+      (schema) => ({ ok: true, schema }),
+      () => ({ ok: false }),
+    );
+  }
+  return schemaRequest;
 }
 
 /** State that only holds for one filter; it resets when the filter changes. */
-function useFilterScopedState<T>(filterKey: string, initial: () => T) {
+function useFilterScopedState<T>(
+  filterKey: string,
+  initial: () => T,
+  first: () => T = initial,
+) {
   const [state, setState] = useState(() => ({
     key: filterKey,
-    value: initial(),
+    value: first(),
   }));
   if (state.key !== filterKey) {
     setState({ key: filterKey, value: initial() });
@@ -121,11 +136,12 @@ function useThemeSettings(
   model: ThemeCssModel | null,
   theme: ThemeDeclarations | undefined,
   language: string | undefined,
+  initialView: ThemeCssEditorView,
 ) {
-  const [query, setQuery] = useState('');
-  const [modifiedOnly, setModifiedOnly] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [scope, setScope] = useState<ThemeScopeId>(DEFAULT_THEME_SCOPE);
+  const [query, setQuery] = useState(initialView.query);
+  const [modifiedOnly, setModifiedOnly] = useState(initialView.modifiedOnly);
+  const [showAdvanced, setShowAdvanced] = useState(initialView.showAdvanced);
+  const [scope, setScope] = useState<ThemeScopeId>(initialView.scope);
   // Each margin box lists its settings apart, each with a picker of its own.
   const [marginBoxSpread, setMarginBoxSpread] = useState(false);
 
@@ -137,11 +153,15 @@ function useThemeSettings(
   const filterKey = JSON.stringify([query, modifiedOnly, scope]);
   // The section picked while filtering is tracked apart, so that clearing the
   // filter returns to the section being browsed before.
-  const [browseSection, setBrowseSection] = useState<string | null>(null);
+  const [browseSection, setBrowseSection] = useState<string | null>(() =>
+    filtering ? null : initialView.section,
+  );
   const [filterSection, setFilterSection] = useFilterScopedState<string | null>(
     filterKey,
     noSection,
+    () => (filtering ? initialView.section : null),
   );
+  const requestedSection = filtering ? filterSection : browseSection;
 
   const index = useMemo(
     () =>
@@ -169,11 +189,7 @@ function useThemeSettings(
     });
   }, [index, model, scope, filter, showAdvanced]);
   const toc = matches?.toc ?? [];
-  const section = resolveSection(
-    toc,
-    filtering ? filterSection : browseSection,
-    filtering,
-  );
+  const section = resolveSection(toc, requestedSection, filtering);
   // The list of a section takes a while to mount, so it renders in a
   // transition while the table of contents shows the pick right away.
   const [, startTransition] = useTransition();
@@ -288,6 +304,13 @@ function useThemeSettings(
 
   const matchCount = matches?.matchCount ?? 0;
   return {
+    view: {
+      query,
+      scope,
+      modifiedOnly,
+      showAdvanced,
+      section: requestedSection,
+    },
     search: { query, onQueryChange: handleQueryChange },
     toolbar: {
       scope,
@@ -333,8 +356,15 @@ export default function ThemeCssEditor({
   themeCss,
   language,
   onCssChange,
+  initialView = defaultThemeCssEditorView,
+  onViewChange,
 }: ThemeCssEditorProps) {
-  const [mode, setMode] = useState<Mode>('gui');
+  const [mode, setMode] = useState<ThemeCssEditorMode>(initialView.mode);
+  // Opening the CSS editor loads it, and retrying loads the schema: both keep
+  // the current view until then.
+  const [isPending, startTransition] = useTransition();
+  const switchMode = (next: ThemeCssEditorMode) =>
+    startTransition(() => setMode(next));
   const cssRef = useRef(css);
   const onCssChangeRef = useRef(onCssChange);
   useLayoutEffect(() => {
@@ -368,16 +398,17 @@ export default function ThemeCssEditor({
     [emit],
   );
 
-  const [schemaPromise, setSchemaPromise] = useState(loadThemeVariableSchema);
-  const { state: schemaState, value: schema } = usePromiseState(schemaPromise);
+  const [schemaPromise, setSchemaPromise] = useState(requestSchema);
+  const { schema } = use(schemaPromise);
   // Not parsed while the CSS editor is open, as it would run per keystroke.
   const model = useMemo(
-    () => (mode === 'gui' ? parseThemeCss(css) : null),
+    () => (mode === 'settings' ? parseThemeCss(css) : null),
     [css, mode],
   );
-  // A bundle runs to hundreds of KB, so it is scanned in a deferred render;
-  // the documented defaults show until then.
-  const deferredThemeCss = useDeferredValue(themeCss ?? null, null);
+  // A bundle runs to hundreds of KB, so a theme installed while the editor is
+  // open is scanned in a deferred render. The first render scans it at once,
+  // so that the defaults do not change under the user right after it shows.
+  const deferredThemeCss = useDeferredValue(themeCss ?? null);
   const theme = useMemo(
     () =>
       deferredThemeCss === null
@@ -385,7 +416,29 @@ export default function ThemeCssEditor({
         : scanThemeDeclarations(deferredThemeCss),
     [deferredThemeCss],
   );
-  const settings = useThemeSettings(schema, model, theme, language);
+  const settings = useThemeSettings(
+    schema,
+    model,
+    theme,
+    language,
+    initialView,
+  );
+
+  const { query, scope, modifiedOnly, showAdvanced, section } = settings.view;
+  const onViewChangeRef = useRef(onViewChange);
+  useLayoutEffect(() => {
+    onViewChangeRef.current = onViewChange;
+  });
+  useEffect(() => {
+    onViewChangeRef.current?.({
+      mode,
+      query,
+      scope,
+      modifiedOnly,
+      showAdvanced,
+      section,
+    });
+  }, [mode, query, scope, modifiedOnly, showAdvanced, section]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -447,7 +500,7 @@ export default function ThemeCssEditor({
     }
   }, [rows, revealList]);
   const toc = { ...settings.toc, onSelect: handleSelect };
-  const showToolbar = mode === 'gui' && schemaState === Fulfilled;
+  const showToolbar = mode === 'settings' && schema !== undefined;
   const isCss = mode === 'css';
 
   return (
@@ -466,12 +519,16 @@ export default function ThemeCssEditor({
               variant="ghost"
               size="sm"
               className="ml-auto"
-              onClick={() => setMode(isCss ? 'gui' : 'css')}
+              loading={isPending}
+              onClick={() => switchMode(isCss ? 'settings' : 'css')}
             >
               {isCss ? <SlidersHorizontal aria-hidden /> : <Code aria-hidden />}
-              {isCss
-                ? m.theme_settings_mode_gui()
-                : m.theme_settings_mode_css()}
+              <span>
+                {isCss
+                  ? m.theme_settings_mode_gui()
+                  : m.theme_settings_mode_css()}
+              </span>
+              <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
             </Button>
           </div>
           {showToolbar && (
@@ -498,23 +555,23 @@ export default function ThemeCssEditor({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setMode('css')}
+                  loading={isPending}
+                  onClick={() => switchMode('css')}
                 >
-                  {m.theme_settings_open_css_editor()}
+                  <span>{m.theme_settings_open_css_editor()}</span>
+                  <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
                 </Button>
               </div>
             </div>
           )}
         </div>
         {isCss ? (
-          <Suspense fallback={<Spinner />}>
-            <CodeEditor
-              aria-label={m.theme_custom_css_editor_aria()}
-              code={css}
-              onCodeUpdate={emit}
-            />
-          </Suspense>
-        ) : schemaState === Fulfilled && model ? (
+          <CodeEditor
+            aria-label={m.theme_custom_css_editor_aria()}
+            code={css}
+            onCodeUpdate={emit}
+          />
+        ) : schema && model ? (
           <div className="grid items-start gap-x-4 @md:grid-cols-[10rem_minmax(0,1fr)] @3xl:grid-cols-[14rem_minmax(0,1fr)]">
             <SettingsToc
               {...toc}
@@ -540,21 +597,21 @@ export default function ThemeCssEditor({
               </PrerenderedViews>
             </div>
           </div>
-        ) : schemaState === Rejected ? (
+        ) : (
           <div className="grid justify-items-start gap-2 py-4 text-sm">
             <p role="alert">{m.theme_settings_load_error()}</p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setSchemaPromise(loadThemeVariableSchema())}
+              loading={isPending}
+              onClick={() =>
+                startTransition(() => setSchemaPromise(requestSchema(true)))
+              }
             >
-              {m.theme_settings_retry()}
+              <span>{m.theme_settings_retry()}</span>
+              <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
             </Button>
-          </div>
-        ) : (
-          <div role="progressbar" aria-label={m.theme_settings_loading()}>
-            <Spinner />
           </div>
         )}
       </div>

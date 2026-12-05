@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
+import { ThemeCssEditorSearchSchema } from '../../../../../components/theme-settings/view';
 import { $ui } from '../../../../../stores/accessors';
 import { openProject } from '../../../../../stores/actions/open-project';
 import type { ProjectId } from '../../../../../stores/proxies/project';
@@ -7,7 +8,8 @@ import type { ProjectId } from '../../../../../stores/proxies/project';
 export const Route = createFileRoute(
   '/(main)/_layout/projects/$projectId/custom-css',
 )({
-  beforeLoad: async ({ params, preload }) => {
+  validateSearch: ThemeCssEditorSearchSchema,
+  beforeLoad: async ({ params, preload, search }) => {
     if (preload) {
       return;
     }
@@ -17,7 +19,7 @@ export const Route = createFileRoute(
       throw redirect({ to: '/' });
     }
     $ui.showPane(
-      { type: 'custom-css' },
+      { type: 'custom-css', initialSearch: search },
       { besideEditor: true, keepIfShown: true },
     );
   },

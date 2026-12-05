@@ -295,7 +295,7 @@
   "theme_settings_keyword_menu_aria": "{name}のキーワードを選択",
   "theme_settings_label_with_detail": "{label}（{detail}）",
   "theme_settings_load_error": "設定を読み込めませんでした。",
-  "theme_settings_loading": "設定を読み込み中…",
+  "theme_settings_loading": "読み込み中…",
   "theme_settings_margin_boxes": "マージンボックス",
   "theme_settings_margin_boxes_all": "全ボックス共通",
   "theme_settings_margin_boxes_edge_ends": "辺の端の余白",

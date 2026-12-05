@@ -295,7 +295,7 @@
   "theme_settings_keyword_menu_aria": "Choose a keyword for {name}",
   "theme_settings_label_with_detail": "{label} ({detail})",
   "theme_settings_load_error": "Failed to load the settings.",
-  "theme_settings_loading": "Loading settings…",
+  "theme_settings_loading": "Loading…",
   "theme_settings_margin_boxes": "Margin boxes",
   "theme_settings_margin_boxes_all": "Shared by all boxes",
   "theme_settings_margin_boxes_edge_ends": "Spacing at the ends of the edges",
