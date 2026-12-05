@@ -13,7 +13,17 @@ export interface ParsedMarkdown {
   frontmatter: string;
 }
 
-export interface SerializeOptions {
+export interface ReadOptions {
+  /**
+   * Whether the markdown is what a document was read from or written as,
+   * whose reading the next save diffs against. Markdown read or written for
+   * other reasons, such as a word or a node, is not kept: it would push the
+   * document's out, and the save after it would read the whole body again.
+   */
+  keep?: boolean;
+}
+
+export interface SerializeOptions extends ReadOptions {
   /**
    * The markdown the document was last read from or written as. Unchanged
    * blocks keep its source, and frontmatter, line endings and the trailing
@@ -65,16 +75,17 @@ export class MarkdownPipeline {
   }
 
   /** Bodies are read once: a save reads back what the next save diffs. */
-  private snapshotOf(body: string): BodySnapshot {
+  private snapshotOf(body: string, keep: boolean): BodySnapshot {
     const cached = this.snapshots.get(body);
     if (cached) {
-      this.snapshots.delete(body);
-      this.snapshots.set(body, cached);
+      if (keep) {
+        this.snapshots.delete(body);
+        this.snapshots.set(body, cached);
+      }
       return cached;
     }
-    return this.remember(
-      BodySnapshot.of(this.parser.parseBody(body), this.traits),
-    );
+    const snapshot = BodySnapshot.of(this.parser.parseBody(body), this.traits);
+    return keep ? this.remember(snapshot) : snapshot;
   }
 
   private remember(snapshot: BodySnapshot): BodySnapshot {
@@ -89,19 +100,21 @@ export class MarkdownPipeline {
     return snapshot;
   }
 
-  parseBody(body: string): ParsedBody {
-    const { whole } = this.snapshotOf(body);
+  parseBody(body: string, { keep = true }: ReadOptions = {}): ParsedBody {
+    const { whole } = this.snapshotOf(body, keep);
     if (whole) {
       return whole;
     }
     const parsed = this.parser.parseBody(body);
-    this.remember(BodySnapshot.of(parsed, this.traits));
+    if (keep) {
+      this.remember(BodySnapshot.of(parsed, this.traits));
+    }
     return parsed;
   }
 
-  parse(markdown: string): ParsedMarkdown {
+  parse(markdown: string, { keep = true }: ReadOptions = {}): ParsedMarkdown {
     const { frontmatter, body } = splitSource(markdown);
-    return { doc: this.snapshotOf(body).doc, frontmatter };
+    return { doc: this.snapshotOf(body, keep).doc, frontmatter };
   }
 
   /**
@@ -116,9 +129,10 @@ export class MarkdownPipeline {
     doc: ProseMirrorNode,
     options: SerializeOptions = {},
   ): WriteResult {
+    const { keep = true } = options;
     const source = splitSource(options.baseline ?? '');
     const frontmatter = options.frontmatter ?? source.frontmatter;
-    const snapshot = this.snapshotOf(source.body);
+    const snapshot = this.snapshotOf(source.body, keep);
     // A file of frontmatter alone may end at its closing fence.
     const head = (body: string) =>
       frontmatter && body && !frontmatter.endsWith('\n')
@@ -128,12 +142,12 @@ export class MarkdownPipeline {
       !options.approximate && frontmatter === source.frontmatter
         ? writeChange(this, doc, snapshot, !frontmatter)
         : null;
-    if (change?.snapshot) {
+    if (change?.snapshot && keep) {
       this.remember(change.snapshot);
     }
     const result =
       change ??
-      this.writeWhole(doc, snapshot, head, Boolean(options.approximate));
+      this.writeWhole(doc, snapshot, head, Boolean(options.approximate), keep);
     return {
       markdown: joinSource(
         { ...source, frontmatter: head(result.markdown) },
@@ -148,6 +162,7 @@ export class MarkdownPipeline {
     snapshot: BodySnapshot,
     head: (body: string) => string,
     approximate: boolean,
+    keep: boolean,
   ): WriteResult {
     const result = this.writer.writeBody(
       doc,
@@ -161,7 +176,7 @@ export class MarkdownPipeline {
           ? null
           : (body, layout) => {
               const read = splitSource(head(body) + body);
-              const readBody = this.parseBody(read.body);
+              const readBody = this.parseBody(read.body, { keep });
               if (read.body !== body) {
                 const first = this.writer.difference(readBody.doc, doc);
                 return new Set(first === -1 ? [] : [first]);

@@ -251,6 +251,7 @@ function asDocumentReads(
     );
     const { markdown } = currentPipeline(editor).serializeWithResult(doc, {
       baseline: '',
+      keep: false,
     });
     if (node.isInline) {
       const text = markdown.trim();
@@ -258,7 +259,7 @@ function asDocumentReads(
         ? [schema.text(text, raw.create().addToSet(node.marks))]
         : null;
     }
-    const read = documentPipeline.parse(markdown).doc;
+    const read = documentPipeline.parse(markdown, { keep: false }).doc;
     if (!wrapper) {
       return childrenOfNode(read);
     }
@@ -488,7 +489,7 @@ export function parseMarkdown(
   editor: Editor,
   markdown: string,
 ): ParsedMarkdown {
-  return currentPipeline(editor).parse(markdown);
+  return currentPipeline(editor).parse(markdown, { keep: false });
 }
 
 export interface GetMarkdownOptions {

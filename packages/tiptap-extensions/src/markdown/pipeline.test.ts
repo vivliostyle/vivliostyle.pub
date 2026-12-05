@@ -269,6 +269,34 @@ describe('saving a long document', () => {
     );
   });
 
+  it('keeps the reading of the last save while other markdown is read', () => {
+    const markdown = `${filler(0, 100)}\n\nedit me\n\n${filler(100, 100)}\n`;
+    const editor = load(markdown);
+    appendTo(editor, 'edit me', ' one');
+    save(editor);
+    for (const word of ['a.b', 'a.bc', 'a.bcd', 'a.bcde', 'a.bcdef']) {
+      parseMarkdown(editor, word);
+    }
+    appendTo(editor, 'edit me', ' two');
+    expect(saveCounting(editor)).toBeLessThan(markdown.length / 4);
+  });
+
+  it('writes a block again reading it with only the definitions it may use', () => {
+    const definitions = Array.from(
+      { length: 100 },
+      (_, i) => `[d${i}]: https://example.com/${i}`,
+    ).join('\n\n');
+    const markdown = `[Used\n  Label]: https://example.com\n\n${definitions}\n\n${filler(0, 100)}\n\nedit me\n\n${filler(100, 100)}\n`;
+    const editor = load(markdown);
+    // A space at the end makes the block written again until it reads back
+    // on its own.
+    appendTo(editor, 'edit me', ' [used label] ');
+    expect(saveCounting(editor)).toBeLessThan(markdown.length / 4);
+    expect(editor.storage.pubMarkdown.baseline).toBe(
+      markdown.replace('edit me\n', 'edit me \\[used label\\]&#x20;\n'),
+    );
+  });
+
   it.each([
     ['a top-level definition', '[a]: https://example.com'],
     ['a definition in a list', '- [a]: https://example.com'],
