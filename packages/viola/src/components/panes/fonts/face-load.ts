@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 
 import { serializeFontFamily } from '../../../libs/fonts/font-css';
 
-const firstToken = (value: string | undefined) =>
-  value?.trim().split(/\s+/)[0] || 'normal';
+// `auto`, which a descriptor may take, is no value of the shorthand
+const firstToken = (value: string | undefined) => {
+  const token = value?.trim().split(/\s+/)[0];
+  return token && token.toLowerCase() !== 'auto' ? token : 'normal';
+};
 
 /**
  * The `font` shorthand that selects the face. A range of weights or slopes is

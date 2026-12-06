@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { basename } from 'pathe';
-import { useMemo } from 'react';
-import { getVersion, useSnapshot } from 'valtio';
+import { useMemo, useSyncExternalStore } from 'react';
+import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
 import { Code, Trash2 } from '@v/ui/icon';
@@ -287,11 +287,13 @@ function FaceRow({
   const { descriptors } = face;
   const samples = pickFaceSamples(descriptors['unicode-range']);
   const font = fontShorthandOf(face.family, descriptors);
-  const load = useFaceLoadState(
-    font,
-    samples.join(''),
-    getVersion(projectFontStyles),
+  // Every sync of the document's rules, also one that leaves the snapshot's
+  // fields as they were, as when a font file is replaced at the same path
+  const revision = useSyncExternalStore(
+    (onChange) => subscribe(projectFontStyles, onChange),
+    () => getVersion(projectFontStyles),
   );
+  const load = useFaceLoadState(font, samples.join(''), revision);
   const problems = faceProblems(face, styles);
   const label = faceLabel(descriptors);
   // Absent while the document's rules catch up with the CSS, as for a face just added
