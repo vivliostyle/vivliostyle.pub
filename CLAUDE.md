@@ -114,6 +114,7 @@ All responses set COEP `require-corp` + COOP `same-origin` + CORP `cross-origin`
     - State that several features or routes share, or that is persisted, goes in `stores/proxies/` (reached through `stores/accessors.ts`).
     - State that one feature owns for the page's lifetime stays in that feature's own module. A proxy under `libs/` still must not import `stores/`.
     - State tied to one mounted pane that must start fresh on every mount is a bunshi molecule scoped to the pane.
+  - The editor styles the book's text in a Shadow DOM, where `@font-face` does nothing, so the font rules of the project on view are lifted into the app's own document, for every screen that shows text in the project's fonts. Only `@font-face` rules go there: an external stylesheet the project imports is fetched and its `@font-face` rules read out, never linked, so that what a project names cannot restyle the app. Relative URLs are resolved as `@vivliostyle/cli` serves the publication, which places the config's stylesheets and the files of `entryContext` at one root.
   - `templates/basic/`, `templates/minimal/` — project starter templates packed into `.tar.gz` on the fly by the `serveTemplates` Vite plugin and extracted into memfs via `setupTemplate`.
   - `src/client/` — service worker entry (`sw.ts` branches on hostname to call `setupSwHost` or `setupSwIframe`), the CLI worker entry (`cli-worker.ts`), and the host page's end of the `@v:project` relay that the host SW forwards to.
 

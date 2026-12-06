@@ -1,0 +1,165 @@
+import { useEffect } from 'react';
+import { proxy, snapshot, subscribe, useSnapshot } from 'valtio';
+
+import {
+  composeHostFontRules,
+  createStylesheetLoader,
+  extractHostFontRules,
+  type HostFontSheet,
+  type HostFontStylesheetFailure,
+  syncRules,
+  type UnresolvedFontRule,
+} from '../libs/fonts/host-font-css';
+import { $projects } from '../stores/accessors';
+import type { Project } from '../stores/proxies/project';
+
+/** What of the current project's fonts the app's document could not take on. */
+export const projectFontStyles = proxy({
+  unresolved: [] as UnresolvedFontRule[],
+  failures: [] as HostFontStylesheetFailure[],
+});
+
+const loadStylesheet = createStylesheetLoader({
+  fetchText: async (url) => {
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok) {
+      throw new Error(`${response.status} ${response.statusText}`);
+    }
+    return await response.text();
+  },
+});
+
+// A font file replaced at the same path gets a new URL; the document would
+// otherwise keep the font it loaded from the old one.
+const fileVersions = new WeakMap<object, number>();
+let lastFileVersion = 0;
+function versionOf(file: object) {
+  let version = fileVersions.get(file);
+  if (version === undefined) {
+    version = ++lastFileVersion;
+    fileVersions.set(file, version);
+  }
+  return version;
+}
+
+const encodePath = (path: string) =>
+  path.split('/').map(encodeURIComponent).join('/');
+
+function attachProjectFonts(project: Project): () => void {
+  const sheet = new CSSStyleSheet();
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  let rules: string[] = [];
+  let disposed = false;
+  let seq = 0;
+  let lastInputs:
+    | {
+        stylesheets: unknown;
+        installPromise: unknown;
+        entryContext: string;
+        assets: Map<string, unknown>;
+      }
+    | undefined;
+
+  const refresh = async () => {
+    const { theme, sandbox } = project;
+    if (disposed || !sandbox) {
+      return;
+    }
+    // A snapshot keeps its identity until a stylesheet changes
+    const { stylesheets } = snapshot(theme);
+    const { installPromise } = theme;
+    const entryContext = sandbox.vivliostyleConfig.entryContext || '';
+    if (
+      lastInputs?.stylesheets === stylesheets &&
+      lastInputs.installPromise === installPromise &&
+      lastInputs.entryContext === entryContext &&
+      [...lastInputs.assets].every(
+        ([path, file]) => sandbox.files[path] === file,
+      )
+    ) {
+      return;
+    }
+    const run = ++seq;
+    const installed = await installPromise;
+    if (disposed || run !== seq) {
+      return;
+    }
+    const sheets: HostFontSheet[] = [
+      ...(installed
+        ? [
+            {
+              kind: 'package' as const,
+              packageName: installed.packageName,
+              css: installed.bundledCss,
+            },
+          ]
+        : []),
+      ...stylesheets.map(({ path, css }) => ({
+        kind: 'project' as const,
+        path,
+        css,
+      })),
+    ];
+    const extracted = extractHostFontRules(sheets, {
+      entryContext,
+      // Addressed to this project, so that no other project's file of the same path answers
+      assetUrl: ({ path, urlPath }) => {
+        const url = `/vivliostyle/p/${project.projectId}/${encodePath(urlPath)}`;
+        const file = sandbox.files[path];
+        return file ? `${url}?v=${versionOf(file)}` : url;
+      },
+    });
+    lastInputs = {
+      stylesheets,
+      installPromise,
+      entryContext,
+      assets: new Map(extracted.assets.map((it) => [it, sandbox.files[it]])),
+    };
+    const composed = await composeHostFontRules(
+      extracted.parts,
+      loadStylesheet,
+    );
+    if (disposed || run !== seq) {
+      return;
+    }
+    rules = syncRules(sheet, rules, composed.rules);
+    projectFontStyles.unresolved = extracted.unresolved;
+    projectFontStyles.failures = composed.failures;
+  };
+
+  const unsubscribes = [
+    subscribe(project.theme, refresh),
+    ...(project.sandbox ? [subscribe(project.sandbox.files, refresh)] : []),
+  ];
+  refresh();
+
+  return () => {
+    disposed = true;
+    for (const unsubscribe of unsubscribes) {
+      unsubscribe();
+    }
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+      (it) => it !== sheet,
+    );
+    projectFontStyles.unresolved = [];
+    projectFontStyles.failures = [];
+  };
+}
+
+/**
+ * Gives the app's document the fonts of the project on view, for the editor
+ * and every other screen that shows text in them.
+ */
+export function ProjectFontStyles() {
+  const { currentProjectId } = useSnapshot($projects);
+
+  useEffect(() => {
+    const project = currentProjectId && $projects.value[currentProjectId];
+    if (!project) {
+      return;
+    }
+    return attachProjectFonts(project);
+  }, [currentProjectId]);
+
+  return null;
+}

@@ -248,9 +248,10 @@ function quoteCssString(value: string): string {
   return `"${value.replace(/[\\"]/g, '\\$&').replace(/\r\n|[\n\r\f]/g, '\\a ')}"`;
 }
 
-const serializeFontFamily = (family: string) => quoteCssString(family.trim());
+export const serializeFontFamily = (family: string) =>
+  quoteCssString(family.trim());
 
-function serializeFontSrc(entries: readonly FontSrcEntry[]): string {
+export function serializeFontSrc(entries: readonly FontSrcEntry[]): string {
   return entries
     .map((entry) => {
       if (entry.kind === 'local') {
