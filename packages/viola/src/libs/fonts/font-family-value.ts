@@ -194,8 +194,14 @@ export function serializeFontFamilyValue(
 
 export const fontFamilyKey = (name: string) => name.toLowerCase();
 
-/** Tells entries apart as CSS does, which ignores the case of names and keywords. */
-export const fontFamilyEntryKey = (entry: FontFamilyEntry) =>
-  entry.kind === 'family'
-    ? `family:${fontFamilyKey(entry.name)}`
-    : `value:${entry.text.replace(/\s+/g, ' ').toLowerCase()}`;
+/**
+ * Tells entries apart as CSS does: names and keywords ignore case, but the
+ * rest of a value, such as the name of a custom property, does not.
+ */
+export const fontFamilyEntryKey = (entry: FontFamilyEntry) => {
+  if (entry.kind === 'family') {
+    return `family:${fontFamilyKey(entry.name)}`;
+  }
+  const text = entry.text.replace(/\s+/g, ' ');
+  return `value:${isKeyword(text) ? text.toLowerCase() : text}`;
+};

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type FontFamilyEntry,
   familyEntry,
+  fontFamilyEntryKey,
   needsQuotes,
   parseFontFamilyValue,
   readTypedEntries,
@@ -207,5 +208,19 @@ describe('serializeFontFamilyValue', () => {
         describeEntry,
       ),
     ).toEqual(entries.map(describeEntry));
+  });
+});
+
+describe('fontFamilyEntryKey', () => {
+  it('ignores the case of names and keywords, but not of custom properties', () => {
+    expect(fontFamilyEntryKey(familyEntry('Noto Sans'))).toBe(
+      fontFamilyEntryKey(familyEntry('noto sans')),
+    );
+    expect(fontFamilyEntryKey(value('Serif'))).toBe(
+      fontFamilyEntryKey(value('serif')),
+    );
+    expect(fontFamilyEntryKey(value('var(--Body)'))).not.toBe(
+      fontFamilyEntryKey(value('var(--body)')),
+    );
   });
 });
