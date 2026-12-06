@@ -48,6 +48,8 @@ async function open(file: string, sync?: EditorSyncContext): Promise<Editor> {
       saved.push(markdown);
     },
     writeFile: () => {},
+    mediaFileSizeLimit: () => Number.POSITIVE_INFINITY,
+    onMediaRejected: () => {},
   });
   return editor;
 }

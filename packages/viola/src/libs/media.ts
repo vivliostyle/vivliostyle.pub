@@ -68,3 +68,47 @@ export function availableAssetPath(
     if (!exists(candidate)) return candidate;
   }
 }
+
+/** 100 MB, in the decimal units the app shows file sizes in. */
+export const DEFAULT_MEDIA_FILE_SIZE_LIMIT = 100_000_000;
+
+export interface OversizedMediaFile {
+  filename: string;
+  /** The limit, in bytes, the file was over. */
+  limit: number;
+}
+
+/** Splits off the files over `limit` bytes, keeping the order of the rest. */
+export function partitionByMediaFileSize<
+  T extends { name: string; size: number },
+>(
+  files: readonly T[],
+  limit: number,
+): { accepted: T[]; oversized: OversizedMediaFile[] } {
+  const accepted: T[] = [];
+  const oversized: OversizedMediaFile[] = [];
+  for (const file of files) {
+    if (file.size > limit) {
+      oversized.push({ filename: file.name, limit });
+    } else {
+      accepted.push(file);
+    }
+  }
+  return { accepted, oversized };
+}
+
+/** Decimal units, as the limit is set in. */
+export function formatFileSize(bytes: number, locale: string) {
+  const [value, unit] =
+    // From where kilobytes would round up to 1,000
+    bytes >= 999_950
+      ? [bytes / (1000 * 1000), 'megabyte']
+      : bytes >= 1000
+        ? [bytes / 1000, 'kilobyte']
+        : [bytes, 'byte'];
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    maximumFractionDigits: 1,
+  }).format(value);
+}

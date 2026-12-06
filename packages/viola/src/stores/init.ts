@@ -1,6 +1,7 @@
 import { unstable_enableOp } from 'valtio';
 
 import { startProjectRelay } from '../client/project-relay';
+import { startLimits } from './actions/limits';
 import { startProjectFonts } from './project-fonts';
 
 export function initStores(): () => void {
@@ -10,7 +11,9 @@ export function initStores(): () => void {
   unstable_enableOp();
   const stopProjectRelay = startProjectRelay();
   const stopProjectFonts = startProjectFonts();
+  const stopLimits = startLimits();
   return () => {
+    stopLimits();
     stopProjectFonts();
     stopProjectRelay();
     unstable_enableOp(false);

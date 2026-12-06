@@ -64,6 +64,8 @@ async function openEditor(markdown: string): Promise<OpenEditor> {
       }
     },
     writeFile: () => {},
+    mediaFileSizeLimit: () => Number.POSITIVE_INFINITY,
+    onMediaRejected: () => {},
   });
   const pane = document.createElement('div');
   pane.style.height = '100vh';
