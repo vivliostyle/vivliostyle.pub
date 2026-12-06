@@ -22,6 +22,8 @@ export interface EditorDriver extends DriverTarget {
   readonly editor: Editor;
   /** What the last copy or cut put on the clipboard, for a driver that has one. */
   clipboard?(): ClipboardData | null;
+  /** Whether focus is in the editor, where it starts. */
+  hasFocus(): boolean;
   supports(step: Step): boolean;
   perform(step: Step): Promise<void>;
   destroy(): void;

@@ -1,3 +1,4 @@
+import { TAB_FOCUS_MODE_SHORTCUT } from '../../src/tab-focus';
 import { press, run } from '../../testing/steps';
 import type { CaseSuite } from '../../testing/vitest';
 
@@ -270,6 +271,57 @@ export const inputSuites: CaseSuite[] = [
         given: '- a\n  - b‸',
         steps: [press('Shift-Tab')],
         expect: '- a\n- b‸',
+      },
+    ],
+  },
+  {
+    title: 'leaving the editor with Tab',
+    cases: [
+      {
+        name: 'Tab right after Escape moves focus out',
+        given: '- a\n- b‸',
+        steps: [press('Escape'), press('Tab')],
+        expect: '- a\n- b‸',
+        focused: false,
+      },
+      {
+        name: 'Shift-Tab right after Escape moves focus out',
+        given: '- a\n  - b‸',
+        steps: [press('Escape'), press('Shift-Tab')],
+        expect: '- a\n  - b‸',
+        focused: false,
+      },
+      {
+        name: 'a key between Escape and Tab keeps Tab in the editor',
+        given: '- a\n- b‸',
+        steps: [press('Escape'), 'c', press('Tab')],
+        expect: '- a\n  - bc‸',
+        focused: true,
+      },
+      {
+        name: 'Tab in the tab focus mode moves focus out',
+        given: '- a\n- b‸',
+        steps: [press(TAB_FOCUS_MODE_SHORTCUT), 'c', press('Tab')],
+        expect: '- a\n- bc‸',
+        focused: false,
+      },
+      {
+        name: 'Shift-Tab in the tab focus mode moves focus out',
+        given: '- a\n  - b‸',
+        steps: [press(TAB_FOCUS_MODE_SHORTCUT), press('Shift-Tab')],
+        expect: '- a\n  - b‸',
+        focused: false,
+      },
+      {
+        name: 'toggling the tab focus mode off gives Tab back',
+        given: '- a\n- b‸',
+        steps: [
+          press(TAB_FOCUS_MODE_SHORTCUT),
+          press(TAB_FOCUS_MODE_SHORTCUT),
+          press('Tab'),
+        ],
+        expect: '- a\n  - b‸',
+        focused: true,
       },
     ],
   },

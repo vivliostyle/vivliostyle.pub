@@ -62,6 +62,7 @@ export function toKeyEvent(shortcut: string): KeyPress {
     held.add(modifier === 'mod' ? (isMac ? 'meta' : 'ctrl') : modifier);
   }
   const shiftKey = held.has('shift');
+  let defaultPrevented = false;
   const event = {
     key: key.length === 1 && shiftKey ? key.toUpperCase() : key,
     keyCode: keyCodeOf(key),
@@ -69,7 +70,12 @@ export function toKeyEvent(shortcut: string): KeyPress {
     altKey: held.has('alt'),
     ctrlKey: held.has('ctrl'),
     metaKey: held.has('meta'),
-    preventDefault() {},
+    get defaultPrevented() {
+      return defaultPrevented;
+    },
+    preventDefault() {
+      defaultPrevented = true;
+    },
   } as KeyboardEvent;
   return { event, hasModifier: held.size > 0 };
 }
@@ -136,12 +142,35 @@ export function createNodeDriver(
     });
   }
 
-  function keyDown(event: KeyboardEvent): boolean {
-    return someProp('handleKeyDown', (handle) => handle(view, event));
+  let focused = true;
+
+  // Like the view, which leaves a key to the browser once a DOM handler takes
+  // it or prevents its default, and otherwise passes it to the keymaps.
+  function keyDown(event: KeyboardEvent): 'handled' | 'browser' | 'none' {
+    const leftToBrowser = someProp('handleDOMEvents', (handlers) => {
+      const handle = handlers.keydown;
+      return handle ? handle(view, event) || event.defaultPrevented : false;
+    });
+    if (leftToBrowser) {
+      return 'browser';
+    }
+    return someProp('handleKeyDown', (handle) => handle(view, event))
+      ? 'handled'
+      : 'none';
+  }
+
+  // What the browser does with Tab and Shift-Tab: focus goes to the element
+  // before or after the editor, and the document stays as it is.
+  function moveFocusOut(): void {
+    focused = false;
+    const event = { type: 'blur', relatedTarget: null } as FocusEvent;
+    someProp('handleDOMEvents', (handlers) => handlers.blur?.(view, event));
   }
 
   function typeChar(char: string): void {
-    if (keyDown(toKeyEvent(char === ' ' ? 'Space' : char).event)) {
+    if (
+      keyDown(toKeyEvent(char === ' ' ? 'Space' : char).event) === 'handled'
+    ) {
       return;
     }
     const { selection } = editor.state;
@@ -217,10 +246,18 @@ export function createNodeDriver(
       typeChar(event.key);
       return;
     }
-    if (keyDown(event)) {
+    if (keyDown(event) === 'handled') {
       return;
     }
     const { key, altKey, ctrlKey, metaKey } = event;
+    if (key === 'Tab' && !altKey && !ctrlKey && !metaKey) {
+      moveFocusOut();
+      return;
+    }
+    // The view takes Escape whether a handler does or not.
+    if (key === 'Escape') {
+      return;
+    }
     if (
       (key === 'Backspace' || key === 'Delete') &&
       !altKey &&
@@ -249,7 +286,11 @@ export function createNodeDriver(
         step.kind === 'run'
       );
     },
+    hasFocus: () => focused,
     async perform(step: Step) {
+      if (!focused && (step.kind === 'type' || step.kind === 'press')) {
+        throw new Error('Focus has left the editor, which takes no keys');
+      }
       switch (step.kind) {
         case 'type':
           for (const char of Array.from(step.text)) {

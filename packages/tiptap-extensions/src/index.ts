@@ -22,6 +22,7 @@ import {
   vfmNotations,
 } from './markdown/notations/vfm/notations';
 import { SelectedAtoms } from './selected-atoms';
+import { TabFocus } from './tab-focus';
 import { TypedMarks } from './typed-marks';
 
 export {
@@ -102,6 +103,11 @@ export {
 export { isWritableRubyText } from './markdown/notations/vfm/ruby';
 export { slug } from './markdown/notations/vfm/slug';
 export { MarkdownWriteError } from './markdown/write';
+export {
+  isTabFocusMode,
+  TAB_FOCUS_MODE_SHORTCUT,
+  tabMovesFocus,
+} from './tab-focus';
 
 export const IMAGE_MIME_TYPES = [
   'image/png',
@@ -183,6 +189,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
       BlockFormatting,
       InlineBoundaries,
       SelectedAtoms,
+      TabFocus,
       TypedMarks,
       FileMediaHandler.configure({
         allowedMimeTypes: IMAGE_MIME_TYPES,
