@@ -1,4 +1,5 @@
 import { proxy, snapshot, subscribe } from 'valtio';
+import { subscribeKey } from 'valtio/utils';
 
 import {
   composeHostFontRules,
@@ -143,11 +144,19 @@ function attachProjectFonts(project: Project): () => void {
     projectFontStyles.reserved = composed.reserved;
   };
 
+  let unsubscribeFiles: (() => void) | undefined;
+  const watchSandbox = () => {
+    unsubscribeFiles?.();
+    unsubscribeFiles =
+      project.sandbox && subscribe(project.sandbox.files, refresh);
+    refresh();
+  };
   const unsubscribes = [
     subscribe(project.theme, refresh),
-    ...(project.sandbox ? [subscribe(project.sandbox.files, refresh)] : []),
+    subscribeKey(project, 'sandbox', watchSandbox),
+    () => unsubscribeFiles?.(),
   ];
-  refresh();
+  watchSandbox();
 
   return () => {
     disposed = true;
