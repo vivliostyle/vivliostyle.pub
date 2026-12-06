@@ -67,6 +67,7 @@ function attachProjectFonts(project: Project): () => void {
   let seq = 0;
   let lastInputs:
     | {
+        run: number;
         stylesheets: unknown;
         installPromise: unknown;
         entryContext: string;
@@ -83,8 +84,10 @@ function attachProjectFonts(project: Project): () => void {
     const { stylesheets } = snapshot(theme);
     const { installPromise } = theme;
     const entryContext = sandbox.vivliostyleConfig.entryContext || '';
+    // Inputs recorded by a run that a later one superseded may not be what the sheet shows
     if (
-      lastInputs?.stylesheets === stylesheets &&
+      lastInputs?.run === seq &&
+      lastInputs.stylesheets === stylesheets &&
       lastInputs.installPromise === installPromise &&
       lastInputs.entryContext === entryContext &&
       [...lastInputs.assets].every(
@@ -125,6 +128,7 @@ function attachProjectFonts(project: Project): () => void {
       },
     });
     lastInputs = {
+      run,
       stylesheets,
       installPromise,
       entryContext,
@@ -137,6 +141,10 @@ function attachProjectFonts(project: Project): () => void {
     );
     if (disposed || run !== seq) {
       return;
+    }
+    if (composed.failures.length > 0) {
+      // The loader throttles retries, so the next change of the project may try again
+      lastInputs = undefined;
     }
     rules = syncRules(sheet, rules, composed.rules);
     projectFontStyles.unresolved = extracted.unresolved;

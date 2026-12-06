@@ -37,6 +37,19 @@ describe('resolveStylesheetUrl', () => {
     });
   });
 
+  it('names the file a percent-encoded URL names', () => {
+    expect(
+      resolveStylesheetUrl('fonts/my%20font%E3%81%82.woff2', 'f.css', ''),
+    ).toMatchObject({
+      urlPath: 'fonts/my fontあ.woff2',
+      path: 'fonts/my fontあ.woff2',
+    });
+    expect(resolveStylesheetUrl('%2e%2e/a.woff2', 'f.css', '')).toEqual({
+      kind: 'outside',
+      url: '%2e%2e/a.woff2',
+    });
+  });
+
   it('tells URLs that name no file of the project apart', () => {
     expect(resolveStylesheetUrl('../a.woff2', 'f.css', 'drafts')).toEqual({
       kind: 'outside',

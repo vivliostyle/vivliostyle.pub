@@ -321,7 +321,9 @@ export async function composeHostFontRules(
       failures.push({ url, message: messageOf(error) });
       return [];
     }
-    const read = readExternalFontCss(css, url, reservedFamilies);
+    // A protocol-relative URL is no base URL; the app's document is always HTTPS
+    const baseUrl = url.startsWith('//') ? `https:${url}` : url;
+    const read = readExternalFontCss(css, baseUrl, reservedFamilies);
     const { imports, faces } = read;
     reserved.push(...read.reserved.map((family) => ({ url, family })));
     const imported = await Promise.all(

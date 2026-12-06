@@ -345,6 +345,24 @@ describe('composeHostFontRules', () => {
       },
     ]);
   });
+
+  it('resolves URLs in a protocol-relative stylesheet', async () => {
+    const load = vi.fn(
+      async (_url: string) =>
+        `@import "b.css";\n@font-face { font-family: A; src: url(a.woff2); }`,
+    );
+    const { rules } = await composeHostFontRules(
+      [{ kind: 'stylesheet', url: '//a.test/a.css' }],
+      load,
+    );
+    expect(load.mock.calls.map(([url]) => url)).toEqual([
+      '//a.test/a.css',
+      'https://a.test/b.css',
+    ]);
+    expect(rules).toContain(
+      '@font-face{font-family:"A";src:url("https://a.test/a.woff2")}',
+    );
+  });
 });
 
 describe('composeHostFontRules, for what reaches the app', () => {

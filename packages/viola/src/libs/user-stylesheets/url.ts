@@ -11,6 +11,15 @@ export type StylesheetUrlTarget =
 
 const ABSOLUTE_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 
+// The server decodes the path it is asked for, so `a%20b.woff2` names the file `a b.woff2`
+function decodeUrlPath(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 /**
  * Resolves a URL in a stylesheet of the config's `theme` as `@vivliostyle/cli`
  * serves it. The CLI copies such a stylesheet, unchanged, to where it sits
@@ -29,7 +38,7 @@ export function resolveStylesheetUrl(
   if (url.startsWith('/')) {
     return { kind: 'root-relative', url };
   }
-  const clean = url.replace(/[?#].*$/, '');
+  const clean = decodeUrlPath(url.replace(/[?#].*$/, ''));
   const urlPath = normalize(join(dirname(stylesheetPath), clean));
   if (clean === '' || urlPath === '..' || urlPath.startsWith('../')) {
     return { kind: 'outside', url };
