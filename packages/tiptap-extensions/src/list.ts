@@ -1,4 +1,4 @@
-import { ListKeymap } from '@tiptap/extension-list';
+import { ListItem, ListKeymap } from '@tiptap/extension-list';
 import { type EditorState, TextSelection } from '@tiptap/pm/state';
 
 function isInListItemContinuation(state: EditorState): boolean {
@@ -29,5 +29,18 @@ export const PubListKeymap = ListKeymap.extend({
       Backspace: backspace('Backspace'),
       'Mod-Backspace': backspace('Mod-Backspace'),
     };
+  },
+});
+
+// Tab and Shift-Tab are the structure Tab's, which moves a block in an item
+// on its own and an item only from its first block.
+export const PubListItem = ListItem.extend({
+  addKeyboardShortcuts() {
+    const shortcuts = this.parent?.() ?? {};
+    return Object.fromEntries(
+      Object.entries(shortcuts).filter(
+        ([key]) => key !== 'Tab' && key !== 'Shift-Tab',
+      ),
+    );
   },
 });

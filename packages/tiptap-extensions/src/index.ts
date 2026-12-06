@@ -23,6 +23,7 @@ import {
 } from './markdown/notations/vfm/notations';
 import { SelectedAtoms } from './selected-atoms';
 import { TabFocus } from './tab-focus';
+import { TabStructure } from './tab-structure';
 import { TypedMarks } from './typed-marks';
 
 export {
@@ -190,6 +191,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
       InlineBoundaries,
       SelectedAtoms,
       TabFocus,
+      TabStructure,
       TypedMarks,
       FileMediaHandler.configure({
         allowedMimeTypes: IMAGE_MIME_TYPES,

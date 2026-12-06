@@ -9,13 +9,13 @@ import { Heading } from '@tiptap/extension-heading';
 import { HorizontalRule } from '@tiptap/extension-horizontal-rule';
 import { Italic } from '@tiptap/extension-italic';
 import { Link } from '@tiptap/extension-link';
-import { ListItem, OrderedList } from '@tiptap/extension-list';
+import { OrderedList } from '@tiptap/extension-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Text } from '@tiptap/extension-text';
 import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { CodeBlockPrism, toInfoString } from '../../code-block-prism';
-import { PubListKeymap } from '../../list';
+import { PubListItem, PubListKeymap } from '../../list';
 import { parseMarkdown } from '../extension';
 import type { MdastNodeOf, UnknownMdastNode } from '../mdast';
 import { transformPlugin } from '../micromark';
@@ -297,7 +297,7 @@ const PubOrderedList = OrderedList.extend({ gapsBeside: true });
 
 const listNotation = defineNotation({
   name: 'list',
-  extensions: [PubBulletList, PubOrderedList, ListItem, PubListKeymap],
+  extensions: [PubBulletList, PubOrderedList, PubListItem, PubListKeymap],
   fromMarkdown: {
     list: (node, context) => {
       const items = context.blocks(node);
