@@ -219,7 +219,9 @@ function FamilyCard({
   fontCss: string;
   styles: FontStyles;
 }) {
-  const removable = font.faces.every(isInFontStylesheet);
+  // A single face is deleted from its own row, which says what goes
+  const removable =
+    font.faces.length > 1 && font.faces.every(isInFontStylesheet);
   return (
     <li className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
@@ -249,7 +251,6 @@ function FamilyCard({
             face={face}
             fontCss={fontCss}
             styles={styles}
-            single={font.faces.length === 1}
           />
         ))}
       </ul>
@@ -261,13 +262,10 @@ function FaceRow({
   face,
   fontCss,
   styles,
-  single,
 }: {
   face: Face;
   fontCss: string;
   styles: FontStyles;
-  /** The family's only face, which goes with the family. */
-  single: boolean;
 }) {
   const { descriptors } = face;
   const samples = pickFaceSamples(descriptors['unicode-range']);
@@ -319,27 +317,25 @@ function FaceRow({
         <span>{sourceLabel(face.source)}</span>
         <span className="ms-auto">
           {isInFontStylesheet(face) ? (
-            !single && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2"
-                onClick={() =>
-                  remove(
-                    { kind: 'faces', faces: [face] },
-                    fontCss,
-                    m.fonts_delete_face_confirm({
-                      family: face.family,
-                      face: label,
-                    }),
-                  )
-                }
-              >
-                <Trash2 />
-                {m.fonts_delete_face_button()}
-              </Button>
-            )
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2"
+              onClick={() =>
+                remove(
+                  { kind: 'faces', faces: [face] },
+                  fontCss,
+                  m.fonts_delete_face_confirm({
+                    family: face.family,
+                    face: label,
+                  }),
+                )
+              }
+            >
+              <Trash2 />
+              {m.fonts_delete_face_button()}
+            </Button>
           ) : (
             <DefinedElsewhere path={face.rule.path} />
           )}
