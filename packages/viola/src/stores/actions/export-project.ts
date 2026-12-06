@@ -58,8 +58,8 @@ async function readExternalStylesheetFonts(): Promise<
 
 /**
  * Resolves with the external stylesheets the project's fonts come from: an
- * EPUB may not load a stylesheet from outside it, so those fonts do not work
- * in the EPUB.
+ * EPUB may not use a stylesheet from outside it, so those fonts are not in the
+ * EPUB.
  */
 export async function exportEpub(): Promise<{
   externalStylesheets: ExternalStylesheetFonts<FontProviderId>[];
