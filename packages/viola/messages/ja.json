@@ -184,7 +184,7 @@
   "media_font_style_label": "スタイル",
   "media_font_weight_label": "ウェイト",
   "media_fonts_empty_state": "まだフォントがありません。上のボタンからWOFF、WOFF2、TTF、OTFのファイルをアップロードするか、ここにドロップしてください。",
-  "media_fonts_pane_description": "フォントをアップロードしても、ファイルが置かれるだけです。本で使うフォントはフォント設定で選びます。",
+  "media_fonts_pane_description": "本で使うフォントを選択するには、使用したいフォントをアップロードしてからフォント設定で選んでください。",
   "media_fonts_pane_link": "フォント設定を開く",
   "media_fonts_section_title": "フォントファイル",
   "media_images_section_title": "画像",

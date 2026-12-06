@@ -5,7 +5,7 @@ import { Suspense, use, useId, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Trash2, Type, Upload } from '@v/ui/icon';
+import { Lightbulb, Trash2, Type, Upload } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
@@ -99,16 +99,22 @@ export function FontSection({
           {m.media_upload_font_button()}
         </Button>
       </div>
-      <div className="grid gap-2 justify-items-start">
-        <p className="text-sm text-muted-foreground">
-          {m.media_fonts_pane_description()}
-        </p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/projects/$projectId/fonts" params={{ projectId }}>
-            <Type aria-hidden />
-            {m.media_fonts_pane_link()}
-          </Link>
-        </Button>
+      <div className="flex items-start gap-2 rounded-md border p-3 text-xs">
+        <Lightbulb
+          aria-hidden
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+        <div className="grid gap-2 justify-items-start">
+          <p className="text-muted-foreground">
+            {m.media_fonts_pane_description()}
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/projects/$projectId/fonts" params={{ projectId }}>
+              <Type aria-hidden />
+              {m.media_fonts_pane_link()}
+            </Link>
+          </Button>
+        </div>
       </div>
       {fonts.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-8">

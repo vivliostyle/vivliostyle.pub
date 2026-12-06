@@ -184,7 +184,7 @@
   "media_font_style_label": "Style",
   "media_font_weight_label": "Weight",
   "media_fonts_empty_state": "No fonts yet. Upload WOFF, WOFF2, TTF or OTF files from the button above, or drop them here.",
-  "media_fonts_pane_description": "Uploading a font only stores the file. Choose the fonts the book uses in the font settings.",
+  "media_fonts_pane_description": "To choose the fonts the book uses, upload the fonts you want to use, then choose them in the font settings.",
   "media_fonts_pane_link": "Open font settings",
   "media_fonts_section_title": "Font files",
   "media_images_section_title": "Images",
