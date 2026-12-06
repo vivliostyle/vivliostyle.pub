@@ -1,5 +1,6 @@
 import { invariant } from 'outvariant';
 
+import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import {
   type ProjectFontRemoval,
   removeProjectFont,
@@ -10,6 +11,7 @@ import {
 } from '../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../accessors';
 import { type FontProviderId, fontProviders } from '../font-providers';
+import { loadFontStylesheet } from '../project-fonts';
 
 /**
  * Rewrites the project's font stylesheet with `edit`. The stylesheet is
@@ -63,5 +65,18 @@ export async function removeProjectFonts(
       readFrom,
       providers: fontProviders,
     }),
+  );
+}
+
+/** The external stylesheets that the current project's fonts come from. */
+export async function readProjectExternalStylesheetFonts() {
+  return readExternalStylesheetFonts(
+    $theme.valueOrThrow().stylesheets.map(({ path, css }) => ({ path, css })),
+    {
+      providers: fontProviders,
+      entryContext:
+        $sandbox.valueOrThrow().vivliostyleConfig.entryContext || '',
+      loadStylesheet: loadFontStylesheet,
+    },
   );
 }

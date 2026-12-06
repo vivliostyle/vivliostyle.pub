@@ -1,4 +1,7 @@
+import type { ExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import { $cli } from '../accessors';
+import type { FontProviderId } from '../font-providers';
+import { readProjectExternalStylesheetFonts } from './fonts';
 
 function downloadFile({
   name,
@@ -19,7 +22,22 @@ function downloadFile({
   document.body.removeChild(a);
 }
 
-export async function exportEpub() {
+/**
+ * Resolves with the external stylesheets the project's fonts come from: an
+ * EPUB may not use a stylesheet from outside it, so those fonts are not in the
+ * EPUB.
+ */
+export async function exportEpub(): Promise<{
+  externalStylesheets: ExternalStylesheetFonts<FontProviderId>[];
+}> {
+  // Started before the build so that it reads the stylesheets that are built
+  const externalStylesheets = readProjectExternalStylesheetFonts().catch(
+    (error) => {
+      // The notice is secondary; the EPUB is still exported without it
+      console.error(error);
+      return [];
+    },
+  );
   const cli = await $cli.valueOrThrow().createRemotePromise();
   const content = await cli.buildEpub();
   downloadFile({
@@ -27,6 +45,7 @@ export async function exportEpub() {
     mimeType: 'application/epub+zip',
     content,
   });
+  return { externalStylesheets: await externalStylesheets };
 }
 
 export async function exportWebPub() {
