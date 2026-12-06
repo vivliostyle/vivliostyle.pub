@@ -30,6 +30,10 @@ import {
   type ThemeVariableSchema,
 } from '../../libs/theme-variables';
 import { commitValue } from './commit';
+import {
+  type FontFamilyPicker,
+  FontFamilyPickerProvider,
+} from './font-family-field';
 import { AnnouncerProvider } from './live-region';
 import { getWritingMode } from './margin-box-content';
 import { getCategoryLabel, getGroupLabel, qualifyLabel } from './messages';
@@ -66,6 +70,7 @@ export interface ThemeCssEditorProps {
   /** The view to open with; later changes do not reach the editor. */
   initialView?: ThemeCssEditorView;
   onViewChange?: (view: ThemeCssEditorView) => void;
+  fontFamilyPicker?: FontFamilyPicker;
 }
 
 type SchemaResult =
@@ -358,6 +363,7 @@ export default function ThemeCssEditor({
   onCssChange,
   initialView = defaultThemeCssEditorView,
   onViewChange,
+  fontFamilyPicker,
 }: ThemeCssEditorProps) {
   const [mode, setMode] = useState<ThemeCssEditorMode>(initialView.mode);
   // Opening the CSS editor loads it, and retrying loads the schema: both keep
@@ -505,116 +511,122 @@ export default function ThemeCssEditor({
 
   return (
     <AnnouncerProvider>
-      <div ref={rootRef} className="@container">
-        <div
-          ref={headerRef}
-          className="sticky top-0 z-10 grid gap-2 bg-background py-2"
-        >
-          <div className="flex items-center gap-2">
-            {showToolbar && (
-              <SettingsSearchField {...settings.search} className="flex-1" />
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="ml-auto"
-              loading={isPending}
-              onClick={() => switchMode(isCss ? 'settings' : 'css')}
-            >
-              {isCss ? <SlidersHorizontal aria-hidden /> : <Code aria-hidden />}
-              <span>
-                {isCss
-                  ? m.theme_settings_mode_gui()
-                  : m.theme_settings_mode_css()}
-              </span>
-              <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
-            </Button>
-          </div>
-          {showToolbar && (
-            <>
-              <SettingsToolbar {...settings.toolbar} />
-              {model && (
-                <SettingsSectionSelect {...toc} className="@md:hidden" />
+      <FontFamilyPickerProvider picker={fontFamilyPicker}>
+        <div ref={rootRef} className="@container">
+          <div
+            ref={headerRef}
+            className="sticky top-0 z-10 grid gap-2 bg-background py-2"
+          >
+            <div className="flex items-center gap-2">
+              {showToolbar && (
+                <SettingsSearchField {...settings.search} className="flex-1" />
               )}
-            </>
-          )}
-        </div>
-        {/* Outside the views, so that switching to the settings changes the
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ml-auto"
+                loading={isPending}
+                onClick={() => switchMode(isCss ? 'settings' : 'css')}
+              >
+                {isCss ? (
+                  <SlidersHorizontal aria-hidden />
+                ) : (
+                  <Code aria-hidden />
+                )}
+                <span>
+                  {isCss
+                    ? m.theme_settings_mode_gui()
+                    : m.theme_settings_mode_css()}
+                </span>
+                <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
+              </Button>
+            </div>
+            {showToolbar && (
+              <>
+                <SettingsToolbar {...settings.toolbar} />
+                {model && (
+                  <SettingsSectionSelect {...toc} className="@md:hidden" />
+                )}
+              </>
+            )}
+          </div>
+          {/* Outside the views, so that switching to the settings changes the
             text of a mounted region, which is what gets announced. */}
-        <div role="status">
-          {model && model.diagnostics.length > 0 && (
-            <div className="mb-2 flex items-start gap-2 rounded-md border border-destructive/50 p-3 text-sm">
-              <TriangleAlert
-                aria-hidden
-                className="mt-0.5 size-4 shrink-0 text-destructive"
+          <div role="status">
+            {model && model.diagnostics.length > 0 && (
+              <div className="mb-2 flex items-start gap-2 rounded-md border border-destructive/50 p-3 text-sm">
+                <TriangleAlert
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0 text-destructive"
+                />
+                <div className="grid flex-1 justify-items-start gap-2">
+                  <p>{m.theme_settings_css_broken()}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    loading={isPending}
+                    onClick={() => switchMode('css')}
+                  >
+                    <span>{m.theme_settings_open_css_editor()}</span>
+                    <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+          {isCss ? (
+            <CodeEditor
+              aria-label={m.theme_custom_css_editor_aria()}
+              code={css}
+              onCodeUpdate={emit}
+            />
+          ) : schema && model ? (
+            <div className="grid items-start gap-x-4 @md:grid-cols-[10rem_minmax(0,1fr)] @3xl:grid-cols-[14rem_minmax(0,1fr)]">
+              <SettingsToc
+                {...toc}
+                className="sticky top-(--settings-header-height) hidden max-h-[calc(100svh-var(--settings-header-height))] overflow-y-auto overscroll-contain scrollbar-stable py-2 @md:block"
               />
-              <div className="grid flex-1 justify-items-start gap-2">
-                <p>{m.theme_settings_css_broken()}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  loading={isPending}
-                  onClick={() => switchMode('css')}
+              <div
+                ref={listRef}
+                className="min-w-0 scroll-mt-(--settings-header-height) py-2"
+              >
+                <PrerenderedViews
+                  current={settings.lists.current}
+                  keys={settings.lists.keys}
                 >
-                  <span>{m.theme_settings_open_css_editor()}</span>
-                  <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
-                </Button>
+                  {(key) => (
+                    <SettingsList
+                      {...settings.list}
+                      rows={settings.lists.getRows(key)}
+                      model={model}
+                      onCommit={handleCommit}
+                      onSelectSection={handleSelect}
+                    />
+                  )}
+                </PrerenderedViews>
               </div>
             </div>
+          ) : (
+            <div className="grid justify-items-start gap-2 py-4 text-sm">
+              <p role="alert">{m.theme_settings_load_error()}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={isPending}
+                onClick={() =>
+                  startTransition(() => setSchemaPromise(requestSchema(true)))
+                }
+              >
+                <span>{m.theme_settings_retry()}</span>
+                <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
+              </Button>
+            </div>
           )}
         </div>
-        {isCss ? (
-          <CodeEditor
-            aria-label={m.theme_custom_css_editor_aria()}
-            code={css}
-            onCodeUpdate={emit}
-          />
-        ) : schema && model ? (
-          <div className="grid items-start gap-x-4 @md:grid-cols-[10rem_minmax(0,1fr)] @3xl:grid-cols-[14rem_minmax(0,1fr)]">
-            <SettingsToc
-              {...toc}
-              className="sticky top-(--settings-header-height) hidden max-h-[calc(100svh-var(--settings-header-height))] overflow-y-auto overscroll-contain scrollbar-stable py-2 @md:block"
-            />
-            <div
-              ref={listRef}
-              className="min-w-0 scroll-mt-(--settings-header-height) py-2"
-            >
-              <PrerenderedViews
-                current={settings.lists.current}
-                keys={settings.lists.keys}
-              >
-                {(key) => (
-                  <SettingsList
-                    {...settings.list}
-                    rows={settings.lists.getRows(key)}
-                    model={model}
-                    onCommit={handleCommit}
-                    onSelectSection={handleSelect}
-                  />
-                )}
-              </PrerenderedViews>
-            </div>
-          </div>
-        ) : (
-          <div className="grid justify-items-start gap-2 py-4 text-sm">
-            <p role="alert">{m.theme_settings_load_error()}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              loading={isPending}
-              onClick={() =>
-                startTransition(() => setSchemaPromise(requestSchema(true)))
-              }
-            >
-              <span>{m.theme_settings_retry()}</span>
-              <LoadingUI>{m.theme_settings_loading()}</LoadingUI>
-            </Button>
-          </div>
-        )}
-      </div>
+      </FontFamilyPickerProvider>
     </AnnouncerProvider>
   );
 }

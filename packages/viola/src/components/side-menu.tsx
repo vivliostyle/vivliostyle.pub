@@ -45,6 +45,7 @@ import {
   Palette,
   Printer,
   Trash2,
+  Type,
   UserRound,
 } from '@v/ui/icon';
 import { cn } from '@v/ui/lib/utils';
@@ -265,6 +266,15 @@ function ProjectDropdownMenu({ children }: React.PropsWithChildren) {
           >
             <ImageIcon />
             <span>{m.side_menu_media()}</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link
+            to="/projects/$projectId/fonts"
+            params={{ projectId: projectSnap.projectId }}
+          >
+            <Type />
+            <span>{m.side_menu_fonts()}</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

@@ -2,11 +2,15 @@ import { invariant } from 'outvariant';
 
 import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import {
+  type ProjectFontRemoval,
+  removeProjectFont,
+} from '../../libs/fonts/project-fonts';
+import {
   FONT_STYLESHEET_PATH,
   insertThemeStylesheetEntry,
 } from '../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../accessors';
-import { fontProviders } from '../font-providers';
+import { type FontProviderId, fontProviders } from '../font-providers';
 import { loadFontStylesheet } from '../project-fonts';
 
 /**
@@ -45,6 +49,23 @@ export async function editFontStylesheet(edit: (css: string) => string) {
   // Written at once: a font edit is a single action, and the config already
   // lists the stylesheet, which must not be left behind its content.
   $$theme.flushStylesheetEdits();
+}
+
+/**
+ * Removes fonts from the project's font stylesheet. `readFrom` is the
+ * stylesheet the fonts were read from; the font files stay.
+ */
+export async function removeProjectFonts(
+  removal: ProjectFontRemoval<FontProviderId>,
+  readFrom: string,
+) {
+  await editFontStylesheet((css) =>
+    removeProjectFont(css, removal, {
+      path: FONT_STYLESHEET_PATH,
+      readFrom,
+      providers: fontProviders,
+    }),
+  );
 }
 
 /** The external stylesheets that the current project's fonts come from. */

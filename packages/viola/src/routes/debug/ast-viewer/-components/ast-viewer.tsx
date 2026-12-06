@@ -38,7 +38,7 @@ import {
   EditArea,
   EditorStyleContainer,
 } from '../../../../components/content-editor/view';
-import { workerHighlighter } from '../../../../libs/editor/code-highlighter';
+import { workerHighlighter } from '../../../../libs/editor/code-highlight';
 import { createObjectUrlImageSaver } from '../../../../libs/editor/image-saver';
 import { insertImageFiles } from '../../../../libs/editor/insert-image';
 import { temmlTypesetter } from '../../../../libs/editor/math-typesetter';

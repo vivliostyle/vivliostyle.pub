@@ -43,3 +43,42 @@ export function pickFontSamples(codePoints: CodePointRanges): string[] {
   }
   return fallback ? [fallback] : [];
 }
+
+const UNICODE_RANGE = /^u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?$/i;
+const MAX_CODE_POINT = 0x10ffff;
+
+/**
+ * Reads the value of `unicode-range`. `undefined` for a value CSS would drop,
+ * which leaves the face every character.
+ */
+export function parseUnicodeRange(value: string): CodePointRanges | undefined {
+  const ranges: [number, number][] = [];
+  for (const token of value.split(',')) {
+    const match = token.trim().match(UNICODE_RANGE);
+    if (!match) {
+      return;
+    }
+    const [, first, last] = match;
+    if (first.includes('?') && (last || /\?[^?]/.test(first))) {
+      return;
+    }
+    const start = Number.parseInt(first.replace(/\?/g, '0'), 16);
+    const end = Number.parseInt(last ?? first.replace(/\?/g, 'f'), 16);
+    if (start > end || start > MAX_CODE_POINT) {
+      return;
+    }
+    ranges.push([start, Math.min(end, MAX_CODE_POINT)]);
+  }
+  return ranges.sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * The samples for a face of a stylesheet, whose characters are known only by
+ * its `unicode-range`: a face without one shows the Latin and the Japanese
+ * sample whether it has them or not.
+ */
+export function pickFaceSamples(unicodeRange: string | undefined): string[] {
+  const ranges =
+    unicodeRange === undefined ? undefined : parseUnicodeRange(unicodeRange);
+  return ranges ? pickFontSamples(ranges) : [LATIN_SAMPLE, JAPANESE_SAMPLES[0]];
+}

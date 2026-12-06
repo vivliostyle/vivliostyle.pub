@@ -20,6 +20,8 @@ export const projectFontStyles = proxy({
   unresolved: [] as UnresolvedFontRule[],
   failures: [] as HostFontStylesheetFailure[],
   reserved: [] as HostFontReservedFace[],
+  /** The document's font rules may not yet be those of the project's CSS. */
+  pending: false,
 });
 
 // The project's fonts reach every screen, so a face named as one of these would replace the app's own text.
@@ -60,6 +62,7 @@ const encodePath = (path: string) =>
 
 function attachProjectFonts(project: Project): () => void {
   const reservedFamilies = appFontFamilies();
+  projectFontStyles.pending = true;
   const sheet = new CSSStyleSheet();
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   let rules: string[] = [];
@@ -97,6 +100,7 @@ function attachProjectFonts(project: Project): () => void {
       return;
     }
     const run = ++seq;
+    projectFontStyles.pending = true;
     const installed = await installPromise;
     if (disposed || run !== seq) {
       return;
@@ -150,6 +154,7 @@ function attachProjectFonts(project: Project): () => void {
     projectFontStyles.unresolved = extracted.unresolved;
     projectFontStyles.failures = composed.failures;
     projectFontStyles.reserved = composed.reserved;
+    projectFontStyles.pending = false;
   };
 
   let unsubscribeFiles: (() => void) | undefined;
@@ -177,6 +182,7 @@ function attachProjectFonts(project: Project): () => void {
     projectFontStyles.unresolved = [];
     projectFontStyles.failures = [];
     projectFontStyles.reserved = [];
+    projectFontStyles.pending = false;
   };
 }
 
