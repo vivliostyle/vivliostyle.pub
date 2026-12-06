@@ -25,9 +25,9 @@ export function EpubExternalFontsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{m.side_menu_epub_external_fonts_title()}</DialogTitle>
+          <DialogTitle>{m.epub_external_fonts_title()}</DialogTitle>
           <DialogDescription>
-            {m.side_menu_epub_external_fonts_description()}
+            {m.epub_external_fonts_description()}
           </DialogDescription>
         </DialogHeader>
         <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -37,7 +37,7 @@ export function EpubExternalFontsDialog({
               <li key={url} className="break-all">
                 {families.length > 0
                   ? families.join(', ')
-                  : m.side_menu_epub_external_fonts_unknown({ url })}
+                  : m.epub_external_fonts_unknown({ url })}
                 {provider && (
                   <span className="text-muted-foreground">
                     {` (${provider.name})`}
@@ -49,7 +49,7 @@ export function EpubExternalFontsDialog({
         </ul>
         <DialogFooter>
           <DialogClose asChild>
-            <Button>{m.side_menu_epub_external_fonts_close()}</Button>
+            <Button>{m.epub_external_fonts_close()}</Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
