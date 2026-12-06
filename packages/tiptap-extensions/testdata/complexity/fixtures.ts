@@ -33,7 +33,7 @@ export function allNotationsDocument(copies: number): string {
   const parts = Array.from({ length: copies }, (_, index) =>
     chaptersCopy(index),
   );
-  parts.splice(Math.ceil(copies / 2), 0, `${EDIT_POINT}\n`);
+  parts.splice(Math.floor(copies / 2), 0, `${EDIT_POINT}\n`);
   return head + parts.join('\n');
 }
 

@@ -6,6 +6,7 @@ import {
   baseDocumentOf,
   baseNodeOf,
 } from './base';
+import { LABEL_RE, looseLabel } from './labels';
 import {
   type ParsedBody,
   type SourceDefinition,
@@ -141,16 +142,6 @@ function countUses(
   }
 }
 
-/** The labels of link reference definitions, compared loosely. */
-function looseLabel(text: string): string {
-  return text
-    .toLowerCase()
-    .toUpperCase()
-    .replace(/[\s>]+/g, '');
-}
-
-const LABEL_RE = /^ {0,3}\[((?:[^\]\\]|\\.)+)\]:/;
-
 /**
  * A body as it was last read, block by block. A body written by changing a
  * few blocks of another is put together from the blocks that stayed and the
@@ -168,7 +159,7 @@ export class BodySnapshot {
     /** `null` when the blocks do not account for the whole body. */
     readonly reading: ReadBlocks | null,
     /** As `MarkdownWriter` gathers them from the top-level blocks. */
-    readonly topDefinitions: string | null,
+    readonly topDefinitions: readonly string[],
     private readonly counts: StyleCounts,
     /** The reading of the whole body, when it was read in one parse. */
     readonly whole: ParsedBody | null,
@@ -184,18 +175,12 @@ export class BodySnapshot {
       nodes.push(parsed.doc.child(index));
     }
     const read = readBlocks(parsed, nodes, traits);
-    const texts = nodes
+    const topDefinitions = nodes
       .filter((node) => traits.isDefinitionBlock(node))
       .map((node) => node.textContent);
     const counts: StyleCounts = new Map();
     countUses(counts, parsed.styleUses, 1);
-    return new BodySnapshot(
-      parsed.body,
-      read,
-      texts.length === 0 ? null : texts.join('\n\n'),
-      counts,
-      parsed,
-    );
+    return new BodySnapshot(parsed.body, read, topDefinitions, counts, parsed);
   }
 
   /** Whether the blocks can be taken apart and put together again. */

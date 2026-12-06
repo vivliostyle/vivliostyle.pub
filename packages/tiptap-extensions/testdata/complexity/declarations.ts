@@ -1,7 +1,14 @@
 import type { ComplexityDeclaration, Failure } from '../../testing/complexity';
 import type { WorkCounts } from '../../testing/work-counters';
 import { documentLength, editSize, headingCount } from './fixtures';
-import { keystroke, load, pasteContent, save } from './operations';
+import {
+  keystroke,
+  load,
+  pasteContent,
+  save,
+  saveAfterDot,
+  saveTrailingSpace,
+} from './operations';
 
 const SEARCHED_CHILDREN =
   'to find the decorations of each top-level node it renders, the view goes through the top-level nodes with decorations in them, such as inline boundaries, highlighted code and footnote numbers, from the first';
@@ -46,6 +53,8 @@ export const declarations: (ComplexityDeclaration & {
     order: 'O(1)',
   },
   { operation: save, axis: editSize, order: 'O(n)' },
+  { operation: saveTrailingSpace, axis: documentLength, order: 'O(1)' },
+  { operation: saveAfterDot, axis: documentLength, order: 'O(1)' },
   { operation: save, axis: headingCount, order: 'O(1)' },
   {
     operation: pasteContent,
