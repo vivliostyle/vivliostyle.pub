@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react';
 
+import { readFontFile } from '../../../libs/fonts/file/font-metadata';
 import type { FontMetadata } from '../../../libs/fonts/file/metadata';
-import { readFontFile } from '../../../libs/fonts/file/read-font-file';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 

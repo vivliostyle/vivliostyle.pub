@@ -1,6 +1,6 @@
 import * as Comlink from 'comlink';
 
-import type { FontMetadataWorker } from './font-metadata-worker';
+import type { FontMetadataWorker } from './font-metadata.worker';
 import type { FontMetadata } from './metadata';
 import { FontFileError } from './sfnt';
 
@@ -13,7 +13,7 @@ let worker: Comlink.Remote<FontMetadataWorker> | null = null;
  */
 export async function readFontFile(bytes: Uint8Array): Promise<FontMetadata> {
   worker ??= Comlink.wrap<FontMetadataWorker>(
-    new Worker(new URL('./font-metadata-worker.ts', import.meta.url), {
+    new Worker(new URL('./font-metadata.worker.ts', import.meta.url), {
       type: 'module',
       name: '@v:viola:font-metadata',
     }),
