@@ -20,12 +20,12 @@ This project is funded by NLnet and discloses its generative AI usage in [`AI_PO
 
 If you encounter a sandbox restriction that blocks legitimate work, surface it to the user and let them decide — don't silently retry with the sandbox disabled.
 
-> **Note on pnpm:** the repo's `.npmrc` is tuned so that `pnpm install` (and every other pnpm command) completes inside the sandbox:
+> **Note on pnpm:** pnpm 11 reads only auth and registry settings from `.npmrc`; other settings live in `pnpm-workspace.yaml` or come from `pnpm_config_*` environment variables. For `pnpm install` to complete inside the sandbox:
 >
-> - `store-dir` / `cache-dir` / `state-dir` are pinned to `./.pnpm-store`, `./.pnpm-cache`, `./.pnpm-state` (in-repo, sandbox-writable). Don't relocate them back to the home directory.
-> - `virtual-store-dir` is `${PNPM_VIRTUAL_STORE_DIR:-node_modules/.pnpm}`. Some npm packages (e.g. `iconv-lite`) ship a `.idea/codeStyles/...` directory in their tarball; some agent sandboxes block writes anywhere under `.idea/**` to protect IDE config. Setting `PNPM_VIRTUAL_STORE_DIR` to a sandbox-writable temp path (e.g. `/tmp/claude/vsp-vstore` or `$TMPDIR/vsp-vstore`) moves the package extraction (including those `.idea` paths) outside `node_modules` and the sandbox's protected scope.
+> - The virtual store (`node_modules/.pnpm`) must be outside the agent's working directory. Some packages ship `.idea/` or `.vscode/` directories, and Claude Code's sandbox refuses writes to those anywhere below the working directory, whatever `allowWrite` says. Before the first install in a checkout, make `node_modules/.pnpm` a symlink to an empty directory of that checkout's own, outside it and writable in the sandbox. pnpm installs through the link and records its default location, so later installs need no setting. Delete that directory along with the checkout.
+> - The store must be writable in the sandbox and outside the working directory as well. Point `pnpm_config_store_dir` at a single store, such as the main checkout's `.pnpm-store`, so that every worktree shares it and installs in seconds.
 >
-> Claude Code agents auto-inherit `PNPM_VIRTUAL_STORE_DIR=/tmp/claude/vsp-vstore` via this repo's `.claude/settings.json`. Other agent harnesses must export it manually before running `pnpm install`. CI and human shells leave it unset and fall back to the default in-`node_modules` virtual store.
+> Vite loads dependencies by their real paths, so the Vite configs that load files of dependencies allow the virtual store's real path in `server.fs.allow`. CI and human shells do neither of the above and keep pnpm's defaults.
 
 ## Repository overview
 
@@ -151,7 +151,7 @@ All responses set COEP `require-corp` + COOP `same-origin` + CORP `cross-origin`
 
 - **`packages/ui/`** (`@v/ui`) — Radix UI primitives wrapped in a shadcn-style component layer. Tailwind v4.
 
-- **`packages/config/`** (`@v/config`) — shared `tsconfig` bases and `get-project-root.js` (used to locate `secrets/`).
+- **`packages/config/`** (`@v/config`) — shared `tsconfig` bases and helpers that locate the project root (for `secrets/`) and the real path of the virtual store.
 
 - **`packages/preview-sandbox-proxy/`** (`@v/preview-sandbox-proxy`) — a standalone Cloudflare Worker, not part of the app bundle. It serves PR-preview sandbox subdomains on `vspub.dev` by proxying them to the PR's workers.dev preview (see *Deployment*).
 

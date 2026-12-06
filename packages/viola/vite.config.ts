@@ -18,11 +18,14 @@ import {
   type Plugin,
   type PluginOption,
   type ResolvedConfig,
+  searchForWorkspaceRoot,
 } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // @ts-expect-error
 import { getProjectRoot } from '@v/config/get-project-root.js';
+// @ts-expect-error
+import { getVirtualStoreDir } from '@v/config/get-virtual-store-dir.js';
 
 const secretsDir = path.join(getProjectRoot(), 'secrets');
 const require = createRequire(import.meta.url);
@@ -561,6 +564,9 @@ export default defineConfig(({ mode, command }) => {
         origin: new RegExp(
           `^https?://([\\w-]+\\.)?${env.VITE_APP_HOSTNAME.replace('.', '\\.')}(?::\\d+)$`,
         ),
+      },
+      fs: {
+        allow: [searchForWorkspaceRoot(dirname), getVirtualStoreDir()],
       },
     },
     envDir: secretsDir,
