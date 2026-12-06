@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { buildCss2Url, describeCss2Face, parseCss2Url } from './css2';
 
 const ORIGIN = 'https://fonts.example.test';
+const ENDPOINT = `${ORIGIN}/css2`;
 
 describe('buildCss2Url', () => {
   it('writes a family without axes as its name', () => {
     expect(
-      buildCss2Url(ORIGIN, {
+      buildCss2Url(ENDPOINT, {
         families: [{ family: 'Noto Sans JP', axes: [], tuples: [] }],
         display: 'swap',
       }),
@@ -16,7 +17,7 @@ describe('buildCss2Url', () => {
 
   it('orders axes and tuples as the host requires', () => {
     expect(
-      buildCss2Url(ORIGIN, {
+      buildCss2Url(ENDPOINT, {
         families: [
           {
             family: 'Recursive',
@@ -36,7 +37,7 @@ describe('buildCss2Url', () => {
 
   it('takes several families and a sample text', () => {
     expect(
-      buildCss2Url(`${ORIGIN}/ignored/path`, {
+      buildCss2Url(ENDPOINT, {
         families: [
           { family: 'Roboto', axes: ['wght'], tuples: [[400], [700]] },
           { family: 'Noto Serif JP', axes: [], tuples: [] },
@@ -50,12 +51,12 @@ describe('buildCss2Url', () => {
 
   it('refuses tuples that do not match the axes', () => {
     expect(() =>
-      buildCss2Url(ORIGIN, {
+      buildCss2Url(ENDPOINT, {
         families: [{ family: 'X', axes: ['wght', 'ital'], tuples: [[400]] }],
       }),
     ).toThrow();
     expect(() =>
-      buildCss2Url(ORIGIN, {
+      buildCss2Url(ENDPOINT, {
         families: [{ family: 'X', axes: ['weight'], tuples: [[400]] }],
       }),
     ).toThrow();
@@ -79,7 +80,7 @@ describe('parseCss2Url', () => {
       display: 'swap',
       text: 'Hello, 世界',
     };
-    expect(parseCss2Url(buildCss2Url(ORIGIN, request), ORIGIN)).toEqual(
+    expect(parseCss2Url(buildCss2Url(ENDPOINT, request), ENDPOINT)).toEqual(
       request,
     );
   });
@@ -88,7 +89,7 @@ describe('parseCss2Url', () => {
     expect(
       parseCss2Url(
         '//fonts.example.test/css2?family=Noto%20Sans%20JP:wght@400;700&display=swap',
-        ORIGIN,
+        ENDPOINT,
       ),
     ).toEqual({
       families: [
@@ -97,7 +98,7 @@ describe('parseCss2Url', () => {
       display: 'swap',
     });
     expect(
-      parseCss2Url(`${ORIGIN}/css2?family=Fraunces:opsz@9..144.5`, ORIGIN),
+      parseCss2Url(`${ORIGIN}/css2?family=Fraunces:opsz@9..144.5`, ENDPOINT),
     ).toEqual({
       families: [
         {
@@ -111,19 +112,34 @@ describe('parseCss2Url', () => {
 
   it('rejects URLs of other hosts, paths or grammars', () => {
     const family = 'family=Roboto';
-    expect(parseCss2Url(`https://other.test/css2?${family}`, ORIGIN)).toBe(
+    expect(parseCss2Url(`https://other.test/css2?${family}`, ENDPOINT)).toBe(
       undefined,
     );
-    expect(parseCss2Url(`${ORIGIN}/css?${family}`, ORIGIN)).toBe(undefined);
-    expect(parseCss2Url(`${ORIGIN}/css2?display=swap`, ORIGIN)).toBe(undefined);
-    expect(parseCss2Url(`${ORIGIN}/css2?family=Roboto:400,700`, ORIGIN)).toBe(
+    expect(parseCss2Url(`${ORIGIN}/css?${family}`, ENDPOINT)).toBe(undefined);
+    expect(parseCss2Url(`${ORIGIN}/css2?display=swap`, ENDPOINT)).toBe(
+      undefined,
+    );
+    expect(parseCss2Url(`${ORIGIN}/css2?family=Roboto:400,700`, ENDPOINT)).toBe(
       undefined,
     );
     expect(
-      parseCss2Url(`${ORIGIN}/css2?family=Roboto:wght@400,700`, ORIGIN),
+      parseCss2Url(`${ORIGIN}/css2?family=Roboto:wght@400,700`, ENDPOINT),
     ).toBe(undefined);
-    expect(parseCss2Url('fonts/css2?family=Roboto', ORIGIN)).toBe(undefined);
-    expect(parseCss2Url('not a url', ORIGIN)).toBe(undefined);
+    expect(parseCss2Url('fonts/css2?family=Roboto', ENDPOINT)).toBe(undefined);
+    expect(parseCss2Url('not a url', ENDPOINT)).toBe(undefined);
+  });
+
+  it('follows the path of the endpoint', () => {
+    const endpoint = `${ORIGIN}/fonts/v2`;
+    const request = {
+      families: [{ family: 'Roboto', axes: [], tuples: [] }],
+    };
+    const url = buildCss2Url(endpoint, request);
+    expect(url).toBe(`${endpoint}?family=Roboto`);
+    expect(parseCss2Url(url, endpoint)).toEqual(request);
+    expect(parseCss2Url(`${ORIGIN}/css2?family=Roboto`, endpoint)).toBe(
+      undefined,
+    );
   });
 });
 

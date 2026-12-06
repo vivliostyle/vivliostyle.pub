@@ -12,7 +12,7 @@ const notoSansJp = readFileSync(
 const provider = defineCss2Provider({
   id: 'example',
   name: 'Example Fonts',
-  stylesheetOrigin: 'https://fonts.example.test',
+  stylesheetUrl: 'https://fonts.example.test/css2',
   fontOrigins: ['https://files.example.test'],
   features: { variableAxes: true, textSubset: true, unicodeRangeSubsets: true },
 });

@@ -1,6 +1,6 @@
 /**
  * The URL grammar of the Google Fonts CSS API v2. Other hosts serve the same
- * grammar, so the host is always an argument.
+ * grammar, so the URL it is served at is always an argument.
  */
 
 export type Css2AxisValue = number | { min: number; max: number };
@@ -21,7 +21,6 @@ export interface Css2Request {
   text?: string;
 }
 
-const CSS2_PATH = '/css2';
 const AXIS_TAG = /^[a-zA-Z0-9]{4}$/;
 const NUMBER = /^-?(?:\d+\.?\d*|\.\d+)$/;
 
@@ -74,7 +73,7 @@ function formatFamily({ family, axes, tuples }: Css2Family): string {
   return `${name}:${order.map(({ tag }) => tag).join(',')}@${unique.join(';')}`;
 }
 
-export function buildCss2Url(origin: string, request: Css2Request): string {
+export function buildCss2Url(endpoint: string, request: Css2Request): string {
   const params = request.families.map(
     (family) => `family=${formatFamily(family)}`,
   );
@@ -84,7 +83,8 @@ export function buildCss2Url(origin: string, request: Css2Request): string {
   if (request.text) {
     params.push(`text=${encodeURIComponent(request.text)}`);
   }
-  return `${new URL(origin).origin}${CSS2_PATH}?${params.join('&')}`;
+  const base = new URL(endpoint);
+  return `${base.origin}${base.pathname}?${params.join('&')}`;
 }
 
 function parseAxisValue(text: string): Css2AxisValue | undefined {
@@ -130,14 +130,14 @@ function parseFamily(spec: string): Css2Family | undefined {
 }
 
 /**
- * Reads a stylesheet URL of the API served from `origin`. Returns `undefined`
+ * Reads a stylesheet URL of the API served at `endpoint`. Returns `undefined`
  * for any other URL, including ones that do not follow the grammar.
  */
 export function parseCss2Url(
   url: string,
-  origin: string,
+  endpoint: string,
 ): Css2Request | undefined {
-  const base = new URL(origin);
+  const base = new URL(endpoint);
   let parsed: URL;
   try {
     // A protocol-relative URL is still a URL of the host; a relative one is a
@@ -146,7 +146,7 @@ export function parseCss2Url(
   } catch {
     return;
   }
-  if (parsed.origin !== base.origin || parsed.pathname !== CSS2_PATH) {
+  if (parsed.origin !== base.origin || parsed.pathname !== base.pathname) {
     return;
   }
   const families: Css2Family[] = [];

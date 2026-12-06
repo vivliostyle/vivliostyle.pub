@@ -29,22 +29,23 @@ export interface FontProvider<Id extends string = string> {
 }
 
 export function defineCss2Provider<const Id extends string>({
-  stylesheetOrigin,
+  stylesheetUrl,
   fontOrigins,
   ...rest
 }: Omit<
   FontProvider<Id>,
   'protocol' | 'origins' | 'buildStylesheetUrl' | 'parseStylesheetUrl'
 > & {
-  stylesheetOrigin: string;
+  /** Where the API is served, path included. */
+  stylesheetUrl: string;
   fontOrigins: readonly string[];
 }): FontProvider<Id> {
   return {
     ...rest,
     protocol: 'css2',
-    origins: [stylesheetOrigin, ...fontOrigins],
-    buildStylesheetUrl: (request) => buildCss2Url(stylesheetOrigin, request),
-    parseStylesheetUrl: (url) => parseCss2Url(url, stylesheetOrigin),
+    origins: [new URL(stylesheetUrl).origin, ...fontOrigins],
+    buildStylesheetUrl: (request) => buildCss2Url(stylesheetUrl, request),
+    parseStylesheetUrl: (url) => parseCss2Url(url, stylesheetUrl),
   };
 }
 
