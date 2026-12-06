@@ -17,6 +17,12 @@ export async function editFontStylesheet(edit: (css: string) => string) {
   const $$sandbox = $sandbox.valueOrThrow();
   await $$project.setupPromise;
   await $$theme.addLeadingStylesheet(FONT_STYLESHEET_PATH);
+  const stylesheet = $$theme.stylesheets.find(
+    (it) => it.path === FONT_STYLESHEET_PATH,
+  );
+  invariant(stylesheet, 'The font stylesheet is not loaded');
+  // Before the config changes, so that an edit that throws leaves it alone
+  const css = edit(stylesheet.css);
 
   const registered = [$$sandbox.vivliostyleConfig.theme ?? []].flat().length;
   const entries = insertThemeStylesheetEntry(
@@ -32,11 +38,7 @@ export async function editFontStylesheet(edit: (css: string) => string) {
     });
   }
 
-  const stylesheet = $$theme.stylesheets.find(
-    (it) => it.path === FONT_STYLESHEET_PATH,
-  );
-  invariant(stylesheet, 'The font stylesheet is not loaded');
-  $$theme.updateStylesheet(FONT_STYLESHEET_PATH, edit(stylesheet.css));
+  $$theme.updateStylesheet(FONT_STYLESHEET_PATH, css);
   // Written at once: a font edit is a single action, and the config already
   // lists the stylesheet, which must not be left behind its content.
   $$theme.flushStylesheetEdits();

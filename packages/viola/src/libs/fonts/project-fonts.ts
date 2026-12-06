@@ -5,7 +5,6 @@ import { describeCss2Face } from './css2';
 import { type FontSrcEntry, scanFontCss } from './font-css';
 import { type FontProvider, matchFontProvider } from './provider';
 
-/** Where a face comes from. */
 /** `ProviderId` is the union of the ids of the providers the CSS was read with. */
 export type ProjectFontSource<ProviderId extends string> =
   | { kind: 'provider'; providerId: ProviderId; url: string }

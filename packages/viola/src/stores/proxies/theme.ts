@@ -89,7 +89,7 @@ export class Theme {
 
   /**
    * Puts the project stylesheet at `path` ahead of the others, creating the
-   * file when the project has none.
+   * file when the project has none. One already loaded stays where it is.
    */
   async addLeadingStylesheet(path: string) {
     const { sandbox } = this.project;
