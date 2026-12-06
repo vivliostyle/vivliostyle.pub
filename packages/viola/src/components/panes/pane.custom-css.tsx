@@ -3,6 +3,7 @@ import { lazy, use, useCallback, useEffect, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { m } from '../../generated/paraglide/messages';
+import { FONT_STYLESHEET_PATH } from '../../libs/user-stylesheets/config';
 import { $project, $theme } from '../../stores/accessors';
 import {
   isSameSearch,
@@ -108,10 +109,11 @@ function ProjectCustomCssContent({
     ? use(themeSnap.installPromise)
     : undefined;
   const { initialView, onViewChange } = useViewInUrl(projectId, initialSearch);
-  const [stylesheetPath] = useState(() => themeSnap.stylesheets[0]?.path);
-  const [css, setCssState] = useState(
-    () => themeSnap.stylesheets[0]?.css ?? '',
+  const [stylesheet] = useState(() =>
+    themeSnap.stylesheets.find((it) => it.path !== FONT_STYLESHEET_PATH),
   );
+  const stylesheetPath = stylesheet?.path;
+  const [css, setCssState] = useState(() => stylesheet?.css ?? '');
   const { language } = useSnapshot($project).valueOrThrow().bibliography;
 
   const setCss = useCallback(

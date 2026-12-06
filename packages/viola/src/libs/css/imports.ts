@@ -42,22 +42,28 @@ function skipSpaceAndComments(css: string, start: number): number {
   }
 }
 
-function readImportTarget(css: string, start: number): [string, number] | null {
+function readImportTarget(
+  css: string,
+  start: number,
+): { value: string; start: number; end: number } | null {
   const i = skipSpaceAndComments(css, start);
   if (css[i] === '"' || css[i] === "'") {
-    return readString(css, i);
+    const [value, end] = readString(css, i);
+    return { value, start: i, end };
   }
   if (/^url\(/i.test(css.slice(i, i + 4))) {
     const j = skipSpaceAndComments(css, i + 4);
     if (css[j] === '"' || css[j] === "'") {
       const [value, next] = readString(css, j);
-      return [value, next];
+      const close = skipSpaceAndComments(css, next);
+      const end = css[close] === ')' ? close + 1 : next;
+      return { value, start: i, end };
     }
     const end = css.indexOf(')', j);
     if (end === -1) {
       return null;
     }
-    return [css.slice(j, end).trim(), end + 1];
+    return { value: css.slice(j, end).trim(), start: i, end: end + 1 };
   }
   return null;
 }
@@ -67,6 +73,9 @@ export interface CssImportRule {
   /** Source range of the whole rule, from `@import` through its `;`. */
   start: number;
   end: number;
+  /** Source range of the string or `url()` naming the target. */
+  targetStart: number;
+  targetEnd: number;
 }
 
 function findRuleEnd(css: string, start: number): number {
@@ -122,12 +131,18 @@ export function scanCssImports(css: string): CssImportRule[] {
       !isIdentChar(css[i + 7])
     ) {
       const target = readImportTarget(css, i + 7);
-      if (target?.[0]) {
-        const end = findRuleEnd(css, target[1]);
-        rules.push({ specifier: target[0], start: i, end });
+      if (target?.value) {
+        const end = findRuleEnd(css, target.end);
+        rules.push({
+          specifier: target.value,
+          start: i,
+          end,
+          targetStart: target.start,
+          targetEnd: target.end,
+        });
         i = Math.max(end, i + 7);
       } else {
-        i = target ? target[1] : i + 7;
+        i = target ? target.end : i + 7;
       }
     } else {
       i++;

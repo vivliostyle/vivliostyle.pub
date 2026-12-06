@@ -26,7 +26,7 @@ import { listSnapshotFiles } from '../../libs/sandbox/snapshot';
 import {
   DEFAULT_USER_STYLESHEET_PATH,
   toConfigThemeEntries,
-} from '../../libs/user-stylesheets';
+} from '../../libs/user-stylesheets/config';
 import type { DeepReadonly } from '../../type-utils';
 import { Cli } from './cli';
 import type { ProjectId } from './project';

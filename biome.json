@@ -41,6 +41,7 @@
       "!**/src/generated",
       "!**/templates/**/*",
       "!**/public",
+      "!**/packages/viola/src/libs/fonts/testdata",
       "!!**/secrets",
       "!!**/biome.json"
     ]

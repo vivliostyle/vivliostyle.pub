@@ -4,7 +4,7 @@ import {
   classifyCssImport,
   extractCssImportSpecifiers,
   scanCssImports,
-} from './css-imports';
+} from './imports';
 
 describe('extractCssImportSpecifiers', () => {
   it('reads string and url() forms with conditions', () => {
@@ -62,6 +62,16 @@ describe('scanCssImports', () => {
     expect(css.slice(rule.start, rule.end)).toBe(
       '@import url("a;b.css") layer(x) screen;',
     );
+  });
+
+  it('returns the range of the target token', () => {
+    const css =
+      '@import url( "a.css" ) print; @import \'b.css\'; @import url(c.css);';
+    expect(
+      scanCssImports(css).map((rule) =>
+        css.slice(rule.targetStart, rule.targetEnd),
+      ),
+    ).toEqual(['url( "a.css" )', "'b.css'", 'url(c.css)']);
   });
 
   it('stops an unterminated rule before a block', () => {

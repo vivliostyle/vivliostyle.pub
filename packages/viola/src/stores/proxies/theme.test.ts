@@ -107,3 +107,45 @@ describe('Theme stylesheet edits', () => {
     expect(writes).toEqual(['style.css']);
   });
 });
+
+describe('Theme.addLeadingStylesheet', () => {
+  beforeEach(() => {
+    unstable_enableOp();
+  });
+  afterEach(() => {
+    unstable_enableOp(false);
+  });
+
+  it('creates the stylesheet ahead of the others', async () => {
+    const { theme, files, writes, settle } = await setup();
+    await theme.addLeadingStylesheet('fonts.css');
+    expect(theme.stylesheets.map((it) => it.path)).toEqual([
+      'fonts.css',
+      'style.css',
+    ]);
+    expect(await files['fonts.css'].text()).toBe('');
+    await settle();
+    writes.length = 0;
+    theme.updateStylesheet('fonts.css', '@import "x.css";');
+    await settle();
+    expect(await files['fonts.css'].text()).toBe('@import "x.css";');
+    expect(writes).toEqual(['fonts.css']);
+  });
+
+  it('reads a file that is there, and adds a stylesheet only once', async () => {
+    const { theme, files, writes, settle } = await setup();
+    files['fonts.css'] = ref(new SandboxFile('text/css', '/* fonts */'));
+    await settle();
+    writes.length = 0;
+    await Promise.all([
+      theme.addLeadingStylesheet('fonts.css'),
+      theme.addLeadingStylesheet('fonts.css'),
+    ]);
+    expect(theme.stylesheets.map((it) => [it.path, it.css])).toEqual([
+      ['fonts.css', '/* fonts */'],
+      ['style.css', ':root {}'],
+    ]);
+    await settle();
+    expect(writes).toEqual([]);
+  });
+});

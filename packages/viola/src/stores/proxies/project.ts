@@ -10,7 +10,7 @@ import {
 } from '../../libs/editor';
 import { generateId } from '../../libs/generate-id';
 import { SandboxFile } from '../../libs/sandbox/file';
-import { toConfigThemeEntries } from '../../libs/user-stylesheets';
+import { toConfigThemeEntries } from '../../libs/user-stylesheets/config';
 import { officialThemes } from '../catalog';
 import { Content, type ContentId } from './content';
 import { Sandbox } from './sandbox';

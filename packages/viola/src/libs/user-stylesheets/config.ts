@@ -1,6 +1,8 @@
 import { normalize } from 'pathe';
 
 export const DEFAULT_USER_STYLESHEET_PATH = 'style.css';
+/** Kept apart from the hand-written CSS: `@import` must come first, and a family can take a hundred rules. */
+export const FONT_STYLESHEET_PATH = 'fonts.css';
 
 type ThemeEntry = string | { readonly specifier: string };
 
@@ -36,7 +38,33 @@ export function resolveUserStylesheetPaths(
       paths.push(path);
     }
   }
-  return paths.length > 0 ? paths : [DEFAULT_USER_STYLESHEET_PATH];
+  // The font stylesheet alone leaves nowhere to write CSS by hand
+  return paths.some((path) => path !== FONT_STYLESHEET_PATH)
+    ? paths
+    : [...paths, DEFAULT_USER_STYLESHEET_PATH];
+}
+
+/**
+ * Adds `path` to the config's `theme` ahead of the project stylesheets, after
+ * the theme packages, unless it is listed already.
+ */
+export function insertThemeStylesheetEntry<T extends ThemeEntry>(
+  theme: T | readonly T[] | undefined,
+  path: string,
+): (T | string)[] {
+  const entries: (T | string)[] =
+    theme === undefined ? [] : ([] as T[]).concat(theme);
+  const pathOf = (entry: T | string) =>
+    toProjectPath(typeof entry === 'string' ? entry : entry.specifier);
+  if (entries.some((entry) => pathOf(entry) === path)) {
+    return entries;
+  }
+  const index = entries.findIndex((entry) => pathOf(entry) !== undefined);
+  return entries.toSpliced(
+    index === -1 ? entries.length : index,
+    0,
+    `./${path}`,
+  );
 }
 
 export function toConfigThemeEntries(

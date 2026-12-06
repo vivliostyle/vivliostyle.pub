@@ -9,8 +9,8 @@ import {
   needsStylesheetBundle,
   resetInlinedImports,
   type StylesheetBundleError,
-} from '../../libs/user-stylesheet-bundle';
-import { resolveUserStylesheetPaths } from '../../libs/user-stylesheets';
+} from '../../libs/user-stylesheets/bundle';
+import { resolveUserStylesheetPaths } from '../../libs/user-stylesheets/config';
 import type { Project } from './project';
 import type { Sandbox } from './sandbox';
 
@@ -84,6 +84,29 @@ export class Theme {
       written.set(path, { css, file: sandbox.files[path] });
     }
     this.stylesheetBundleState.sandbox = sandbox;
+    this.refreshStylesheetBundle();
+  }
+
+  /**
+   * Puts the project stylesheet at `path` ahead of the others, creating the
+   * file when the project has none. One already loaded stays where it is.
+   */
+  async addLeadingStylesheet(path: string) {
+    const { sandbox } = this.project;
+    invariant(sandbox, 'Sandbox is not ready');
+    const existing = sandbox.files[path];
+    const css = existing ? await existing.text() : '';
+    if (this.stylesheets.some((it) => it.path === path)) {
+      return;
+    }
+    if (!sandbox.files[path]) {
+      sandbox.files[path] = ref(new SandboxFile('text/css', css));
+    }
+    this.stylesheets.unshift({ path, css });
+    this.stylesheetEditState.written.set(path, {
+      css,
+      file: sandbox.files[path],
+    });
     this.refreshStylesheetBundle();
   }
 

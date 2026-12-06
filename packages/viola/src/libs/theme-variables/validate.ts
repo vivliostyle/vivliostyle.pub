@@ -1,4 +1,4 @@
-import { CssScanner, isSafeDeclarationValue } from './css-scanner';
+import { CssScanner, isSafeDeclarationValue } from '../css/scanner';
 import type { ValueDescriptor, ValueType } from './syntax';
 
 export type ValueValidationReason =
