@@ -5,7 +5,7 @@ import { useSnapshot } from 'valtio';
 import { m } from '../../generated/paraglide/messages';
 import { collectFontFamilyCandidates } from '../../libs/fonts/font-family-candidates';
 import { readProjectFonts } from '../../libs/fonts/project-fonts';
-import { FONT_STYLESHEET_PATH } from '../../libs/user-stylesheets/config';
+import { findCustomStylesheet } from '../../libs/user-stylesheets/config';
 import { $project, $theme } from '../../stores/accessors';
 import { fontProviders } from '../../stores/font-providers';
 import { projectFontStyles } from '../../stores/project-fonts';
@@ -159,7 +159,7 @@ function ProjectCustomCssContent({
     : undefined;
   const { initialView, onViewChange } = useViewInUrl(projectId, initialSearch);
   const [stylesheet] = useState(() =>
-    themeSnap.stylesheets.find((it) => it.path !== FONT_STYLESHEET_PATH),
+    findCustomStylesheet(themeSnap.stylesheets),
   );
   const stylesheetPath = stylesheet?.path;
   const [css, setCssState] = useState(() => stylesheet?.css ?? '');
