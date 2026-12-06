@@ -108,6 +108,7 @@
   "fonts_problem_stylesheet_failed": "スタイルシートを読み込めませんでした：{message}",
   "fonts_problem_unreadable": "エディターは{url}を読み込みません。",
   "fonts_problem_unsupported_scheme": "{url}は読み込めません。読み込めるのはHTTPSで配信されるフォントだけです。",
+  "fonts_sample_loading": "フォントを読み込み中…",
   "fonts_sample_unavailable": "フォントを読み込めなかったため、サンプルを表示できません。",
   "fonts_source_asset": "ファイル：{filename}",
   "fonts_source_external": "Web：{host}",

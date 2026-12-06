@@ -33,14 +33,16 @@ export function useFaceLoadState(
   text: string,
   revision: unknown,
 ): FaceLoadState {
-  // Kept while a later check runs, so the state does not flicker
-  const [state, setState] = useState<FaceLoadState>('loading');
+  const [checked, setChecked] = useState<{
+    state: FaceLoadState;
+    inputs: readonly unknown[];
+  }>();
 
   useEffect(() => {
     let cancelled = false;
-    const settle = (value: FaceLoadState) => {
+    const settle = (state: FaceLoadState) => {
       if (!cancelled) {
-        setState(value);
+        setChecked({ state, inputs: [font, text, revision] });
       }
     };
     document.fonts.load(font, text).then(
@@ -60,5 +62,13 @@ export function useFaceLoadState(
     };
   }, [font, text, revision]);
 
-  return state;
+  if (!checked) {
+    return 'loading';
+  }
+  const current = [font, text, revision].every(
+    (input, i) => input === checked.inputs[i],
+  );
+  // A face loaded or failed keeps its state while a later check runs, so it
+  // does not flicker; one found absent may have come in since and be loading
+  return current || checked.state !== 'absent' ? checked.state : 'loading';
 }

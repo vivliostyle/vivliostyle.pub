@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import { basename } from 'pathe';
 import { useMemo } from 'react';
-import { useSnapshot } from 'valtio';
+import { getVersion, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
 import { Code, Trash2 } from '@v/ui/icon';
+import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
   FontCssEditError,
@@ -210,6 +211,26 @@ export function FontList() {
   );
 }
 
+/**
+ * Not by where the rule is, which moves with every edit before it; a face
+ * whose source or descriptors changed is loaded anew.
+ */
+function faceKeys(faces: readonly Face[]) {
+  const seen = new Map<string, number>();
+  return faces.map((face) => {
+    const key = JSON.stringify([
+      face.rule.path,
+      face.tuple,
+      // The URL of a provider's stylesheet changes with its other faces
+      face.source.kind === 'provider' ? face.source.providerId : face.source,
+      face.descriptors,
+    ]);
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    return count === 0 ? key : `${key}#${count}`;
+  });
+}
+
 function FamilyCard({
   font,
   fontCss,
@@ -222,6 +243,7 @@ function FamilyCard({
   // A single face is deleted from its own row, which says what goes
   const removable =
     font.faces.length > 1 && font.faces.every(isInFontStylesheet);
+  const keys = faceKeys(font.faces);
   return (
     <li className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
@@ -245,9 +267,9 @@ function FamilyCard({
         )}
       </div>
       <ul className="divide-y">
-        {font.faces.map((face) => (
+        {font.faces.map((face, i) => (
           <FaceRow
-            key={`${face.rule.path}:${face.rule.start}:${JSON.stringify(face.tuple)}`}
+            key={keys[i]}
             face={face}
             fontCss={fontCss}
             styles={styles}
@@ -270,15 +292,31 @@ function FaceRow({
   const { descriptors } = face;
   const samples = pickFaceSamples(descriptors['unicode-range']);
   const font = fontShorthandOf(face.family, descriptors);
-  const load = useFaceLoadState(font, samples.join(''), styles);
+  const load = useFaceLoadState(
+    font,
+    samples.join(''),
+    getVersion(projectFontStyles),
+  );
   const problems = faceProblems(face, styles);
   const label = faceLabel(descriptors);
+  // Absent while the document's rules catch up with the CSS, as for a face just added
+  const loading = load === 'loading' || (load === 'absent' && styles.pending);
   const failed =
-    load === 'failed' || (load === 'absent' && problems.length > 0);
+    !loading &&
+    (load === 'failed' || (load === 'absent' && problems.length > 0));
 
   return (
     <li className="grid grid-cols-1 gap-1 px-3 py-2">
-      {failed ? (
+      {loading ? (
+        <div className="text-xl leading-normal" role="status">
+          <span className="sr-only">{m.fonts_sample_loading()}</span>
+          {samples.map((sample) => (
+            <span key={sample} className="flex h-[1lh] items-center">
+              <Skeleton className="h-[0.75lh] w-full" />
+            </span>
+          ))}
+        </div>
+      ) : failed ? (
         <p className="text-sm text-destructive">
           {m.fonts_sample_unavailable()}
         </p>

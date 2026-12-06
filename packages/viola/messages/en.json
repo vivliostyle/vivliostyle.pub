@@ -108,6 +108,7 @@
   "fonts_problem_stylesheet_failed": "The stylesheet could not be loaded: {message}",
   "fonts_problem_unreadable": "The editor does not read {url}.",
   "fonts_problem_unsupported_scheme": "{url} cannot be loaded: only fonts served over HTTPS can be.",
+  "fonts_sample_loading": "Loading the font…",
   "fonts_sample_unavailable": "The font could not be loaded, so there is no sample.",
   "fonts_source_asset": "File: {filename}",
   "fonts_source_external": "Web: {host}",
