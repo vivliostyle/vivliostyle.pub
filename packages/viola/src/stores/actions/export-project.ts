@@ -31,7 +31,13 @@ export async function exportEpub(): Promise<{
   externalStylesheets: ExternalStylesheetFonts<FontProviderId>[];
 }> {
   // Started before the build so that it reads the stylesheets that are built
-  const externalStylesheets = readProjectExternalStylesheetFonts();
+  const externalStylesheets = readProjectExternalStylesheetFonts().catch(
+    (error) => {
+      // The notice is secondary; the EPUB is still exported without it
+      console.error(error);
+      return [];
+    },
+  );
   const cli = await $cli.valueOrThrow().createRemotePromise();
   const content = await cli.buildEpub();
   downloadFile({

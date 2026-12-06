@@ -48,7 +48,7 @@ export async function editFontStylesheet(edit: (css: string) => string) {
 }
 
 /** The external stylesheets that the current project's fonts come from. */
-export function readProjectExternalStylesheetFonts() {
+export async function readProjectExternalStylesheetFonts() {
   return readExternalStylesheetFonts(
     $theme.valueOrThrow().stylesheets.map(({ path, css }) => ({ path, css })),
     {
