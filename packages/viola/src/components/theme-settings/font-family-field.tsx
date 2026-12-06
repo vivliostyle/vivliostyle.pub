@@ -23,11 +23,11 @@ import {
   useState,
 } from 'react';
 
-import { Button } from '@v/ui/button';
-import { Code, Plus, X } from '@v/ui/icon';
+import { Plus, X } from '@v/ui/icon';
 import { cn } from '@v/ui/lib/utils';
 import { Popover, PopoverAnchor, PopoverContent } from '@v/ui/popover';
 import { m } from '../../generated/paraglide/messages';
+import { serializeFontFamily } from '../../libs/fonts/font-css';
 import type {
   FontFamilyCandidate,
   FontFamilyCandidateGroup,
@@ -35,6 +35,7 @@ import type {
 } from '../../libs/fonts/font-family-candidates';
 import {
   type FontFamilyEntry,
+  fontFamilyEntryKey,
   fontFamilyKey,
   parseFontFamilyValue,
   readTypedEntries,
@@ -50,16 +51,15 @@ export interface FontFamilyPicker {
   openFontsPane?: () => void;
 }
 
-interface FontFamilyPickerState extends FontFamilyPicker {
-  byKey: ReadonlyMap<string, FontFamilyCandidate>;
-}
+type ProjectFonts = ReadonlyMap<string, FontFamilyCandidate>;
 
-const entryKey = ({ kind, name }: FontFamilyEntry) =>
-  `${kind}:${fontFamilyKey(name)}`;
+interface FontFamilyPickerState extends FontFamilyPicker {
+  projectFonts: ProjectFonts;
+}
 
 const FontFamilyPickerContext = createContext<FontFamilyPickerState>({
   groups: [],
-  byKey: new Map(),
+  projectFonts: new Map(),
 });
 
 // Rows are memoized, so candidates reach the fields here instead of through their props
@@ -73,13 +73,12 @@ export function FontFamilyPickerProvider({
   const groups = picker?.groups;
   const openFontsPane = picker?.openFontsPane;
   const state = useMemo<FontFamilyPickerState>(() => {
-    const byKey = new Map<string, FontFamilyCandidate>();
-    for (const { candidates } of groups ?? []) {
-      for (const candidate of candidates) {
-        byKey.set(entryKey(candidate.entry), candidate);
-      }
-    }
-    return { groups: groups ?? [], openFontsPane, byKey };
+    const projectFonts = new Map(
+      groups
+        ?.find(({ id }) => id === 'project')
+        ?.candidates.map((it) => [fontFamilyKey(it.entry.name), it]),
+    );
+    return { groups: groups ?? [], openFontsPane, projectFonts };
   }, [groups, openFontsPane]);
   return (
     <FontFamilyPickerContext.Provider value={state}>
@@ -88,24 +87,46 @@ export function FontFamilyPickerProvider({
   );
 }
 
-/** Shows a name in its own font where the app's document has it. */
-function fontStyleOf(
+type EntryKind = 'project' | 'family' | 'value';
+
+/** The project's fonts show as fonts; anything else as the CSS it is written as. */
+interface EntryView {
+  kind: EntryKind;
+  label: string;
+  style?: React.CSSProperties;
+}
+
+const nameOf = (entry: FontFamilyEntry) =>
+  entry.kind === 'family' ? entry.name : entry.text;
+
+function viewEntry(
   entry: FontFamilyEntry,
-  candidate: FontFamilyCandidate | undefined,
-): React.CSSProperties | undefined {
-  if (!candidate?.loaded) {
-    return;
+  projectFonts: ProjectFonts,
+): EntryView {
+  if (entry.kind === 'value') {
+    return { kind: 'value', label: entry.text };
   }
-  const family = serializeFontFamilyEntry({
-    kind: entry.kind,
-    name: entry.name,
-  });
-  // Characters the font lacks fall back to the app's font, not the browser's
+  const candidate = projectFonts.get(fontFamilyKey(entry.name));
+  if (!candidate) {
+    return { kind: 'family', label: serializeFontFamily(entry.name) };
+  }
+  const family = serializeFontFamilyEntry({ kind: 'family', name: entry.name });
   return {
-    fontFamily:
-      entry.kind === 'generic' ? family : `${family}, var(--font-sans)`,
+    kind: 'project',
+    label: entry.name,
+    // Characters the font lacks fall back to the app's font, not the browser's
+    style: candidate.loaded
+      ? { fontFamily: `${family}, var(--font-sans)` }
+      : undefined,
   };
 }
+
+const getKindLabel = (kind: EntryKind) =>
+  ({
+    project: m.theme_settings_font_family_kind_project,
+    family: m.theme_settings_font_family_kind_family,
+    value: m.theme_settings_font_family_kind_value,
+  })[kind]();
 
 const isComposing = (event: React.KeyboardEvent) =>
   event.nativeEvent.isComposing || event.keyCode === 229;
@@ -114,14 +135,13 @@ const getGroupLabel = (id: FontFamilyCandidateGroupId) =>
   ({
     project: m.theme_settings_font_family_group_project,
     theme: m.theme_settings_font_family_group_theme,
-    generic: m.theme_settings_font_family_group_generic,
   })[id]();
 
 function FontFamilyChip({
   entry,
+  view,
   index,
-  style,
-  hintId,
+  describedBy,
   tabbable,
   buttonRef,
   onFocus,
@@ -129,9 +149,9 @@ function FontFamilyChip({
   onRemove,
 }: {
   entry: FontFamilyEntry;
+  view: EntryView;
   index: number;
-  style: React.CSSProperties | undefined;
-  hintId: string;
+  describedBy: string;
   tabbable: boolean;
   buttonRef: (element: HTMLButtonElement | null) => void;
   onFocus: () => void;
@@ -149,7 +169,10 @@ function FontFamilyChip({
         transition: sortable.transition,
       }}
       className={cn(
-        'flex h-6 max-w-full touch-manipulation items-center rounded border bg-secondary text-secondary-foreground',
+        'flex h-6 max-w-full touch-manipulation items-center rounded border',
+        view.kind === 'project'
+          ? 'bg-secondary text-secondary-foreground'
+          : 'border-dashed bg-background font-mono',
         sortable.isDragging && 'relative z-10 shadow-md',
       )}
       {...sortable.listeners}
@@ -158,21 +181,26 @@ function FontFamilyChip({
         ref={buttonRef}
         type="button"
         tabIndex={tabbable ? 0 : -1}
-        aria-describedby={hintId}
-        className="min-w-0 cursor-grab truncate rounded-l px-1.5 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        style={style}
+        aria-describedby={describedBy}
+        className={cn(
+          'min-w-0 cursor-grab truncate rounded-l px-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          view.kind === 'project' ? 'text-sm' : 'text-xs',
+        )}
+        style={view.style}
         onFocus={onFocus}
         onKeyDown={onKeyDown}
       >
-        {entry.name}
+        {view.label}
       </button>
       <button
         type="button"
         tabIndex={-1}
         aria-label={m.theme_settings_font_family_remove_aria({
-          family: entry.name,
+          family: nameOf(entry),
         })}
-        title={m.theme_settings_font_family_remove_aria({ family: entry.name })}
+        title={m.theme_settings_font_family_remove_aria({
+          family: nameOf(entry),
+        })}
         className="grid h-full w-5 shrink-0 cursor-pointer place-items-center rounded-r text-muted-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:size-3"
         onClick={onRemove}
       >
@@ -185,18 +213,20 @@ function FontFamilyChip({
 function FontFamilyChips({
   entries,
   label,
-  byKey,
+  projectFonts,
   onChange,
   onLeave,
 }: {
   entries: readonly FontFamilyEntry[];
   label: string;
-  byKey: ReadonlyMap<string, FontFamilyCandidate>;
+  projectFonts: ProjectFonts;
   onChange: (entries: FontFamilyEntry[], announcement: string) => void;
   /** Called when the last chip is removed, to take focus elsewhere. */
   onLeave: () => void;
 }) {
-  const hintId = useId();
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const kindId = (kind: EntryKind) => `${id}-${kind}`;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const tabbable = Math.min(active, entries.length - 1);
@@ -217,7 +247,7 @@ function FontFamilyChips({
     onChange(
       arrayMove([...entries], from, to),
       m.theme_settings_font_family_moved({
-        family: entries[from].name,
+        family: nameOf(entries[from]),
         position: to + 1,
         count: entries.length,
       }),
@@ -227,7 +257,7 @@ function FontFamilyChips({
     const next = entries.filter((_, i) => i !== index);
     onChange(
       next,
-      m.theme_settings_font_family_removed({ family: entries[index].name }),
+      m.theme_settings_font_family_removed({ family: nameOf(entries[index]) }),
     );
     if (next.length === 0) {
       onLeave();
@@ -281,34 +311,42 @@ function FontFamilyChips({
           aria-label={m.theme_settings_font_family_list_aria({ name: label })}
           className="flex min-w-0 flex-wrap gap-1"
         >
-          {entries.map((entry, index) => (
-            <FontFamilyChip
-              key={index}
-              entry={entry}
-              index={index}
-              style={fontStyleOf(entry, byKey.get(entryKey(entry)))}
-              hintId={hintId}
-              tabbable={index === tabbable}
-              buttonRef={(element) => {
-                buttons.current[index] = element;
-              }}
-              onFocus={() => setActive(index)}
-              onKeyDown={handleKeyDown(index)}
-              onRemove={() => remove(index)}
-            />
-          ))}
+          {entries.map((entry, index) => {
+            const view = viewEntry(entry, projectFonts);
+            return (
+              <FontFamilyChip
+                key={index}
+                entry={entry}
+                view={view}
+                index={index}
+                describedBy={`${kindId(view.kind)} ${hintId}`}
+                tabbable={index === tabbable}
+                buttonRef={(element) => {
+                  buttons.current[index] = element;
+                }}
+                onFocus={() => setActive(index)}
+                onKeyDown={handleKeyDown(index)}
+                onRemove={() => remove(index)}
+              />
+            );
+          })}
         </ul>
       </SortableContext>
       <span id={hintId} className="sr-only">
         {m.theme_settings_font_family_chip_hint()}
       </span>
+      {(['project', 'family', 'value'] as const).map((kind) => (
+        <span key={kind} id={kindId(kind)} className="sr-only">
+          {getKindLabel(kind)}
+        </span>
+      ))}
     </DndContext>
   );
 }
 
 type ComboboxOption =
   | { type: 'candidate'; candidate: FontFamilyCandidate }
-  | { type: 'typed'; text: string; entries: FontFamilyEntry[] }
+  | { type: 'typed'; entries: FontFamilyEntry[] }
   | { type: 'fonts-pane'; emphasized: boolean };
 
 interface ComboboxSection {
@@ -322,7 +360,7 @@ function buildSections(
   entries: readonly FontFamilyEntry[],
   query: string,
 ): ComboboxSection[] {
-  const present = new Set(entries.map(entryKey));
+  const present = new Set(entries.map(fontFamilyEntryKey));
   const text = query.trim().replace(/\s+/g, ' ');
   const needle = text.toLowerCase();
   let exact = false;
@@ -332,7 +370,10 @@ function buildSections(
     for (const candidate of candidates) {
       const name = candidate.entry.name.toLowerCase();
       exact ||= name === needle;
-      if (name.includes(needle) && !present.has(entryKey(candidate.entry))) {
+      if (
+        name.includes(needle) &&
+        !present.has(fontFamilyEntryKey(candidate.entry))
+      ) {
         options.push({ type: 'candidate', candidate });
       }
     }
@@ -349,12 +390,12 @@ function buildSections(
     }
   }
   const typed = readTypedEntries(text).filter(
-    (entry) => !present.has(entryKey(entry)),
+    (entry) => !present.has(fontFamilyEntryKey(entry)),
   );
   if (!exact && typed.length > 0) {
     sections.push({
       key: 'typed',
-      options: [{ type: 'typed', text, entries: typed }],
+      options: [{ type: 'typed', entries: typed }],
     });
   }
   const hasProjectFonts = groups.some(
@@ -369,22 +410,46 @@ function buildSections(
   return sections;
 }
 
-function OptionContent({ option }: { option: ComboboxOption }) {
+function EntryLabel({ view }: { view: EntryView }) {
+  return (
+    <span
+      className={cn('truncate', view.kind !== 'project' && 'font-mono text-xs')}
+      style={view.style}
+    >
+      {view.label}
+    </span>
+  );
+}
+
+function OptionContent({
+  option,
+  projectFonts,
+}: {
+  option: ComboboxOption;
+  projectFonts: ProjectFonts;
+}) {
   if (option.type === 'candidate') {
-    const { entry } = option.candidate;
     return (
-      <span className="truncate" style={fontStyleOf(entry, option.candidate)}>
-        {entry.name}
-      </span>
+      <EntryLabel view={viewEntry(option.candidate.entry, projectFonts)} />
     );
   }
   if (option.type === 'typed') {
+    const views = option.entries.map((entry) => viewEntry(entry, projectFonts));
     return (
       <>
         <Plus />
-        <span className="truncate">
-          {m.theme_settings_font_family_use_typed({ family: option.text })}
-        </span>
+        {views.length === 1 ? (
+          <>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {getKindLabel(views[0].kind)}
+            </span>
+            <EntryLabel view={views[0]} />
+          </>
+        ) : (
+          <span className="truncate font-mono text-xs">
+            {option.entries.map(serializeFontFamilyEntry).join(', ')}
+          </span>
+        )}
       </>
     );
   }
@@ -592,7 +657,10 @@ function FontFamilyCombobox({
                     onMouseMove={() => setActive(i)}
                     onClick={() => choose(option)}
                   >
-                    <OptionContent option={option} />
+                    <OptionContent
+                      option={option}
+                      projectFonts={picker.projectFonts}
+                    />
                   </div>
                 );
               })}
@@ -604,8 +672,8 @@ function FontFamilyCombobox({
   );
 }
 
-function FontFamilyListField({
-  entries,
+/** Edits a `font-family` value as the list of names and CSS it falls back through. */
+export function FontFamilyField({
   value,
   defaultValue,
   label,
@@ -613,7 +681,8 @@ function FontFamilyListField({
   invalid,
   onCommit,
   onRevert,
-}: FieldProps & { entries: readonly FontFamilyEntry[] }) {
+}: FieldProps) {
+  const entries = useMemo(() => parseFontFamilyValue(value), [value]);
   const picker = use(FontFamilyPickerContext);
   const { announce } = useAnnouncer();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -627,13 +696,15 @@ function FontFamilyListField({
     announce(announcement);
   };
   const add = (added: FontFamilyEntry[]) => {
-    const present = new Set(entries.map(entryKey));
-    const fresh = added.filter((entry) => !present.has(entryKey(entry)));
+    const present = new Set(entries.map(fontFamilyEntryKey));
+    const fresh = added.filter(
+      (entry) => !present.has(fontFamilyEntryKey(entry)),
+    );
     if (fresh.length > 0) {
       change(
         [...entries, ...fresh],
         m.theme_settings_font_family_added({
-          family: fresh.map((entry) => entry.name).join(', '),
+          family: fresh.map(nameOf).join(', '),
         }),
       );
     }
@@ -649,7 +720,7 @@ function FontFamilyListField({
       <FontFamilyChips
         entries={entries}
         label={label}
-        byKey={picker.byKey}
+        projectFonts={picker.projectFonts}
         onChange={change}
         onLeave={() => inputRef.current?.focus()}
       />
@@ -667,56 +738,6 @@ function FontFamilyListField({
         invalid={invalid}
         onAdd={add}
       />
-    </div>
-  );
-}
-
-/**
- * Edits a `font-family` value as the list of names it falls back through,
- * or as text where the value is no such list.
- */
-export function FontFamilyField({
-  textField,
-  ...props
-}: FieldProps & {
-  /** The field that edits the value as text. */
-  textField: React.ReactNode;
-}) {
-  const parsed = useMemo(
-    () => parseFontFamilyValue(props.value),
-    [props.value],
-  );
-  // Kept once taken, so that committing text that reads as a list does not
-  // take the input away from under the caret
-  const [asText, setAsText] = useState(parsed.kind === 'text');
-  if (parsed.kind === 'text' && !asText) {
-    setAsText(true);
-  }
-  const canList = parsed.kind === 'list';
-  const toggleLabel = m.theme_settings_font_family_edit_as_text();
-
-  return (
-    <div className="flex gap-2">
-      <div className="min-w-0 flex-1">
-        {asText || !canList ? (
-          textField
-        ) : (
-          <FontFamilyListField {...props} entries={parsed.entries} />
-        )}
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-8 shrink-0 text-muted-foreground"
-        aria-label={toggleLabel}
-        title={toggleLabel}
-        aria-pressed={asText}
-        disabled={asText && !canList}
-        onClick={() => setAsText(!asText)}
-      >
-        <Code />
-      </Button>
     </div>
   );
 }

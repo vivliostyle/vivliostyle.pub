@@ -1,7 +1,7 @@
 import { CssScanner } from '../css/scanner';
 import { readFamilyName, serializeFontFamily } from './font-css';
 
-export const GENERIC_FONT_FAMILIES = [
+const GENERIC_FONT_FAMILIES = new Set([
   'serif',
   'sans-serif',
   'monospace',
@@ -15,37 +15,39 @@ export const GENERIC_FONT_FAMILIES = [
   'math',
   'emoji',
   'fangsong',
-] as const;
+]);
 
-export type GenericFontFamily = (typeof GENERIC_FONT_FAMILIES)[number];
-
-// `default` is reserved in every `<custom-ident>`, which each word of an unquoted name is
-const RESERVED_WORDS = new Set([
+const CSS_WIDE_KEYWORDS = new Set([
   'inherit',
   'initial',
   'unset',
   'revert',
   'revert-layer',
-  'default',
 ]);
 
-const GENERIC_SET: ReadonlySet<string> = new Set(GENERIC_FONT_FAMILIES);
+// `default` is reserved in every `<custom-ident>`, which each word of an unquoted name is
+const RESERVED_WORDS = new Set([...CSS_WIDE_KEYWORDS, 'default']);
 
-export const isGenericFontFamily = (name: string): name is GenericFontFamily =>
-  GENERIC_SET.has(name.toLowerCase());
+const isKeyword = (word: string) => {
+  const lower = word.toLowerCase();
+  return GENERIC_FONT_FAMILIES.has(lower) || CSS_WIDE_KEYWORDS.has(lower);
+};
 
-export interface FontFamilyEntry {
-  kind: 'family' | 'generic';
-  /** The family name unescaped and unquoted; a generic family in lower case. */
+export interface FontFamilyName {
+  kind: 'family';
+  /** The family name unescaped and unquoted. */
   name: string;
   /** The entry as written, which an unchanged entry is written back as. */
   source?: string;
 }
 
-export type FontFamilyValue =
-  | { kind: 'list'; entries: FontFamilyEntry[] }
-  /** Anything that is not a list of names, such as `var()`: edited as text. */
-  | { kind: 'text' };
+/** CSS that names no family, such as a generic family, a CSS-wide keyword or `var()`. */
+export interface FontFamilyCssValue {
+  kind: 'value';
+  text: string;
+}
+
+export type FontFamilyEntry = FontFamilyName | FontFamilyCssValue;
 
 /** Splits at the commas that separate entries, not those inside strings, comments or functions. */
 function splitEntries(value: string): string[] {
@@ -79,10 +81,12 @@ function splitEntries(value: string): string[] {
     }
   }
   entries.push(value.slice(start));
-  return entries;
+  return entries.map((entry) => entry.trim()).filter((entry) => entry !== '');
 }
 
 const IDENTIFIER_START = /^(?:--|-?(?:[A-Za-z_\u0080-\u{10ffff}]|\\[\s\S]))/u;
+
+const FUNCTION = /^[-\w\u0080-\u{10ffff}]+\(/u;
 
 const isQuoted = (token: string) => token[0] === '"' || token[0] === "'";
 
@@ -94,48 +98,54 @@ const isClosedString = (token: string) => {
   return backslashes % 2 === 0;
 };
 
-function readEntry(text: string): FontFamilyEntry | undefined {
-  const tokens = new CssScanner(text).scanValue();
-  if (tokens.length === 1 && !isQuoted(tokens[0])) {
-    const keyword = tokens[0].toLowerCase();
-    if (isGenericFontFamily(keyword)) {
-      return { kind: 'generic', name: keyword, source: text };
-    }
+/** Reads a family name that CSS reads as one, or nothing. */
+function readValidName(text: string, tokens: string[]): string | undefined {
+  const valid = tokens.every((token) =>
+    isQuoted(token)
+      ? isClosedString(token)
+      : IDENTIFIER_START.test(token) &&
+        !RESERVED_WORDS.has(token.toLowerCase()),
+  );
+  if (!valid || (tokens.length === 1 && isKeyword(tokens[0]))) {
+    return;
   }
-  if (
-    tokens.some((token) =>
-      isQuoted(token)
-        ? !isClosedString(token)
-        : !IDENTIFIER_START.test(token) ||
-          RESERVED_WORDS.has(token.toLowerCase()),
-    )
-  ) {
-    return undefined;
-  }
-  const name = readFamilyName(text);
+  return readFamilyName(text);
+}
+
+function readEntry(text: string): FontFamilyEntry {
+  const name = readValidName(text, new CssScanner(text).scanValue());
   return name === undefined
-    ? undefined
+    ? { kind: 'value', text }
     : { kind: 'family', name, source: text };
 }
 
 /**
- * Reads a `font-family` value as the list of names it falls back through.
- * Anything else, such as a `var()` or a CSS-wide keyword, makes the whole
- * value text, so that nothing in it is lost by editing it as a list.
+ * Reads a `font-family` value as the list it falls back through. Entries
+ * that name no family, valid or not, are kept as CSS, so that nothing in
+ * the value is lost by editing it.
  */
-export function parseFontFamilyValue(value: string): FontFamilyValue {
-  if (value.trim() === '') {
-    return { kind: 'list', entries: [] };
+export function parseFontFamilyValue(value: string): FontFamilyEntry[] {
+  return splitEntries(value).map(readEntry);
+}
+
+function readTypedEntry(text: string): FontFamilyEntry {
+  const tokens = new CssScanner(text).scanValue();
+  const isCss =
+    (tokens.length === 1 && !isQuoted(tokens[0]) && isKeyword(tokens[0])) ||
+    tokens.some((token) => !isQuoted(token) && FUNCTION.test(token));
+  if (isCss) {
+    return { kind: 'value', text };
   }
-  const entries: FontFamilyEntry[] = [];
-  for (const text of splitEntries(value)) {
-    const entry = readEntry(text.trim());
-    if (!entry) {
-      return { kind: 'text' };
-    }
-    entries.push(entry);
-  }
-  return { kind: 'list', entries };
+  return familyEntry(readValidName(text, tokens) ?? text.replace(/\s+/g, ' '));
+}
+
+/**
+ * Reads what was typed as one entry or more, separated by commas. An entry
+ * is CSS where it is a keyword or calls a function, and a family name
+ * otherwise, even where CSS would not read it as one unquoted.
+ */
+export function readTypedEntries(text: string): FontFamilyEntry[] {
+  return splitEntries(text).map(readTypedEntry);
 }
 
 const IDENTIFIER =
@@ -144,7 +154,7 @@ const IDENTIFIER =
 /** Whether `name` reads back as itself only when quoted. */
 export function needsQuotes(name: string): boolean {
   const words = name.split(' ');
-  if (words.length === 1 && isGenericFontFamily(name)) {
+  if (words.length === 1 && isKeyword(name)) {
     return true;
   }
   return words.some(
@@ -152,38 +162,18 @@ export function needsQuotes(name: string): boolean {
   );
 }
 
-export function familyEntry(name: string): FontFamilyEntry {
+export function familyEntry(name: string): FontFamilyName {
   return { kind: 'family', name };
 }
 
-export function genericEntry(name: GenericFontFamily): FontFamilyEntry {
-  return { kind: 'generic', name };
-}
-
-/**
- * Reads what was typed as one entry or more: a list as written in CSS, or
- * else a single name, quoted or not.
- */
-export function readTypedEntries(text: string): FontFamilyEntry[] {
-  const trimmed = text.trim();
-  if (trimmed === '') {
-    return [];
-  }
-  const parsed = parseFontFamilyValue(trimmed);
-  if (parsed.kind === 'list') {
-    return parsed.entries.map(({ source: _, ...entry }) => entry);
-  }
-  return [familyEntry(trimmed.replace(/\s+/g, ' '))];
-}
-
 export function serializeFontFamilyEntry(entry: FontFamilyEntry): string {
+  if (entry.kind === 'value') {
+    return entry.text;
+  }
   if (entry.source !== undefined) {
     return entry.source;
   }
-  if (entry.kind === 'generic' || !needsQuotes(entry.name)) {
-    return entry.name;
-  }
-  return serializeFontFamily(entry.name);
+  return needsQuotes(entry.name) ? serializeFontFamily(entry.name) : entry.name;
 }
 
 /** Writes `entries` back, as `original` was written when none of them changed. */
@@ -192,16 +182,20 @@ export function serializeFontFamilyValue(
   original?: string,
 ): string {
   const text = entries.map(serializeFontFamilyEntry).join(', ');
-  if (original !== undefined) {
-    const parsed = parseFontFamilyValue(original);
-    if (
-      parsed.kind === 'list' &&
-      parsed.entries.map(serializeFontFamilyEntry).join(', ') === text
-    ) {
-      return original;
-    }
+  if (
+    original !== undefined &&
+    parseFontFamilyValue(original).map(serializeFontFamilyEntry).join(', ') ===
+      text
+  ) {
+    return original;
   }
   return text;
 }
 
 export const fontFamilyKey = (name: string) => name.toLowerCase();
+
+/** Tells entries apart as CSS does, which ignores the case of names and keywords. */
+export const fontFamilyEntryKey = (entry: FontFamilyEntry) =>
+  entry.kind === 'family'
+    ? `family:${fontFamilyKey(entry.name)}`
+    : `value:${entry.text.replace(/\s+/g, ' ').toLowerCase()}`;

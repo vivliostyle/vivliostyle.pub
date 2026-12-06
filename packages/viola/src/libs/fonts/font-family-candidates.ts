@@ -1,16 +1,15 @@
 import {
-  type FontFamilyEntry,
+  type FontFamilyName,
+  familyEntry,
   fontFamilyKey,
-  GENERIC_FONT_FAMILIES,
-  genericEntry,
 } from './font-family-value';
 import type { HostFontSheetRef } from './host-font-css';
 import type { ProjectFont, ProjectFontFace } from './project-fonts';
 
-export type FontFamilyCandidateGroupId = 'project' | 'theme' | 'generic';
+export type FontFamilyCandidateGroupId = 'project' | 'theme';
 
 export interface FontFamilyCandidate {
-  entry: FontFamilyEntry;
+  entry: FontFamilyName;
   /** Whether the app's document has a face of the family, to show its name in. */
   loaded: boolean;
 }
@@ -38,7 +37,7 @@ export interface FontFamilyCandidateSources<ProviderId extends string> {
 
 /**
  * The families a `font-family` value can pick from: those the project
- * defines, those the theme package defines, then the generic families. A
+ * defines, then those the theme package defines. A
  * family both define is offered as the project's, since its rules come later
  * in the cascade.
  */
@@ -79,7 +78,7 @@ export function collectFontFamilyCandidates<ProviderId extends string>({
       }
       seen.add(key);
       candidates.push({
-        entry: { kind: 'family', name: family },
+        entry: familyEntry(family),
         loaded: faces.some(isLoaded(origin)),
       });
     }
@@ -89,12 +88,5 @@ export function collectFontFamilyCandidates<ProviderId extends string>({
   return [
     { id: 'project', candidates: familiesOf(projectFonts, 'project') },
     { id: 'theme', candidates: familiesOf(themeFonts, 'theme') },
-    {
-      id: 'generic',
-      candidates: GENERIC_FONT_FAMILIES.map((name) => ({
-        entry: genericEntry(name),
-        loaded: true,
-      })),
-    },
   ];
 }

@@ -260,12 +260,7 @@ export function ValueField(props: FieldProps) {
     case 'color':
       return <ColorField {...props} />;
     case 'font-family':
-      return (
-        <FontFamilyField
-          {...props}
-          textField={<KeywordTextField {...props} />}
-        />
-      );
+      return <FontFamilyField {...props} />;
     default:
       return <KeywordTextField {...props} />;
   }

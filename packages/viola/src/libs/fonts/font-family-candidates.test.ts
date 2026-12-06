@@ -46,7 +46,7 @@ const themeCss = `@import url("${css2Url('Roboto')}");
 `;
 
 describe('collectFontFamilyCandidates', () => {
-  it('groups the families of the project, the theme and the generic ones', () => {
+  it('groups the families of the project and of the theme', () => {
     expect(
       summarize({
         projectFonts: fontsOf('fonts.css', projectCss),
@@ -54,21 +54,6 @@ describe('collectFontFamilyCandidates', () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "generic": [
-          "generic:serif",
-          "generic:sans-serif",
-          "generic:monospace",
-          "generic:cursive",
-          "generic:fantasy",
-          "generic:system-ui",
-          "generic:ui-serif",
-          "generic:ui-sans-serif",
-          "generic:ui-monospace",
-          "generic:ui-rounded",
-          "generic:math",
-          "generic:emoji",
-          "generic:fangsong",
-        ],
         "project": [
           "family:Noto Sans JP",
           "family:My Font",

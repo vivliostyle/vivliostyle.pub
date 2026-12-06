@@ -3,30 +3,23 @@ import { describe, expect, it } from 'vitest';
 import {
   type FontFamilyEntry,
   familyEntry,
-  genericEntry,
   needsQuotes,
   parseFontFamilyValue,
   readTypedEntries,
   serializeFontFamilyValue,
 } from './font-family-value';
 
-const names = (value: string) => {
-  const parsed = parseFontFamilyValue(value);
-  return parsed.kind === 'list'
-    ? parsed.entries.map(({ kind, name }) => `${kind}:${name}`)
-    : parsed.kind;
-};
+const describeEntry = (entry: FontFamilyEntry) =>
+  entry.kind === 'family' ? `family:${entry.name}` : `value:${entry.text}`;
 
-const entriesOf = (value: string): FontFamilyEntry[] => {
-  const parsed = parseFontFamilyValue(value);
-  if (parsed.kind !== 'list') {
-    throw new Error(`not a list: ${value}`);
-  }
-  return parsed.entries;
-};
+const names = (value: string) => parseFontFamilyValue(value).map(describeEntry);
+
+const typed = (text: string) => readTypedEntries(text).map(describeEntry);
+
+const value = (text: string): FontFamilyEntry => ({ kind: 'value', text });
 
 describe('parseFontFamilyValue', () => {
-  it('reads quoted names, identifier sequences and generic families', () => {
+  it('reads quoted names and identifier sequences as families, and keywords as CSS', () => {
     expect(
       names(`"Noto Serif JP", 'Yu Mincho', Hiragino Mincho ProN, serif`),
     ).toMatchInlineSnapshot(`
@@ -34,7 +27,7 @@ describe('parseFontFamilyValue', () => {
           "family:Noto Serif JP",
           "family:Yu Mincho",
           "family:Hiragino Mincho ProN",
-          "generic:serif",
+          "value:serif",
         ]
       `);
   });
@@ -44,11 +37,11 @@ describe('parseFontFamilyValue', () => {
     expect(names('  ')).toEqual([]);
   });
 
-  it('reads generic families case-insensitively, but not quoted ones', () => {
+  it('reads generic families in any case as CSS, but not quoted ones', () => {
     expect(names('Sans-Serif, "serif", ui-monospace')).toEqual([
-      'generic:sans-serif',
+      'value:Sans-Serif',
       'family:serif',
-      'generic:ui-monospace',
+      'value:ui-monospace',
     ]);
   });
 
@@ -64,33 +57,70 @@ describe('parseFontFamilyValue', () => {
     expect(names('Noto   Sans\n JP')).toEqual(['family:Noto Sans JP']);
   });
 
-  it('ignores comments', () => {
+  it('ignores comments around names', () => {
     expect(names('/* body */ "A" /* , */, serif /* last */')).toEqual([
       'family:A',
-      'generic:serif',
+      'value:serif /* last */',
     ]);
   });
 
-  it('keeps commas inside strings', () => {
-    expect(names(`"A, B", C`)).toEqual(['family:A, B', 'family:C']);
+  it('keeps commas inside strings and functions', () => {
+    expect(names(`"A, B", var(--fallback, serif), C`)).toEqual([
+      'family:A, B',
+      'value:var(--fallback, serif)',
+      'family:C',
+    ]);
+  });
+
+  it('drops empty entries', () => {
+    expect(names('A, , B,')).toEqual(['family:A', 'family:B']);
   });
 
   it.each([
-    ['var(--font), serif'],
-    ['"A", var(--fallback, serif)'],
     ['inherit'],
-    ['A, initial'],
+    ['generic(kai)'],
     ['Default Font'],
-    ['A, , B'],
-    ['A, B,'],
-    [', A'],
-    ['/* only a comment */, A'],
     ['"A" "B"'],
     ['12px Font'],
     ['"unclosed'],
-    ['generic(kai)'],
-  ])('reads %s as text', (value) => {
-    expect(parseFontFamilyValue(value)).toEqual({ kind: 'text' });
+    ['/* only a comment */'],
+  ])('keeps %s as CSS', (text) => {
+    expect(parseFontFamilyValue(text)).toEqual([value(text)]);
+  });
+});
+
+describe('readTypedEntries', () => {
+  it('reads keywords and functions as CSS', () => {
+    expect(
+      typed('serif, Inherit, var(--font-sans), generic(kai), env(x)'),
+    ).toEqual([
+      'value:serif',
+      'value:Inherit',
+      'value:var(--font-sans)',
+      'value:generic(kai)',
+      'value:env(x)',
+    ]);
+  });
+
+  it('reads anything else as a family name', () => {
+    expect(
+      typed(
+        `Noto Sans JP, "serif", M PLUS  1p, Default, Foo\\ Bar, Foo (Bold), "A, B"`,
+      ),
+    ).toEqual([
+      'family:Noto Sans JP',
+      'family:serif',
+      'family:M PLUS 1p',
+      'family:Default',
+      'family:Foo Bar',
+      'family:Foo (Bold)',
+      'family:A, B',
+    ]);
+  });
+
+  it('reads nothing of blank text', () => {
+    expect(typed('  ')).toEqual([]);
+    expect(typed(' , ')).toEqual([]);
   });
 });
 
@@ -125,10 +155,11 @@ describe('serializeFontFamilyValue', () => {
         familyEntry('M PLUS 1p'),
         familyEntry('serif'),
         familyEntry('A "quoted" name'),
-        genericEntry('serif'),
+        value('serif'),
+        value('var(--x)'),
       ]),
     ).toBe(
-      String.raw`Noto Serif JP, "M PLUS 1p", "serif", "A \"quoted\" name", serif`,
+      String.raw`Noto Serif JP, "M PLUS 1p", "serif", "A \"quoted\" name", serif, var(--x)`,
     );
   });
 
@@ -137,7 +168,7 @@ describe('serializeFontFamilyValue', () => {
   });
 
   it('writes the entries that did not change as they were written', () => {
-    const entries = entriesOf(`'Noto Serif JP',SERIF,  "Yu Mincho"`);
+    const entries = parseFontFamilyValue(`'Noto Serif JP',SERIF,  "Yu Mincho"`);
     expect(
       serializeFontFamilyValue([
         entries[2],
@@ -149,15 +180,15 @@ describe('serializeFontFamilyValue', () => {
   });
 
   it('returns the original value when no entry changed', () => {
-    const original = `'Noto Serif JP' /* body */ ,serif`;
-    expect(serializeFontFamilyValue(entriesOf(original), original)).toBe(
-      original,
-    );
+    const original = `'Noto Serif JP' /* body */ ,serif, , 12px Font`;
+    expect(
+      serializeFontFamilyValue(parseFontFamilyValue(original), original),
+    ).toBe(original);
   });
 
   it('returns the original value once the entries are back in its order', () => {
     const original = `A,B`;
-    const [a, b] = entriesOf(original);
+    const [a, b] = parseFontFamilyValue(original);
     expect(serializeFontFamilyValue([b, a], original)).toBe('B, A');
     expect(serializeFontFamilyValue([a, b], original)).toBe(original);
   });
@@ -169,31 +200,12 @@ describe('serializeFontFamilyValue', () => {
       familyEntry('A, B'),
       familyEntry(String.raw`back\slash`),
       familyEntry('改行\nを含む'),
-      genericEntry('monospace'),
+      value('monospace'),
     ];
-    const parsed = parseFontFamilyValue(serializeFontFamilyValue(entries));
-    expect(parsed).toMatchObject({
-      kind: 'list',
-      entries: entries.map(({ kind, name }) => ({ kind, name })),
-    });
-  });
-});
-
-describe('readTypedEntries', () => {
-  it('reads a list as written in CSS', () => {
-    expect(readTypedEntries(`"Noto Sans JP", sans-serif`)).toEqual([
-      familyEntry('Noto Sans JP'),
-      genericEntry('sans-serif'),
-    ]);
-  });
-
-  it('takes anything else as one name', () => {
-    expect(readTypedEntries('  M PLUS  1p ')).toEqual([
-      familyEntry('M PLUS 1p'),
-    ]);
-  });
-
-  it('reads nothing of blank text', () => {
-    expect(readTypedEntries('  ')).toEqual([]);
+    expect(
+      parseFontFamilyValue(serializeFontFamilyValue(entries)).map(
+        describeEntry,
+      ),
+    ).toEqual(entries.map(describeEntry));
   });
 });
