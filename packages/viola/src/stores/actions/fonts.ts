@@ -3,7 +3,7 @@ import { invariant } from 'outvariant';
 import {
   FONT_STYLESHEET_PATH,
   insertThemeStylesheetEntry,
-} from '../../libs/user-stylesheets';
+} from '../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../accessors';
 
 /**

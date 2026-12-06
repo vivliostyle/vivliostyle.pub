@@ -1,4 +1,4 @@
-import { classifyCssImport, scanCssImports } from './css-imports';
+import { classifyCssImport, scanCssImports } from '../css/imports';
 
 export interface StylesheetBundleError {
   kind: 'import' | 'syntax';

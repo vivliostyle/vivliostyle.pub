@@ -6,7 +6,7 @@ import {
   insertThemeStylesheetEntry,
   resolveUserStylesheetPaths,
   toConfigThemeEntries,
-} from './user-stylesheets';
+} from './config';
 
 const filesOf =
   (...paths: string[]) =>

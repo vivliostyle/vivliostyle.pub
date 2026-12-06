@@ -1,4 +1,4 @@
-export type { CssDiagnostic, CssDiagnosticCode } from '../css-scanner';
+export type { CssDiagnostic, CssDiagnosticCode } from '../css/scanner';
 export {
   THEME_VARIABLE_CATEGORIES,
   type ThemeVariableCategory,

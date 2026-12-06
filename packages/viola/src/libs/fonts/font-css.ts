@@ -8,8 +8,8 @@ import {
   normalizeDeclarationValue,
   removalRange,
   removeRule,
-} from '../css-edit';
-import { scanCssImports } from '../css-imports';
+} from '../css/edit';
+import { scanCssImports } from '../css/imports';
 import {
   type CssBlock,
   type CssDeclaration,
@@ -17,7 +17,7 @@ import {
   type CssRule,
   CssScanner,
   isSafeDeclarationValue,
-} from '../css-scanner';
+} from '../css/scanner';
 
 export type FontSrcEntry =
   | { kind: 'url'; url: string; format?: string; tech?: string }

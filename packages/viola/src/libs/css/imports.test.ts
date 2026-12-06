@@ -4,7 +4,7 @@ import {
   classifyCssImport,
   extractCssImportSpecifiers,
   scanCssImports,
-} from './css-imports';
+} from './imports';
 
 describe('extractCssImportSpecifiers', () => {
   it('reads string and url() forms with conditions', () => {

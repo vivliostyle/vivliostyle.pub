@@ -3,7 +3,7 @@ import { lazy, use, useCallback, useEffect, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { m } from '../../generated/paraglide/messages';
-import { FONT_STYLESHEET_PATH } from '../../libs/user-stylesheets';
+import { FONT_STYLESHEET_PATH } from '../../libs/user-stylesheets/config';
 import { $project, $theme } from '../../stores/accessors';
 import {
   isSameSearch,

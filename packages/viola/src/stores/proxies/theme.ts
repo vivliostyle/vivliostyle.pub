@@ -9,8 +9,8 @@ import {
   needsStylesheetBundle,
   resetInlinedImports,
   type StylesheetBundleError,
-} from '../../libs/user-stylesheet-bundle';
-import { resolveUserStylesheetPaths } from '../../libs/user-stylesheets';
+} from '../../libs/user-stylesheets/bundle';
+import { resolveUserStylesheetPaths } from '../../libs/user-stylesheets/config';
 import type { Project } from './project';
 import type { Sandbox } from './sandbox';
 

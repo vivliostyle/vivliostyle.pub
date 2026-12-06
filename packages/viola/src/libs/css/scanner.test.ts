@@ -5,7 +5,7 @@ import {
   type CssRule,
   CssScanner,
   isSafeDeclarationValue,
-} from './css-scanner';
+} from './scanner';
 
 function scan(css: string) {
   const scanner = new CssScanner(css);

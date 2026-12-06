@@ -7,7 +7,7 @@ import {
   needsStylesheetBundle,
   resetInlinedImports,
   type StylesheetRegistry,
-} from './user-stylesheet-bundle';
+} from './bundle';
 
 function setup(options: { files?: Record<string, string> } = {}) {
   const installed = new Set<string>();

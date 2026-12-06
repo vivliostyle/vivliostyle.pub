@@ -9,7 +9,7 @@ import {
   normalizeDeclarationValue,
   removalRange,
   removeRule,
-} from '../css-edit';
+} from '../css/edit';
 import {
   type CssBlock,
   type CssDeclaration,
@@ -17,7 +17,7 @@ import {
   type CssRule,
   CssScanner,
   isSafeDeclarationValue,
-} from '../css-scanner';
+} from '../css/scanner';
 import { getThemeScope, THEME_SCOPES, type ThemeScopeId } from './scopes';
 
 export interface ThemeCssVariable {

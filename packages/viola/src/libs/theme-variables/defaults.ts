@@ -1,4 +1,4 @@
-import { type CssBlockItem, CssScanner } from '../css-scanner';
+import { type CssBlockItem, CssScanner } from '../css/scanner';
 import type { ThemeVariableSchema } from './schema';
 import { getThemeScope, type ThemeScopeId } from './scopes';
 

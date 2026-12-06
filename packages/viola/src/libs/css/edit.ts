@@ -1,4 +1,4 @@
-import { type CssBlock, type CssRule, CssScanner } from './css-scanner';
+import { type CssBlock, type CssRule, CssScanner } from './scanner';
 
 const PROLOGUE_AT_RULES = new Set(['charset', 'import', 'namespace', 'layer']);
 
