@@ -9,10 +9,9 @@ import {
   RemoteHttpStorageProvider,
   type StorageProvider,
 } from '@v/storage-providers';
-import { fontAssetPath } from '../../libs/fonts/asset-path';
-import type { FontFileFormat } from '../../libs/fonts/file/sfnt';
 import { generateId } from '../../libs/generate-id';
 import {
+  availableAssetPath,
   categorizeAsset,
   getMimeTypeByExtension,
   type MediaAsset,
@@ -237,39 +236,30 @@ export class Sandbox {
     return assets;
   }
 
-  async saveMediaAsset(file: File): Promise<string> {
-    const entryContext = this.vivliostyleConfig.entryContext || '';
-    const ext = extname(file.name).replace(/^\./, '').toLowerCase() || 'bin';
-    const id = generateId();
-    const savePath = join(entryContext, 'assets', `${id}.${ext}`);
+  /**
+   * Saves the file at `as` under the entry context, numbered if that is
+   * taken, or under a generated name in `assets`.
+   */
+  async saveMediaAsset(file: File, { as }: { as?: string } = {}) {
+    const ext = extname(as ?? file.name)
+      .slice(1)
+      .toLowerCase();
     const bytes = new Uint8Array(await file.arrayBuffer());
+    const entryContext = this.vivliostyleConfig.entryContext || '';
+    // Case-insensitively, so the names stay apart on the file systems of macOS
+    // and Windows once the project is exported
+    const taken = new Set(Object.keys(this.files).map((p) => p.toLowerCase()));
+    const savePath = availableAssetPath(
+      join(
+        entryContext,
+        as ?? join('assets', `${generateId()}.${ext || 'bin'}`),
+      ),
+      (path) => taken.has(path.toLowerCase()),
+    );
     const mimeType =
       file.type || getMimeTypeByExtension(ext) || 'application/octet-stream';
     this.files[savePath] = ref(new SandboxFile(mimeType, bytes));
     return savePath;
-  }
-
-  saveFontAsset(
-    bytes: Uint8Array,
-    font: { filename: string; postScriptName?: string; format: FontFileFormat },
-  ): string {
-    // Case-insensitively, so the names stay apart on the file systems of macOS
-    // and Windows once the project is exported
-    const taken = new Set(Object.keys(this.files).map((p) => p.toLowerCase()));
-    const savePath = fontAssetPath({
-      ...font,
-      entryContext: this.vivliostyleConfig.entryContext || '',
-      exists: (path) => taken.has(path.toLowerCase()),
-    });
-    const mimeType =
-      getMimeTypeByExtension(extname(savePath).slice(1)) ??
-      'application/octet-stream';
-    this.files[savePath] = ref(new SandboxFile(mimeType, bytes));
-    return savePath;
-  }
-
-  deleteMediaAsset(path: string) {
-    delete this.files[path];
   }
 
   async loadFromFileSystem() {

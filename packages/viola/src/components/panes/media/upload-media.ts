@@ -1,4 +1,10 @@
-import { isFontCollectionFilename } from '../../../libs/fonts/asset-path';
+import { join } from 'pathe';
+
+import {
+  FONT_ASSET_DIRECTORY,
+  fontAssetFilename,
+  isFontCollectionFilename,
+} from '../../../libs/fonts/asset-path';
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { readFontFile } from '../../../libs/fonts/file/read-font-file';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
@@ -31,13 +37,17 @@ export async function uploadMediaFiles(
       problems.push({ filename: file.name, reason: 'unsupported' });
       continue;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
     try {
-      const metadata = await readFontFile(bytes);
-      $$sandbox.saveFontAsset(bytes, {
+      const metadata = await readFontFile(
+        new Uint8Array(await file.arrayBuffer()),
+      );
+      const filename = fontAssetFilename({
         filename: file.name,
         postScriptName: resolveName(metadata.names, NAME_ID.postScriptName),
         format: metadata.format,
+      });
+      await $$sandbox.saveMediaAsset(file, {
+        as: join(FONT_ASSET_DIRECTORY, filename),
       });
     } catch (error) {
       if (!(error instanceof FontFileError)) {

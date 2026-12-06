@@ -179,7 +179,7 @@ function FontCard({
     ) {
       return;
     }
-    $sandbox.valueOrThrow().deleteMediaAsset(asset.path);
+    delete $sandbox.valueOrThrow().files[asset.path];
   };
 
   return (

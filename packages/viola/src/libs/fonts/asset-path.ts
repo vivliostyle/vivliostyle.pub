@@ -1,4 +1,4 @@
-import { extname, join } from 'pathe';
+import { extname } from 'pathe';
 
 import type { FontFileFormat } from './file/sfnt';
 
@@ -25,22 +25,17 @@ function toSafeStem(name: string) {
 }
 
 /**
- * Where an uploaded font is saved: under the fonts directory by its own name
- * made safe, or by its PostScript name where nothing of its name is left, with
- * a number added against a file already there.
+ * The name an uploaded font is saved under: its own name made safe, or its
+ * PostScript name where nothing of its name is left.
  */
-export function fontAssetPath({
-  entryContext,
+export function fontAssetFilename({
   filename,
   postScriptName,
   format,
-  exists,
 }: {
-  entryContext: string;
   filename: string;
   postScriptName?: string;
   format: FontFileFormat;
-  exists: (path: string) => boolean;
 }) {
   const extension = extname(filename).slice(1).toLowerCase();
   const stem = filename.slice(0, filename.length - extname(filename).length);
@@ -51,12 +46,5 @@ export function fontAssetPath({
     [stem, postScriptName ?? '']
       .map(toSafeStem)
       .find((candidate) => /[A-Za-z0-9]/.test(candidate)) ?? 'font';
-  const directory = join(entryContext, FONT_ASSET_DIRECTORY);
-  for (let n = 1; ; n++) {
-    const path = join(
-      directory,
-      `${safeStem}${n === 1 ? '' : `-${n}`}.${safeExtension}`,
-    );
-    if (!exists(path)) return path;
-  }
+  return `${safeStem}.${safeExtension}`;
 }
