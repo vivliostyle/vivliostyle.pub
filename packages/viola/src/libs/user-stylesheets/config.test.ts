@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_USER_STYLESHEET_PATH,
   FONT_STYLESHEET_PATH,
+  findCustomStylesheet,
   insertThemeStylesheetEntry,
   resolveUserStylesheetPaths,
   toConfigThemeEntries,
@@ -145,5 +146,19 @@ describe('toConfigThemeEntries', () => {
         filesOf(...paths),
       ),
     ).toEqual(paths);
+  });
+});
+
+describe('findCustomStylesheet', () => {
+  it('takes the first stylesheet other than the font stylesheet', () => {
+    const sheets = [
+      { path: FONT_STYLESHEET_PATH },
+      { path: 'style.css' },
+      { path: 'extra.css' },
+    ];
+    expect(findCustomStylesheet(sheets)?.path).toBe('style.css');
+    expect(findCustomStylesheet([{ path: FONT_STYLESHEET_PATH }])).toBe(
+      undefined,
+    );
   });
 });
