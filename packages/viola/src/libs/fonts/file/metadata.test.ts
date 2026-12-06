@@ -1,10 +1,6 @@
 import { decompress } from 'brotli/decompress';
 import { describe, expect, it } from 'vitest';
 
-import { coversText } from './cmap';
-import { readFontMetadata } from './metadata';
-import { NAME_ID, resolveName } from './names';
-import { FontFileError } from './sfnt';
 import {
   buildSfnt,
   buildWoff,
@@ -20,7 +16,11 @@ import {
   nameTable,
   os2Table,
   windowsNames,
-} from './testing';
+} from '../testdata/font-files';
+import { coversText } from './cmap';
+import { readFontMetadata } from './metadata';
+import { NAME_ID, resolveName } from './names';
+import { FontFileError } from './sfnt';
 
 const decompressBrotli = (bytes: Uint8Array, size: number) =>
   decompress(bytes, size);
