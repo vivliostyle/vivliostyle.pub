@@ -186,7 +186,7 @@
   "media_fonts_empty_state": "まだフォントがありません。上のボタンからWOFF、WOFF2、TTF、OTFのファイルをアップロードするか、ここにドロップしてください。",
   "media_fonts_pane_description": "フォントをアップロードしても、ファイルが置かれるだけです。本で使うフォントはフォント設定で選びます。",
   "media_fonts_pane_link": "フォント設定を開く",
-  "media_fonts_section_title": "フォント",
+  "media_fonts_section_title": "フォントファイル",
   "media_images_section_title": "画像",
   "media_pane_title": "メディア",
   "media_upload_error_unreadable": "「{filename}」を読み込めませんでした。",

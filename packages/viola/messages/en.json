@@ -186,7 +186,7 @@
   "media_fonts_empty_state": "No fonts yet. Upload WOFF, WOFF2, TTF or OTF files from the button above, or drop them here.",
   "media_fonts_pane_description": "Uploading a font only stores the file. Choose the fonts the book uses in the font settings.",
   "media_fonts_pane_link": "Open font settings",
-  "media_fonts_section_title": "Fonts",
+  "media_fonts_section_title": "Font files",
   "media_images_section_title": "Images",
   "media_pane_title": "Media",
   "media_upload_error_unreadable": "“{filename}” could not be read.",
