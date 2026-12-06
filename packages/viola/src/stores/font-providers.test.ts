@@ -44,6 +44,7 @@ describe('fontProviders', () => {
     expectTypeOf<FontProviderId>().toEqualTypeOf<'google'>();
     const { fonts, stylesheets } = readProjectFonts([], {
       providers: fontProviders,
+      entryContext: '',
     });
     const source = fonts[0]?.faces[0]?.source;
     if (source?.kind === 'provider') {

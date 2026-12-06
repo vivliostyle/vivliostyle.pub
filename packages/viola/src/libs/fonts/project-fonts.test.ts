@@ -34,7 +34,7 @@ describe('readProjectFonts', () => {
     const css = `@import url("${url}");\n`;
     const { fonts, stylesheets } = readProjectFonts(
       [{ path: 'fonts.css', css }],
-      { providers },
+      { providers, entryContext: '' },
     );
     const rule = {
       path: 'fonts.css',
@@ -97,6 +97,7 @@ describe('readProjectFonts', () => {
 `;
     const { fonts } = readProjectFonts([{ path: 'styles/fonts.css', css }], {
       providers,
+      entryContext: '',
     });
     expect(
       fonts.map(({ family, faces }) => [family, faces.map((it) => it.source)]),
@@ -115,17 +116,34 @@ describe('readProjectFonts', () => {
     });
   });
 
+  it('reads relative URLs as names of files of the entry context', () => {
+    const css = `
+@font-face { font-family: Asset; src: url("assets/fonts/a.woff2"); }
+@font-face { font-family: Doubled; src: url("drafts/assets/fonts/b.woff2"); }
+`;
+    const { fonts } = readProjectFonts([{ path: 'fonts.css', css }], {
+      providers,
+      entryContext: 'drafts',
+    });
+    expect(fonts.map((it) => it.faces[0].source)).toEqual([
+      { kind: 'asset', path: 'drafts/assets/fonts/a.woff2' },
+      { kind: 'asset', path: 'drafts/drafts/assets/fonts/b.woff2' },
+    ]);
+  });
+
   it('reads an unknown stylesheet once it is fetched', () => {
     const url = 'https://kit.test/abc.css';
     const css = `@import "${url}";\n@import "local.css";\n`;
     const unfetched = readProjectFonts([{ path: 'fonts.css', css }], {
       providers,
+      entryContext: '',
     });
     expect(unfetched.fonts).toEqual([]);
     expect(unfetched.stylesheets.map((it) => it.url)).toEqual([url]);
 
     const { fonts } = readProjectFonts([{ path: 'fonts.css', css }], {
       providers,
+      entryContext: '',
       fetchedStylesheets: new Map([[url, notoSansJp]]),
     });
     expect(fonts).toHaveLength(1);
@@ -150,7 +168,7 @@ describe('readProjectFonts', () => {
           css: '@font-face { font-family: "noto sans jp"; src: url(assets/extra.woff2); unicode-range: U+E000-F8FF; }',
         },
       ],
-      { providers },
+      { providers, entryContext: '' },
     );
     expect(fonts.map((it) => [it.family, it.faces.length])).toEqual([
       ['Noto Serif JP', 1],
@@ -166,7 +184,7 @@ describe('readProjectFonts', () => {
     const url = 'https://fonts.example.test/css2?family=Late';
     const { fonts, stylesheets } = readProjectFonts(
       [{ path: 'style.css', css: `.a {}\n@import url("${url}");` }],
-      { providers },
+      { providers, entryContext: '' },
     );
     expect(fonts).toEqual([]);
     expect(stylesheets).toMatchObject([{ url, effective: false }]);

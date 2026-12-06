@@ -1,5 +1,4 @@
-import { dirname, join, normalize } from 'pathe';
-
+import { resolveStylesheetUrl } from '../user-stylesheets/url';
 import type { Css2Request } from './css2';
 import { describeCss2Face } from './css2';
 import { type FontSrcEntry, scanFontCss } from './font-css';
@@ -52,36 +51,33 @@ export interface ProjectFonts<ProviderId extends string> {
 
 export interface ReadProjectFontsOptions<ProviderId extends string> {
   providers: readonly FontProvider<ProviderId>[];
+  /** The config's `entryContext`, which relative URLs in the stylesheets name files of. */
+  entryContext: string;
   /** Fetched content of external stylesheets by URL, to read their families from. */
   fetchedStylesheets?: ReadonlyMap<string, string>;
 }
 
-const ABSOLUTE_URL = /^(?:[a-z][a-z\d+.-]*:|\/)/i;
-
 function sourceOfUrl(
   url: string,
   stylesheetPath: string,
+  entryContext: string,
 ): ProjectFontSource<never> {
-  if (ABSOLUTE_URL.test(url)) {
-    return { kind: 'external', url };
-  }
-  const path = normalize(
-    join(dirname(stylesheetPath), url.replace(/[?#].*$/, '')),
-  );
-  return path.startsWith('../') || path === '..'
-    ? { kind: 'external', url }
-    : { kind: 'asset', path };
+  const target = resolveStylesheetUrl(url, stylesheetPath, entryContext);
+  return target.kind === 'project'
+    ? { kind: 'asset', path: target.path }
+    : { kind: 'external', url };
 }
 
 /** A face that has a copy in the project or on the web works everywhere, whatever it lists first. */
 function sourceOfSrc(
   src: readonly FontSrcEntry[],
   stylesheetPath: string,
+  entryContext: string,
 ): ProjectFontSource<never> | undefined {
   const sources = src.map((entry) =>
     entry.kind === 'local'
       ? ({ kind: 'local', name: entry.name } as const)
-      : sourceOfUrl(entry.url, stylesheetPath),
+      : sourceOfUrl(entry.url, stylesheetPath, entryContext),
   );
   return (
     sources.find((it) => it.kind === 'asset') ??
@@ -113,7 +109,11 @@ const isExternalStylesheet = (url: string) =>
  */
 export function readProjectFonts<ProviderId extends string>(
   stylesheets: readonly { path: string; css: string }[],
-  { providers, fetchedStylesheets }: ReadProjectFontsOptions<ProviderId>,
+  {
+    providers,
+    entryContext,
+    fetchedStylesheets,
+  }: ReadProjectFontsOptions<ProviderId>,
 ): ProjectFonts<ProviderId> {
   const fonts = new Map<string, ProjectFont<ProviderId>>();
   const addFace = (face: ProjectFontFace<ProviderId>) => {
@@ -178,7 +178,7 @@ export function readProjectFonts<ProviderId extends string>(
     }
 
     for (const face of scanned.faces) {
-      const source = sourceOfSrc(face.src, path);
+      const source = sourceOfSrc(face.src, path, entryContext);
       if (face.family && source) {
         addFace({
           family: face.family,
