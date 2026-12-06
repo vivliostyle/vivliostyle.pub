@@ -1,8 +1,9 @@
-import { useMatch, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { lazy, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { m } from '../../generated/paraglide/messages';
+import { usePaneSearchState } from '../../hooks/use-pane-search';
 import { collectFontFamilyCandidates } from '../../libs/fonts/font-family-candidates';
 import { readProjectFonts } from '../../libs/fonts/project-fonts';
 import { findCustomStylesheet } from '../../libs/user-stylesheets/config';
@@ -11,16 +12,14 @@ import { fontProviders } from '../../stores/font-providers';
 import { projectFontStyles } from '../../stores/project-fonts';
 import type { FontFamilyPicker } from '../theme-settings/font-family-field';
 import {
-  isSameSearch,
-  searchFromView,
-  type ThemeCssEditorSearch,
-  viewFromSearch,
+  type ThemeCssEditorView,
+  themeCssEditorSearch,
 } from '../theme-settings/view';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
 
 type CustomCssPaneProperty = {
   /** The view the URL asked for when the pane opened. */
-  initialSearch?: ThemeCssEditorSearch;
+  initialView?: ThemeCssEditorView;
 };
 
 declare global {
@@ -46,46 +45,6 @@ const ThemeCssEditor = lazy(() => import('../theme-settings'));
 const isTypingText = () =>
   document.activeElement instanceof HTMLElement &&
   document.activeElement.isContentEditable;
-
-// Typing a search query would otherwise navigate on every keystroke.
-const URL_UPDATE_DELAY = 300;
-
-/**
- * Writes the view to the URL while the route of this pane is the current one.
- * The pane owns the view, since it stays open beside the preview while
- * another route is current; once its route is current again, a URL that
- * lacks the view gets it back.
- */
-function useViewInUrl(
-  projectId: string,
-  initialSearch: ThemeCssEditorSearch = {},
-) {
-  const match = useMatch({
-    from: '/(main)/_layout/projects/$projectId/custom-css',
-    shouldThrow: false,
-  });
-  const search = match?.search;
-  const [initialView] = useState(() => viewFromSearch(initialSearch));
-  const [view, setView] = useState(initialView);
-  const navigate = useNavigate();
-  useEffect(() => {
-    const next = searchFromView(view);
-    if (!search || isSameSearch(search, next)) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      void navigate({
-        to: '/projects/$projectId/custom-css',
-        params: { projectId },
-        search: next,
-        replace: true,
-        resetScroll: false,
-      });
-    }, URL_UPDATE_DELAY);
-    return () => clearTimeout(timer);
-  }, [view, search, navigate, projectId]);
-  return { initialView, onViewChange: setView };
-}
 
 /** Offers the fonts of the project and its theme to the `font-family` fields. */
 function useFontFamilyPicker(
@@ -131,7 +90,7 @@ function useFontFamilyPicker(
   return useMemo(() => ({ groups, openFontsPane }), [groups, openFontsPane]);
 }
 
-function Content({ initialSearch }: CustomCssPaneProperty) {
+function Content({ initialView }: CustomCssPaneProperty) {
   const { projectId } = useSnapshot($project).valueOrThrow();
   // The pane survives navigating to another project's custom CSS route, and
   // the editor state it seeded from the previous project must not carry over.
@@ -139,17 +98,17 @@ function Content({ initialSearch }: CustomCssPaneProperty) {
     <ProjectCustomCssContent
       key={projectId}
       projectId={projectId}
-      initialSearch={initialSearch}
+      initialView={initialView}
     />
   );
 }
 
 function ProjectCustomCssContent({
   projectId,
-  initialSearch,
+  initialView = themeCssEditorSearch.defaults,
 }: {
   projectId: string;
-  initialSearch?: ThemeCssEditorSearch;
+  initialView?: ThemeCssEditorView;
 }) {
   const themeSnap = useSnapshot($theme).valueOrThrow();
   // The defaults of the settings come from the theme, so the editor shows
@@ -157,7 +116,11 @@ function ProjectCustomCssContent({
   const installedTheme = themeSnap.installPromise
     ? use(themeSnap.installPromise)
     : undefined;
-  const { initialView, onViewChange } = useViewInUrl(projectId, initialSearch);
+  const [view, setView, viewRevision] = usePaneSearchState({
+    from: '/(main)/_layout/projects/$projectId/custom-css',
+    search: themeCssEditorSearch,
+    initialState: initialView,
+  });
   const [stylesheet] = useState(() =>
     findCustomStylesheet(themeSnap.stylesheets),
   );
@@ -196,13 +159,15 @@ function ProjectCustomCssContent({
 
   return (
     <div className="grid gap-2">
+      {/* The editor reads the view only when it mounts. */}
       <ThemeCssEditor
+        key={viewRevision}
         css={css}
         themeCss={installedTheme?.bundledCss}
         language={language}
         onCssChange={setCss}
-        initialView={initialView}
-        onViewChange={onViewChange}
+        initialView={view}
+        onViewChange={setView}
         fontFamilyPicker={fontFamilyPicker}
       />
       {/* Kept mounted while empty: a live region is announced when its text
