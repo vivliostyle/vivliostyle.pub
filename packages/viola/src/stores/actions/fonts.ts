@@ -1,10 +1,13 @@
 import { invariant } from 'outvariant';
 
+import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import {
   FONT_STYLESHEET_PATH,
   insertThemeStylesheetEntry,
 } from '../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../accessors';
+import { fontProviders } from '../font-providers';
+import { loadFontStylesheet } from '../project-fonts';
 
 /**
  * Rewrites the project's font stylesheet with `edit`. The stylesheet is
@@ -42,4 +45,17 @@ export async function editFontStylesheet(edit: (css: string) => string) {
   // Written at once: a font edit is a single action, and the config already
   // lists the stylesheet, which must not be left behind its content.
   $$theme.flushStylesheetEdits();
+}
+
+/** The external stylesheets that the current project's fonts come from. */
+export function readProjectExternalStylesheetFonts() {
+  return readExternalStylesheetFonts(
+    $theme.valueOrThrow().stylesheets.map(({ path, css }) => ({ path, css })),
+    {
+      providers: fontProviders,
+      entryContext:
+        $sandbox.valueOrThrow().vivliostyleConfig.entryContext || '',
+      loadStylesheet: loadFontStylesheet,
+    },
+  );
 }

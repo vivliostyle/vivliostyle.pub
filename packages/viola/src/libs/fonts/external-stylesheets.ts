@@ -1,18 +1,18 @@
-import type { ProjectFonts } from './project-fonts';
+import { isFetchableStylesheetUrl } from './host-font-css';
+import {
+  type ProjectFonts,
+  type ReadProjectFontsOptions,
+  readProjectFonts,
+} from './project-fonts';
 
 export interface ExternalStylesheetFonts<ProviderId extends string> {
   url: string;
   providerId?: ProviderId;
-  /** Empty when what the stylesheet defines is not known, as for one not fetched. */
+  /** Empty when what the stylesheet defines is not known, as for one that could not be fetched. */
   families: string[];
 }
 
-/**
- * The external stylesheets that the project's fonts are imported through,
- * each with the families it brings in. An import the browser ignores brings
- * in nothing, so it is left out.
- */
-export function listExternalStylesheetFonts<ProviderId extends string>({
+function listExternalStylesheetFonts<ProviderId extends string>({
   fonts,
   stylesheets,
 }: ProjectFonts<ProviderId>): ExternalStylesheetFonts<ProviderId>[] {
@@ -41,4 +41,38 @@ export function listExternalStylesheetFonts<ProviderId extends string>({
     }
   }
   return [...byUrl.values()];
+}
+
+/**
+ * Lists the external stylesheets that the project's fonts are imported
+ * through, each with the families it brings in. A provider's stylesheet names
+ * its families in its URL; any other is fetched with `loadStylesheet` to read
+ * them. An import the browser ignores brings in nothing, so it is left out.
+ */
+export async function readExternalStylesheetFonts<ProviderId extends string>(
+  stylesheets: readonly { path: string; css: string }[],
+  {
+    loadStylesheet,
+    ...options
+  }: Omit<ReadProjectFontsOptions<ProviderId>, 'fetchedStylesheets'> & {
+    loadStylesheet: (url: string) => Promise<string>;
+  },
+): Promise<ExternalStylesheetFonts<ProviderId>[]> {
+  const unknownUrls = readProjectFonts(stylesheets, options)
+    .stylesheets.filter(
+      ({ url, effective, provider }) =>
+        effective && !provider && isFetchableStylesheetUrl(url),
+    )
+    .map(({ url }) => url);
+  const fetchedStylesheets = new Map(
+    await Promise.all(
+      [...new Set(unknownUrls)].map(
+        async (url) =>
+          [url, await loadStylesheet(url).catch(() => '')] as const,
+      ),
+    ),
+  );
+  return listExternalStylesheetFonts(
+    readProjectFonts(stylesheets, { ...options, fetchedStylesheets }),
+  );
 }

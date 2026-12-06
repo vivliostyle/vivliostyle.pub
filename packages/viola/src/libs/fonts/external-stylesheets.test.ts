@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { listExternalStylesheetFonts } from './external-stylesheets';
-import { readProjectFonts } from './project-fonts';
+import { readExternalStylesheetFonts } from './external-stylesheets';
 import { defineCss2Provider } from './provider';
 
 const provider = defineCss2Provider({
@@ -24,32 +23,42 @@ const kitUrl = 'https://kit.example.test/abc.css';
 
 const list = (
   stylesheets: { path: string; css: string }[],
-  fetchedStylesheets?: ReadonlyMap<string, string>,
-) =>
-  listExternalStylesheetFonts(
-    readProjectFonts(stylesheets, {
-      providers,
-      entryContext: 'drafts',
-      fetchedStylesheets,
-    }),
-  );
+  available: ReadonlyMap<string, string> = new Map(),
+) => {
+  const loaded: string[] = [];
+  const result = readExternalStylesheetFonts(stylesheets, {
+    providers,
+    entryContext: 'drafts',
+    loadStylesheet: async (url) => {
+      loaded.push(url);
+      const css = available.get(url);
+      if (css === undefined) {
+        throw new Error('404');
+      }
+      return css;
+    },
+  });
+  return { result, loaded };
+};
 
-describe('listExternalStylesheetFonts', () => {
-  it("lists a provider's stylesheet with the families of its URL", () => {
-    expect(
-      list([{ path: 'fonts.css', css: `@import url("${providerUrl}");` }]),
-    ).toEqual([
+describe('readExternalStylesheetFonts', () => {
+  it("lists a provider's stylesheet with the families of its URL, without fetching it", async () => {
+    const { result, loaded } = list([
+      { path: 'fonts.css', css: `@import url("${providerUrl}");` },
+    ]);
+    expect(await result).toEqual([
       {
         url: providerUrl,
         providerId: 'example',
         families: ['Noto Sans JP', 'Pacifico'],
       },
     ]);
+    expect(loaded).toEqual([]);
   });
 
-  it('lists the families of any other stylesheet when its content was fetched', () => {
+  it('lists the families of any other stylesheet from its content', async () => {
     const css = `@import "${kitUrl}";`;
-    const fetched = new Map([
+    const available = new Map([
       [
         kitUrl,
         `@font-face { font-family: "Kit Serif"; src: url(a.woff2); }
@@ -57,43 +66,53 @@ describe('listExternalStylesheetFonts', () => {
          @font-face { font-family: "Kit Sans"; src: url(c.woff2); }`,
       ],
     ]);
-    expect(list([{ path: 'fonts.css', css }], fetched)).toEqual([
+    expect(await list([{ path: 'fonts.css', css }], available).result).toEqual([
       { url: kitUrl, families: ['Kit Serif', 'Kit Sans'] },
-    ]);
-    expect(list([{ path: 'fonts.css', css }])).toEqual([
-      { url: kitUrl, families: [] },
     ]);
   });
 
-  it('lists a stylesheet once however many stylesheets import it', () => {
+  it('lists a stylesheet that could not be fetched without families', async () => {
     expect(
-      list([
-        { path: 'fonts.css', css: `@import url("${providerUrl}");` },
-        { path: 'style.css', css: `@import url("${providerUrl}");` },
-      ]),
-    ).toEqual([
+      await list([{ path: 'fonts.css', css: `@import "${kitUrl}";` }]).result,
+    ).toEqual([{ url: kitUrl, families: [] }]);
+  });
+
+  it('lists and fetches a stylesheet once however many stylesheets import it', async () => {
+    const { result, loaded } = list([
+      {
+        path: 'fonts.css',
+        css: `@import url("${providerUrl}");\n@import "${kitUrl}";`,
+      },
+      {
+        path: 'style.css',
+        css: `@import url("${providerUrl}");\n@import "${kitUrl}";`,
+      },
+    ]);
+    expect(await result).toEqual([
       {
         url: providerUrl,
         providerId: 'example',
         families: ['Noto Sans JP', 'Pacifico'],
       },
+      { url: kitUrl, families: [] },
     ]);
+    expect(loaded).toEqual([kitUrl]);
   });
 
-  it('leaves out an import the browser ignores', () => {
-    expect(
-      list([
-        {
-          path: 'style.css',
-          css: `body { color: red; }\n@import url("${providerUrl}");`,
-        },
-      ]),
-    ).toEqual([]);
+  it('leaves out an import the browser ignores', async () => {
+    const { result, loaded } = list([
+      {
+        path: 'style.css',
+        css: `body { color: red; }\n@import url("${providerUrl}");\n@import "${kitUrl}";`,
+      },
+    ]);
+    expect(await result).toEqual([]);
+    expect(loaded).toEqual([]);
   });
 
-  it('leaves out fonts that no external stylesheet brings in', () => {
+  it('leaves out fonts that no external stylesheet brings in', async () => {
     expect(
-      list([
+      await list([
         {
           path: 'fonts.css',
           css: `@import "data:text/css,@font-face{font-family:Inline;src:url(x.woff2)}";
@@ -101,7 +120,7 @@ describe('listExternalStylesheetFonts', () => {
 @font-face { font-family: "Remote"; src: url("https://files.example.test/r.woff2"); }
 @font-face { font-family: "Device"; src: local("Hiragino Mincho ProN"); }`,
         },
-      ]),
+      ]).result,
     ).toEqual([]);
   });
 });

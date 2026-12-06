@@ -1,12 +1,7 @@
-import {
-  type ExternalStylesheetFonts,
-  listExternalStylesheetFonts,
-} from '../../libs/fonts/external-stylesheets';
-import { isFetchableStylesheetUrl } from '../../libs/fonts/host-font-css';
-import { readProjectFonts } from '../../libs/fonts/project-fonts';
-import { $cli, $sandbox, $theme } from '../accessors';
-import { type FontProviderId, fontProviders } from '../font-providers';
-import { loadFontStylesheet } from '../project-fonts';
+import type { ExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
+import { $cli } from '../accessors';
+import type { FontProviderId } from '../font-providers';
+import { readProjectExternalStylesheetFonts } from './fonts';
 
 function downloadFile({
   name,
@@ -27,35 +22,6 @@ function downloadFile({
   document.body.removeChild(a);
 }
 
-async function readExternalStylesheetFonts(): Promise<
-  ExternalStylesheetFonts<FontProviderId>[]
-> {
-  const stylesheets = $theme
-    .valueOrThrow()
-    .stylesheets.map(({ path, css }) => ({ path, css }));
-  const options = {
-    providers: fontProviders,
-    entryContext: $sandbox.valueOrThrow().vivliostyleConfig.entryContext || '',
-  };
-  const unknownUrls = readProjectFonts(stylesheets, options)
-    .stylesheets.filter(
-      ({ url, effective, provider }) =>
-        effective && !provider && isFetchableStylesheetUrl(url),
-    )
-    .map(({ url }) => url);
-  const fetchedStylesheets = new Map(
-    await Promise.all(
-      unknownUrls.map(
-        async (url) =>
-          [url, await loadFontStylesheet(url).catch(() => '')] as const,
-      ),
-    ),
-  );
-  return listExternalStylesheetFonts(
-    readProjectFonts(stylesheets, { ...options, fetchedStylesheets }),
-  );
-}
-
 /**
  * Resolves with the external stylesheets the project's fonts come from: an
  * EPUB may not use a stylesheet from outside it, so those fonts are not in the
@@ -65,7 +31,7 @@ export async function exportEpub(): Promise<{
   externalStylesheets: ExternalStylesheetFonts<FontProviderId>[];
 }> {
   // Started before the build so that it reads the stylesheets that are built
-  const externalStylesheets = readExternalStylesheetFonts();
+  const externalStylesheets = readProjectExternalStylesheetFonts();
   const cli = await $cli.valueOrThrow().createRemotePromise();
   const content = await cli.buildEpub();
   downloadFile({
