@@ -3,11 +3,14 @@ import type { Css2AxisValue, Css2Request } from './css2';
 import { describeCss2Face } from './css2';
 import {
   FontCssEditError,
+  type FontFaceChanges,
   type FontSrcEntry,
   removeFontFace,
   removeStylesheetImport,
   scanFontCss,
   setStylesheetImportUrl,
+  swapFontFaces,
+  updateFontFace,
 } from './font-css';
 import { type FontProvider, matchFontProvider } from './provider';
 
@@ -337,4 +340,60 @@ export function removeProjectFont<ProviderId extends string>(
         : removeStylesheetImport(out, start);
   }
   return out;
+}
+
+/** Only an `@font-face` rule has descriptors of its own to edit. */
+export const isEditableFace = (face: ProjectFontFace<string>) =>
+  face.rule.kind === 'font-face';
+
+export interface EditProjectFontOptions {
+  /** The project path of the stylesheet being edited. */
+  path: string;
+  /** The stylesheet as the faces were read from it. */
+  readFrom: string;
+}
+
+function assertReadRule(
+  css: string,
+  rule: FontRuleLocation,
+  { path, readFrom }: EditProjectFontOptions,
+) {
+  const { start, end } = rule;
+  if (
+    rule.kind !== 'font-face' ||
+    rule.path !== path ||
+    css.slice(start, end) !== readFrom.slice(start, end)
+  ) {
+    throw new FontCssEditError('not-found');
+  }
+}
+
+/**
+ * Changes the descriptors of the `@font-face` rule of `face` in `css`, which
+ * may have changed since the face was read; a rule that is not where it was
+ * reads as `not-found`.
+ */
+export function updateProjectFontFace(
+  css: string,
+  face: ProjectFontFace<string>,
+  changes: FontFaceChanges,
+  options: EditProjectFontOptions,
+): string {
+  assertReadRule(css, face.rule, options);
+  return updateFontFace(css, face.rule.start, changes);
+}
+
+/**
+ * Swaps the `@font-face` rules of two faces, which changes which of them
+ * wins where their ranges overlap.
+ */
+export function swapProjectFontFaces(
+  css: string,
+  a: ProjectFontFace<string>,
+  b: ProjectFontFace<string>,
+  options: EditProjectFontOptions,
+): string {
+  assertReadRule(css, a.rule, options);
+  assertReadRule(css, b.rule, options);
+  return swapFontFaces(css, a.rule.start, b.rule.start);
 }

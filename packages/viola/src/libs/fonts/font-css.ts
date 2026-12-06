@@ -596,3 +596,27 @@ export function removeStylesheetImport(css: string, at: number): string {
   }
   return removeRule(css, rule.start, rule.end);
 }
+
+/**
+ * Swaps the `@font-face` rules that start at `a` and `b`, which changes which
+ * wins where their ranges overlap. Whatever is between and around them stays.
+ */
+export function swapFontFaces(css: string, a: number, b: number): string {
+  if (a === b) {
+    return css;
+  }
+  const { faces } = analyze(css);
+  const [first, second] = [a, b]
+    .sort((x, y) => x - y)
+    .map((at) => faces.find((it) => it.rule.start === at)?.rule);
+  if (!first || !second) {
+    throw new FontCssEditError('not-found');
+  }
+  return (
+    css.slice(0, first.start) +
+    css.slice(second.start, second.end) +
+    css.slice(first.end, second.start) +
+    css.slice(first.start, first.end) +
+    css.slice(second.end)
+  );
+}

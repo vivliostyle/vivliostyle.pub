@@ -9,6 +9,7 @@ import {
   removeStylesheetImport,
   scanFontCss,
   setStylesheetImportUrl,
+  swapFontFaces,
   updateFontFace,
 } from './font-css';
 
@@ -419,5 +420,40 @@ describe('removeFontFace', () => {
     const out = removeFontFace(notoSansJp, first.start);
     expect(out).toBe(notoSansJp.slice(second.start));
     expect(scanFontCss(out).faces).toHaveLength(123);
+  });
+});
+
+describe('swapFontFaces', () => {
+  const css = `@font-face {
+  font-family: "A";
+  src: url(a.woff2);
+}
+/* between */
+.a { font-family: A; }
+
+@font-face{font-family:"A";src:url(kana.woff2);unicode-range:U+3041-30FF}
+`;
+  const [first, second] = scanFontCss(css).faces.map((it) => it.start);
+
+  it('swaps the rules, leaving what is around them', () => {
+    const out = swapFontFaces(css, second, first);
+    expect(
+      out,
+    ).toBe(`@font-face{font-family:"A";src:url(kana.woff2);unicode-range:U+3041-30FF}
+/* between */
+.a { font-family: A; }
+
+@font-face {
+  font-family: "A";
+  src: url(a.woff2);
+}
+`);
+    const faces = scanFontCss(out).faces;
+    expect(swapFontFaces(out, faces[0].start, faces[1].start)).toBe(css);
+  });
+
+  it('reports a rule that is not there', () => {
+    expectEditError(() => swapFontFaces(css, first, first + 1), 'not-found');
+    expect(swapFontFaces(css, first, first)).toBe(css);
   });
 });

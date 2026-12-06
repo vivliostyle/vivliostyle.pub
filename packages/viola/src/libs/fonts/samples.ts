@@ -1,4 +1,5 @@
 import { type CodePointRanges, coversText } from './file/cmap';
+import { parseUnicodeRange } from './unicode-range';
 
 const LATIN_SAMPLE = 'The quick brown fox jumps over the lazy dog 0123456789';
 
@@ -42,34 +43,6 @@ export function pickFontSamples(codePoints: CodePointRanges): string[] {
     if (count >= FALLBACK_LENGTH) break;
   }
   return fallback ? [fallback] : [];
-}
-
-const UNICODE_RANGE = /^u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?$/i;
-const MAX_CODE_POINT = 0x10ffff;
-
-/**
- * Reads the value of `unicode-range`. `undefined` for a value CSS would drop,
- * which leaves the face every character.
- */
-export function parseUnicodeRange(value: string): CodePointRanges | undefined {
-  const ranges: [number, number][] = [];
-  for (const token of value.split(',')) {
-    const match = token.trim().match(UNICODE_RANGE);
-    if (!match) {
-      return;
-    }
-    const [, first, last] = match;
-    if (first.includes('?') && (last || /\?[^?]/.test(first))) {
-      return;
-    }
-    const start = Number.parseInt(first.replace(/\?/g, '0'), 16);
-    const end = Number.parseInt(last ?? first.replace(/\?/g, 'f'), 16);
-    if (start > end || start > MAX_CODE_POINT) {
-      return;
-    }
-    ranges.push([start, Math.min(end, MAX_CODE_POINT)]);
-  }
-  return ranges.sort((a, b) => a[0] - b[0]);
 }
 
 /**

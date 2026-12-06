@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { FontCssEditError } from './font-css';
 import {
+  isEditableFace,
   isRemovableFace,
   readProjectFonts,
   removeProjectFont,
+  swapProjectFontFaces,
+  updateProjectFontFace,
 } from './project-fonts';
 import { defineCss2Provider } from './provider';
 
@@ -391,6 +394,58 @@ describe('removeProjectFont', () => {
         { kind: 'faces', faces: fonts[0].faces },
         { path, readFrom: css, providers },
       ),
+    ).toThrow(expect.objectContaining({ code: 'not-found' }));
+  });
+});
+
+describe('updateProjectFontFace and swapProjectFontFaces', () => {
+  const css = `@import url("${twoFamilies}");
+@font-face { font-family: A; src: url(a.woff2); }
+@font-face { font-family: A; src: url(kana.woff2); unicode-range: U+3041-30FF; }
+`;
+
+  it("edits the descriptors of a face's rule", () => {
+    const [, kana] = familyOf(css, 'A').faces;
+    const out = updateProjectFontFace(
+      css,
+      kana,
+      { descriptors: { 'unicode-range': 'U+3041-3096', 'font-weight': '700' } },
+      { path, readFrom: css },
+    );
+    expect(familyOf(out, 'A').faces[1].descriptors).toEqual({
+      'unicode-range': 'U+3041-3096',
+      'font-weight': '700',
+    });
+  });
+
+  it('swaps the rules of two faces', () => {
+    const [base, kana] = familyOf(css, 'A').faces;
+    const out = swapProjectFontFaces(css, base, kana, { path, readFrom: css });
+    expect(familyOf(out, 'A').faces.map((it) => it.source)).toEqual([
+      { kind: 'asset', path: 'kana.woff2' },
+      { kind: 'asset', path: 'a.woff2' },
+    ]);
+  });
+
+  it("refuses faces of a provider's stylesheet and rules that moved", () => {
+    const [notoRegular] = familyOf(css, 'Noto Sans JP').faces;
+    expect(isEditableFace(notoRegular)).toBe(false);
+    expect(() =>
+      updateProjectFontFace(
+        css,
+        notoRegular,
+        { descriptors: { 'font-display': 'swap' } },
+        { path, readFrom: css },
+      ),
+    ).toThrow(expect.objectContaining({ code: 'not-found' }));
+
+    const [base, kana] = familyOf(css, 'A').faces;
+    expect(isEditableFace(base)).toBe(true);
+    expect(() =>
+      swapProjectFontFaces(`/* moved */\n${css}`, base, kana, {
+        path,
+        readFrom: css,
+      }),
     ).toThrow(expect.objectContaining({ code: 'not-found' }));
   });
 });

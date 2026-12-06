@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  parseUnicodeRange,
-  pickCatalogSample,
-  pickFaceSamples,
-  pickFontSamples,
-} from './samples';
+import { pickCatalogSample, pickFaceSamples, pickFontSamples } from './samples';
 
 describe('pickFontSamples', () => {
   it('shows the samples the font has every character of', () => {
@@ -39,24 +34,6 @@ describe('pickFontSamples', () => {
       ]),
     ).toEqual(['ΑΒΓ\ue000\ue001']);
     expect(pickFontSamples([])).toEqual([]);
-  });
-});
-
-describe('parseUnicodeRange', () => {
-  it('reads single code points, ranges and wildcards', () => {
-    expect(parseUnicodeRange('U+0-7F, u+3000-303f,U+4??, U+E000')).toEqual([
-      [0x0, 0x7f],
-      [0x400, 0x4ff],
-      [0x3000, 0x303f],
-      [0xe000, 0xe000],
-    ]);
-  });
-
-  it('drops a value CSS would drop', () => {
-    expect(parseUnicodeRange('U+0-7F, latin')).toBeUndefined();
-    expect(parseUnicodeRange('U+7F-0')).toBeUndefined();
-    expect(parseUnicodeRange('U+4?0')).toBeUndefined();
-    expect(parseUnicodeRange('U+4?-50')).toBeUndefined();
   });
 });
 
