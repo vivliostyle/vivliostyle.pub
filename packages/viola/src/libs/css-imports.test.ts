@@ -64,6 +64,16 @@ describe('scanCssImports', () => {
     );
   });
 
+  it('returns the range of the target token', () => {
+    const css =
+      '@import url( "a.css" ) print; @import \'b.css\'; @import url(c.css);';
+    expect(
+      scanCssImports(css).map((rule) =>
+        css.slice(rule.targetStart, rule.targetEnd),
+      ),
+    ).toEqual(['url( "a.css" )', "'b.css'", 'url(c.css)']);
+  });
+
   it('stops an unterminated rule before a block', () => {
     const css = '@import "a.css"\n.b{}';
     const [rule] = scanCssImports(css);

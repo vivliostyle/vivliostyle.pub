@@ -1,0 +1,40 @@
+import { invariant } from 'outvariant';
+
+import {
+  FONT_STYLESHEET_PATH,
+  insertThemeStylesheetEntry,
+} from '../../libs/user-stylesheets';
+import { $project, $sandbox, $theme } from '../accessors';
+
+/**
+ * Rewrites the project's font stylesheet with `edit`. The stylesheet is
+ * created and listed in the config's `theme` on the first edit, so that
+ * projects made before fonts could be added get it as well.
+ */
+export async function editFontStylesheet(edit: (css: string) => string) {
+  const $$project = $project.valueOrThrow();
+  const $$theme = $theme.valueOrThrow();
+  const $$sandbox = $sandbox.valueOrThrow();
+  await $$project.setupPromise;
+  await $$theme.addLeadingStylesheet(FONT_STYLESHEET_PATH);
+
+  const registered = [$$sandbox.vivliostyleConfig.theme ?? []].flat().length;
+  const entries = insertThemeStylesheetEntry(
+    $$sandbox.vivliostyleConfig.theme,
+    FONT_STYLESHEET_PATH,
+  );
+  if (entries.length !== registered) {
+    $$sandbox.updateVivliostyleConfig((config) => {
+      config.theme = insertThemeStylesheetEntry(
+        config.theme,
+        FONT_STYLESHEET_PATH,
+      );
+    });
+  }
+
+  const stylesheet = $$theme.stylesheets.find(
+    (it) => it.path === FONT_STYLESHEET_PATH,
+  );
+  invariant(stylesheet, 'The font stylesheet is not loaded');
+  $$theme.updateStylesheet(FONT_STYLESHEET_PATH, edit(stylesheet.css));
+}

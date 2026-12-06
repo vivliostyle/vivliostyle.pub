@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_USER_STYLESHEET_PATH,
+  FONT_STYLESHEET_PATH,
+  insertThemeStylesheetEntry,
   resolveUserStylesheetPaths,
   toConfigThemeEntries,
 } from './user-stylesheets';
@@ -65,6 +67,66 @@ describe('resolveUserStylesheetPaths', () => {
     expect(
       resolveUserStylesheetPaths('@vivliostyle/theme-base', filesOf()),
     ).toEqual([DEFAULT_USER_STYLESHEET_PATH]);
+  });
+
+  it('keeps a place for hand-written CSS beside the font stylesheet', () => {
+    expect(
+      resolveUserStylesheetPaths(
+        ['@vivliostyle/theme-base', './fonts.css'],
+        filesOf('fonts.css'),
+      ),
+    ).toEqual([FONT_STYLESHEET_PATH, DEFAULT_USER_STYLESHEET_PATH]);
+    expect(
+      resolveUserStylesheetPaths(
+        ['@vivliostyle/theme-base', './fonts.css', './custom.css'],
+        filesOf('fonts.css', 'custom.css'),
+      ),
+    ).toEqual([FONT_STYLESHEET_PATH, 'custom.css']);
+  });
+});
+
+describe('insertThemeStylesheetEntry', () => {
+  it('goes after the packages and before the project stylesheets', () => {
+    expect(
+      insertThemeStylesheetEntry(
+        ['@vivliostyle/theme-base', { specifier: './style.css' }, './b.css'],
+        FONT_STYLESHEET_PATH,
+      ),
+    ).toEqual([
+      '@vivliostyle/theme-base',
+      './fonts.css',
+      { specifier: './style.css' },
+      './b.css',
+    ]);
+  });
+
+  it('goes last when there is no project stylesheet', () => {
+    expect(insertThemeStylesheetEntry(undefined, FONT_STYLESHEET_PATH)).toEqual(
+      ['./fonts.css'],
+    );
+    expect(
+      insertThemeStylesheetEntry(
+        { specifier: '@vivliostyle/theme-base' },
+        FONT_STYLESHEET_PATH,
+      ),
+    ).toEqual([{ specifier: '@vivliostyle/theme-base' }, './fonts.css']);
+  });
+
+  it('leaves a listed stylesheet where it is', () => {
+    const theme = ['./style.css', 'fonts.css', '@vivliostyle/theme-base'];
+    expect(insertThemeStylesheetEntry(theme, FONT_STYLESHEET_PATH)).toEqual(
+      theme,
+    );
+  });
+
+  it('agrees with the entries the theme store writes', () => {
+    const paths = [FONT_STYLESHEET_PATH, DEFAULT_USER_STYLESHEET_PATH];
+    expect(
+      insertThemeStylesheetEntry(
+        toConfigThemeEntries('@vivliostyle/theme-base', paths.slice(1)),
+        FONT_STYLESHEET_PATH,
+      ),
+    ).toEqual(toConfigThemeEntries('@vivliostyle/theme-base', paths));
   });
 });
 

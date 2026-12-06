@@ -86,6 +86,7 @@
   "editor_command_strike": "Strikethrough",
   "editor_command_task": "Task",
   "editor_command_underline": "Underline",
+  "font_provider_google_privacy_note": "Browsers that show the book load these fonts from Google's servers, which receive the reader's IP address.",
   "footnote_panel_apply_aria": "Insert footnote",
   "footnote_panel_apply_reference_aria": "Apply footnote reference",
   "footnote_panel_definition_aria": "Text of the definition",

@@ -86,6 +86,7 @@
   "editor_command_strike": "取り消し線",
   "editor_command_task": "タスク",
   "editor_command_underline": "下線",
+  "font_provider_google_privacy_note": "本を表示するブラウザーはGoogleのサーバーからフォントを読み込むため、閲覧者のIPアドレスがGoogleに送られます。",
   "footnote_panel_apply_aria": "脚注を挿入",
   "footnote_panel_apply_reference_aria": "脚注の参照を適用",
   "footnote_panel_definition_aria": "定義の本文",

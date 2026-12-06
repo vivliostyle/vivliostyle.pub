@@ -1,3 +1,4 @@
+export type { CssDiagnostic, CssDiagnosticCode } from '../css-scanner';
 export {
   THEME_VARIABLE_CATEGORIES,
   type ThemeVariableCategory,
@@ -12,7 +13,6 @@ export {
   type ThemeCssScope,
   type ThemeCssVariable,
 } from './css-model';
-export type { CssDiagnostic, CssDiagnosticCode } from './css-scanner';
 export {
   resolvePageDefaults,
   resolveThemeDefaults,
