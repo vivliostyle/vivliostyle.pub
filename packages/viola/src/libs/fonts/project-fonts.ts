@@ -1,5 +1,5 @@
 import { resolveStylesheetUrl } from '../user-stylesheets/url';
-import type { Css2Request } from './css2';
+import type { Css2AxisValue, Css2Request } from './css2';
 import { describeCss2Face } from './css2';
 import { type FontSrcEntry, scanFontCss } from './font-css';
 import { type FontProvider, matchFontProvider } from './provider';
@@ -28,6 +28,8 @@ export interface ProjectFontFace<ProviderId extends string> {
   rule: FontRuleLocation;
   /** Descriptors other than `font-family` and `src`: as written, or as a provider's request implies. */
   descriptors: Record<string, string>;
+  /** The tuple of a provider's request that asks for the face; none for the family's default face. */
+  tuple?: Css2AxisValue[];
 }
 
 export interface ProjectFont<ProviderId extends string> {
@@ -159,6 +161,7 @@ export function readProjectFonts<ProviderId extends string>(
               source,
               rule,
               descriptors: describeCss2Face(axes, tuple),
+              ...(tuple && { tuple }),
             });
           }
         }

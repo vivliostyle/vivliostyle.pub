@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react';
+
+import { serializeFontFamily } from '../../../libs/fonts/font-css';
+
+const firstToken = (value: string | undefined) =>
+  value?.trim().split(/\s+/)[0] || 'normal';
+
+/**
+ * The `font` shorthand that selects the face. A range of weights or slopes is
+ * met by its lower end; the shorthand takes no percentage of stretch, which
+ * leaves faces that differ only in it to the nearest.
+ */
+export function fontShorthandOf(
+  family: string,
+  descriptors: Readonly<Record<string, string>>,
+) {
+  const style = firstToken(descriptors['font-style']);
+  const weight = firstToken(descriptors['font-weight']);
+  return `${style} ${weight} 16px ${serializeFontFamily(family)}`;
+}
+
+export type FaceLoadState = 'loading' | 'loaded' | 'failed' | 'absent';
+
+/**
+ * Whether the app's document could load the face for `text`. `absent` when
+ * the document has no face to load, as before the project's font rules reach
+ * it; a font of the same name installed on the device is not told apart from
+ * one the project defines. `revision` changes whenever the rules the document
+ * has may have.
+ */
+export function useFaceLoadState(
+  font: string,
+  text: string,
+  revision: unknown,
+): FaceLoadState {
+  // Kept while a later check runs, so the state does not flicker
+  const [state, setState] = useState<FaceLoadState>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    const settle = (value: FaceLoadState) => {
+      if (!cancelled) {
+        setState(value);
+      }
+    };
+    document.fonts.load(font, text).then(
+      (faces) => {
+        if (faces.length === 0) {
+          settle('absent');
+        } else {
+          settle(
+            faces.some((face) => face.status === 'error') ? 'failed' : 'loaded',
+          );
+        }
+      },
+      () => settle('failed'),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [font, text, revision]);
+
+  return state;
+}
