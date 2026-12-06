@@ -182,10 +182,7 @@ function FontFamilyChip({
         type="button"
         tabIndex={tabbable ? 0 : -1}
         aria-describedby={describedBy}
-        className={cn(
-          'min-w-0 cursor-grab truncate rounded-l px-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-          view.kind === 'project' ? 'text-sm' : 'text-xs',
-        )}
+        className="min-w-0 cursor-grab truncate rounded-l px-1.5 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         style={view.style}
         onFocus={onFocus}
         onKeyDown={onKeyDown}
@@ -413,7 +410,7 @@ function buildSections(
 function EntryLabel({ view }: { view: EntryView }) {
   return (
     <span
-      className={cn('truncate', view.kind !== 'project' && 'font-mono text-xs')}
+      className={cn('truncate', view.kind !== 'project' && 'font-mono')}
       style={view.style}
     >
       {view.label}
@@ -446,7 +443,7 @@ function OptionContent({
             <EntryLabel view={views[0]} />
           </>
         ) : (
-          <span className="truncate font-mono text-xs">
+          <span className="truncate font-mono">
             {option.entries.map(serializeFontFamilyEntry).join(', ')}
           </span>
         )}
