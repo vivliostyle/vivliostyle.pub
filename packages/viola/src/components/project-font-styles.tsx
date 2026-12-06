@@ -5,8 +5,10 @@ import {
   composeHostFontRules,
   createStylesheetLoader,
   extractHostFontRules,
+  type HostFontReservedFace,
   type HostFontSheet,
   type HostFontStylesheetFailure,
+  parseFontFamilyList,
   syncRules,
   type UnresolvedFontRule,
 } from '../libs/fonts/host-font-css';
@@ -17,7 +19,16 @@ import type { Project } from '../stores/proxies/project';
 export const projectFontStyles = proxy({
   unresolved: [] as UnresolvedFontRule[],
   failures: [] as HostFontStylesheetFailure[],
+  reserved: [] as HostFontReservedFace[],
 });
+
+// The project's fonts reach every screen, so a face named as one of these would replace the app's own text
+function appFontFamilies() {
+  const style = getComputedStyle(document.documentElement);
+  return ['--font-sans', '--font-mono'].flatMap((name) =>
+    parseFontFamilyList(style.getPropertyValue(name)),
+  );
+}
 
 const loadStylesheet = createStylesheetLoader({
   fetchText: async (url) => {
@@ -46,6 +57,7 @@ const encodePath = (path: string) =>
   path.split('/').map(encodeURIComponent).join('/');
 
 function attachProjectFonts(project: Project): () => void {
+  const reservedFamilies = appFontFamilies();
   const sheet = new CSSStyleSheet();
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   let rules: string[] = [];
@@ -102,6 +114,7 @@ function attachProjectFonts(project: Project): () => void {
     ];
     const extracted = extractHostFontRules(sheets, {
       entryContext,
+      reservedFamilies,
       // Addressed to this project, so that no other project's file of the same path answers
       assetUrl: ({ path, urlPath }) => {
         const url = `/vivliostyle/p/${project.projectId}/${encodePath(urlPath)}`;
@@ -118,6 +131,7 @@ function attachProjectFonts(project: Project): () => void {
     const composed = await composeHostFontRules(
       extracted.parts,
       loadStylesheet,
+      { reservedFamilies },
     );
     if (disposed || run !== seq) {
       return;
@@ -125,6 +139,7 @@ function attachProjectFonts(project: Project): () => void {
     rules = syncRules(sheet, rules, composed.rules);
     projectFontStyles.unresolved = extracted.unresolved;
     projectFontStyles.failures = composed.failures;
+    projectFontStyles.reserved = composed.reserved;
   };
 
   const unsubscribes = [
@@ -143,6 +158,7 @@ function attachProjectFonts(project: Project): () => void {
     );
     projectFontStyles.unresolved = [];
     projectFontStyles.failures = [];
+    projectFontStyles.reserved = [];
   };
 }
 

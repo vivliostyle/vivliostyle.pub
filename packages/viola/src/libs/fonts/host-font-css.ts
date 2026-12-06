@@ -24,17 +24,21 @@ export type UnresolvedFontReason =
   /** A project stylesheet or a package imported by a stylesheet; its rules are not read. */
   | 'local-import'
   | 'root-relative'
-  | 'outside';
+  | 'outside'
+  /** Only stylesheets served over HTTPS, or written in a `data:` URL, are fetched. */
+  | 'unsupported-scheme';
 
-export interface UnresolvedFontRule {
+export type UnresolvedFontRule = {
   sheet: HostFontSheetRef;
   kind: 'import' | 'font-face';
   /** Source range of the rule in its stylesheet. */
   start: number;
   end: number;
-  url: string;
-  reason: UnresolvedFontReason;
-}
+} & (
+  | { reason: UnresolvedFontReason; url: string }
+  /** The app's own text uses a family of the name, which the face would replace. */
+  | { reason: 'reserved-family'; family: string }
+);
 
 export type HostFontPart =
   | { kind: 'stylesheet'; url: string }
@@ -53,10 +57,36 @@ export interface HostFontOptions {
   entryContext: string;
   /** Where the app serves the project file at `path`, which the publication serves at `urlPath`. */
   assetUrl: (file: { path: string; urlPath: string }) => string;
+  /** Families the app's own text uses, which the project must not replace. */
+  reservedFamilies?: readonly string[];
 }
 
 const ABSOLUTE_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const DESCRIPTOR_NAME = /^[a-z][a-z-]*$/;
+const FETCHABLE_STYLESHEET = /^(?:https:|data:|\/\/)/i;
+
+export const isFetchableStylesheetUrl = (url: string) =>
+  FETCHABLE_STYLESHEET.test(url);
+
+const familySet = (families: readonly string[] = []) =>
+  new Set(families.map((it) => it.toLowerCase()));
+
+/** Reads the names of a `font-family` value; generic families come as written. */
+export function parseFontFamilyList(value: string): string[] {
+  const names: string[] = [];
+  for (const match of value.matchAll(
+    /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^,"']+)/g,
+  )) {
+    const name = (match[1] ?? match[2] ?? match[3] ?? '')
+      .replace(/\\(.)/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (name) {
+      names.push(name);
+    }
+  }
+  return names;
+}
 
 function formatFontFace(
   family: string,
@@ -103,8 +133,9 @@ function resolveSheetUrl(
  */
 export function extractHostFontRules(
   sheets: readonly HostFontSheet[],
-  { entryContext, assetUrl }: HostFontOptions,
+  { entryContext, assetUrl, reservedFamilies }: HostFontOptions,
 ): HostFontRules {
+  const reserved = familySet(reservedFamilies);
   const parts: HostFontPart[] = [];
   const assets = new Set<string>();
   const unresolved: UnresolvedFontRule[] = [];
@@ -120,10 +151,15 @@ export function extractHostFontRules(
         continue;
       }
       const target = resolveSheetUrl(sheet, url, entryContext);
-      if (target.kind === 'absolute') {
+      if (target.kind === 'absolute' && isFetchableStylesheetUrl(url)) {
         parts.push({ kind: 'stylesheet', url });
       } else {
-        const reason = target.kind === 'project' ? 'local-import' : target.kind;
+        const reason =
+          target.kind === 'absolute'
+            ? 'unsupported-scheme'
+            : target.kind === 'project'
+              ? 'local-import'
+              : target.kind;
         unresolved.push({
           sheet: ref,
           kind: 'import',
@@ -137,6 +173,17 @@ export function extractHostFontRules(
 
     for (const face of scanned.faces) {
       if (!face.family) {
+        continue;
+      }
+      if (reserved.has(face.family.toLowerCase())) {
+        unresolved.push({
+          sheet: ref,
+          kind: 'font-face',
+          start: face.start,
+          end: face.end,
+          reason: 'reserved-family',
+          family: face.family,
+        });
         continue;
       }
       const src: FontSrcEntry[] = [];
@@ -180,7 +227,10 @@ export function extractHostFontRules(
 export function readExternalFontCss(
   css: string,
   baseUrl: string,
-): { imports: string[]; faces: string[] } {
+  reservedFamilies?: readonly string[],
+): { imports: string[]; faces: string[]; reserved: string[] } {
+  const reservedSet = familySet(reservedFamilies);
+  const reserved: string[] = [];
   const resolve = (url: string) => {
     try {
       return new URL(url, baseUrl).href;
@@ -194,6 +244,10 @@ export function readExternalFontCss(
     return resolved ? [resolved] : [];
   });
   const faces = scanned.faces.flatMap((face) => {
+    if (face.family && reservedSet.has(face.family.toLowerCase())) {
+      reserved.push(face.family);
+      return [];
+    }
     const src = face.src.flatMap((entry): FontSrcEntry[] => {
       if (entry.kind === 'local') {
         return [entry];
@@ -205,12 +259,25 @@ export function readExternalFontCss(
       ? [formatFontFace(face.family, src, face.descriptors)]
       : [];
   });
-  return { imports, faces };
+  return { imports, faces, reserved };
 }
 
 export interface HostFontStylesheetFailure {
   url: string;
   message: string;
+}
+
+export interface HostFontReservedFace {
+  /** The external stylesheet that defines the face. */
+  url: string;
+  family: string;
+}
+
+export interface ComposedHostFontRules {
+  rules: string[];
+  failures: HostFontStylesheetFailure[];
+  /** Faces of external stylesheets left out for their family, as `reserved-family` is for the project's own. */
+  reserved: HostFontReservedFace[];
 }
 
 const MAX_IMPORT_DEPTH = 4;
@@ -226,8 +293,10 @@ const messageOf = (error: unknown) =>
 export async function composeHostFontRules(
   parts: readonly HostFontPart[],
   load: (url: string) => Promise<string>,
-): Promise<{ rules: string[]; failures: HostFontStylesheetFailure[] }> {
+  { reservedFamilies }: { reservedFamilies?: readonly string[] } = {},
+): Promise<ComposedHostFontRules> {
   const failures: HostFontStylesheetFailure[] = [];
+  const reserved: HostFontReservedFace[] = [];
   const expand = async (
     url: string,
     seen: Set<string>,
@@ -237,6 +306,10 @@ export async function composeHostFontRules(
       return [];
     }
     seen.add(url);
+    if (!isFetchableStylesheetUrl(url)) {
+      failures.push({ url, message: 'Unsupported URL scheme' });
+      return [];
+    }
     let css: string;
     try {
       css = await load(url);
@@ -244,7 +317,9 @@ export async function composeHostFontRules(
       failures.push({ url, message: messageOf(error) });
       return [];
     }
-    const { imports, faces } = readExternalFontCss(css, url);
+    const read = readExternalFontCss(css, url, reservedFamilies);
+    const { imports, faces } = read;
+    reserved.push(...read.reserved.map((family) => ({ url, family })));
     const imported = await Promise.all(
       imports.map((it) => expand(it, seen, depth + 1)),
     );
@@ -255,7 +330,7 @@ export async function composeHostFontRules(
       part.kind === 'font-face' ? [part.css] : expand(part.url, new Set(), 0),
     ),
   );
-  return { rules: expanded.flat(), failures };
+  return { rules: expanded.flat(), failures, reserved };
 }
 
 export interface StylesheetLoaderOptions {

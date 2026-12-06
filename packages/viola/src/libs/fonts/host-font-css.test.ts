@@ -6,6 +6,7 @@ import {
   createStylesheetLoader,
   extractHostFontRules,
   type HostFontOptions,
+  parseFontFamilyList,
   readExternalFontCss,
   syncRules,
 } from './host-font-css';
@@ -161,7 +162,7 @@ describe('extractHostFontRules', () => {
       },
     ]);
     expect(
-      rules.unresolved.map(({ kind, url, reason }) => [kind, url, reason]),
+      rules.unresolved.map((it) => [it.kind, 'url' in it && it.url, it.reason]),
     ).toEqual([
       ['import', './parts.css', 'package-file'],
       ['font-face', 'fonts/p.woff2', 'package-file'],
@@ -195,6 +196,85 @@ describe('extractHostFontRules', () => {
   });
 });
 
+describe('extractHostFontRules, for what reaches the app', () => {
+  it('fetches stylesheets only over HTTPS or from data URLs', () => {
+    const urls = [
+      'https://kit.test/a.css',
+      '//kit.test/b.css',
+      'data:text/css,@font-face{font-family:D;src:url(https://cdn.test/d.woff2)}',
+      'http://kit.test/c.css',
+      'ftp://kit.test/e.css',
+      'file:///etc/f.css',
+    ];
+    const css = urls.map((url) => `@import url("${url}");`).join('\n');
+    const rules = extractHostFontRules(
+      [{ kind: 'project', path: 'fonts.css', css }],
+      options,
+    );
+    expect(rules.parts).toEqual(
+      urls.slice(0, 3).map((url) => ({ kind: 'stylesheet', url })),
+    );
+    expect(
+      rules.unresolved.map((it) => [it.reason, 'url' in it && it.url]),
+    ).toEqual(urls.slice(3).map((url) => ['unsupported-scheme', url]));
+  });
+
+  it('leaves out faces of the families the app uses', () => {
+    const css = `@font-face { font-family: Menlo; src: url(m.woff2); }
+@font-face { font-family: "noto color emoji"; src: local(Emoji); }
+@font-face { font-family: "Menlo Pro"; src: url(p.woff2); }`;
+    const rules = extractHostFontRules(
+      [{ kind: 'project', path: 'fonts.css', css }],
+      { ...options, reservedFamilies: ['Menlo', 'Noto Color Emoji'] },
+    );
+    expect(faceCss(rules)).toEqual([
+      '@font-face{font-family:"Menlo Pro";src:url("/served/p.woff2")}',
+    ]);
+    expect(rules.assets).toEqual(['drafts/p.woff2']);
+    expect(rules.unresolved).toEqual([
+      {
+        sheet: { kind: 'project', path: 'fonts.css' },
+        kind: 'font-face',
+        start: 0,
+        end: css.indexOf('}') + 1,
+        reason: 'reserved-family',
+        family: 'Menlo',
+      },
+      {
+        sheet: { kind: 'project', path: 'fonts.css' },
+        kind: 'font-face',
+        start: css.indexOf('}') + 2,
+        end: css.indexOf('}', css.indexOf('}') + 1) + 1,
+        reason: 'reserved-family',
+        family: 'noto color emoji',
+      },
+    ]);
+  });
+});
+
+describe('parseFontFamilyList', () => {
+  it('reads the families of a font stack', () => {
+    expect(
+      parseFontFamilyList(
+        `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',\n    monospace`,
+      ),
+    ).toEqual([
+      'ui-monospace',
+      'SFMono-Regular',
+      'Menlo',
+      'Monaco',
+      'Consolas',
+      'Liberation Mono',
+      'Courier New',
+      'monospace',
+    ]);
+    expect(
+      parseFontFamilyList(' "Apple Color Emoji" , "A \\" B", sans-serif'),
+    ).toEqual(['Apple Color Emoji', 'A " B', 'sans-serif']);
+    expect(parseFontFamilyList('')).toEqual([]);
+  });
+});
+
 describe('readExternalFontCss', () => {
   it('resolves URLs against the stylesheet', () => {
     const css = `@import "nested.css";
@@ -202,6 +282,7 @@ describe('readExternalFontCss', () => {
 .ignored { color: red; }`;
     expect(readExternalFontCss(css, 'https://kit.test/a/k.css')).toEqual({
       imports: ['https://kit.test/a/nested.css'],
+      reserved: [],
       faces: [
         '@font-face{font-family:"X";src:url("https://kit.test/a/files/x.woff2") format("woff2"), local("X");font-weight:700}',
       ],
@@ -254,6 +335,31 @@ describe('composeHostFontRules', () => {
         message: 'Failed to fetch https://a.test/missing.css',
       },
     ]);
+  });
+});
+
+describe('composeHostFontRules, for what reaches the app', () => {
+  it('fetches no import over another scheme, and leaves out reserved families', async () => {
+    const load = vi.fn(
+      async () => `@import "http://plain.test/p.css";
+@font-face { font-family: Menlo; src: url(m.woff2); }
+@font-face { font-family: Kit; src: url(k.woff2); }`,
+    );
+    const result = await composeHostFontRules(
+      [{ kind: 'stylesheet', url: 'https://kit.test/k.css' }],
+      load,
+      { reservedFamilies: ['menlo'] },
+    );
+    expect(result).toEqual({
+      rules: [
+        '@font-face{font-family:"Kit";src:url("https://kit.test/k.woff2")}',
+      ],
+      failures: [
+        { url: 'http://plain.test/p.css', message: 'Unsupported URL scheme' },
+      ],
+      reserved: [{ url: 'https://kit.test/k.css', family: 'Menlo' }],
+    });
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
 
