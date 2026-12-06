@@ -24,7 +24,7 @@ import {
 } from '@v/tiptap-extensions';
 import type { ProjectId } from '../stores/proxies/project';
 import { debounce } from './debounce';
-import { workerHighlighter } from './editor/code-highlighter';
+import { workerHighlighter } from './editor/code-highlight';
 import { createSandboxImageSaver } from './editor/image-saver';
 import { insertExistingAsset } from './editor/insert-asset';
 import { insertImageFiles } from './editor/insert-image';

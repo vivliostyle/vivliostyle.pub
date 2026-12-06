@@ -1,13 +1,13 @@
 import * as Comlink from 'comlink';
 
 import type { CodeHighlighter } from '@v/tiptap-extensions';
-import type { CodeHighlightWorker } from './code-highlight-worker';
+import type { CodeHighlightWorker } from './code-highlight.worker';
 
 let worker: Comlink.Remote<CodeHighlightWorker> | null = null;
 
 function highlightWorker(): Comlink.Remote<CodeHighlightWorker> {
   worker ??= Comlink.wrap<CodeHighlightWorker>(
-    new Worker(new URL('./code-highlight-worker.ts', import.meta.url), {
+    new Worker(new URL('./code-highlight.worker.ts', import.meta.url), {
       type: 'module',
       name: '@v:viola:code-highlight',
     }),

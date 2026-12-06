@@ -5,8 +5,8 @@ import {
   fontAssetFilename,
   isFontCollectionFilename,
 } from '../../../libs/fonts/asset-path';
+import { readFontFile } from '../../../libs/fonts/file/font-metadata';
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
-import { readFontFile } from '../../../libs/fonts/file/read-font-file';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import { generateId } from '../../../libs/generate-id';
 import { availableAssetPath, categorizeAsset } from '../../../libs/media';

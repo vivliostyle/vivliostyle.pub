@@ -213,7 +213,7 @@ const setupWorker = ({
 async function init() {
   await setupWorker({
     initWorker: () =>
-      new Worker(new URL('./client/cli-worker.js', import.meta.url), {
+      new Worker(new URL('./client/cli.worker.ts', import.meta.url), {
         name: '@v:viola:cli',
         type: 'module',
       }),
