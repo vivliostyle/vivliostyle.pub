@@ -11,17 +11,15 @@ import {
   FontCssEditError,
   serializeFontFamily,
 } from '../../../libs/fonts/font-css';
-import type {
-  ProjectFont,
-  ProjectFontFace,
-  ProjectFontSource,
-  ProjectFontStylesheet,
-} from '../../../libs/fonts/project-fonts';
-import { readProjectFonts } from '../../../libs/fonts/project-fonts';
 import {
   isRemovableFace,
+  type ProjectFont,
+  type ProjectFontFace,
   type ProjectFontRemoval,
-} from '../../../libs/fonts/remove-project-font';
+  type ProjectFontSource,
+  type ProjectFontStylesheet,
+  readProjectFonts,
+} from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../../../stores/accessors';

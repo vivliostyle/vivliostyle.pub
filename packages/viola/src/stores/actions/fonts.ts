@@ -3,7 +3,7 @@ import { invariant } from 'outvariant';
 import {
   type ProjectFontRemoval,
   removeProjectFont,
-} from '../../libs/fonts/remove-project-font';
+} from '../../libs/fonts/project-fonts';
 import {
   FONT_STYLESHEET_PATH,
   insertThemeStylesheetEntry,
