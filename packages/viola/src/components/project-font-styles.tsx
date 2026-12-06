@@ -22,7 +22,9 @@ export const projectFontStyles = proxy({
   reserved: [] as HostFontReservedFace[],
 });
 
-// The project's fonts reach every screen, so a face named as one of these would replace the app's own text
+// The project's fonts reach every screen, so a face named as one of these would replace the app's own text.
+// These are the variables the app's text takes its fonts from today; when the app's font definitions change,
+// list here the variables it then uses.
 function appFontFamilies() {
   const style = getComputedStyle(document.documentElement);
   return ['--font-sans', '--font-mono'].flatMap((name) =>
