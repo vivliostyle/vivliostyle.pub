@@ -65,11 +65,16 @@ export function describeCases(
   suites: readonly CaseSuite[],
 ): void {
   for (const suite of suites) {
+    const cases = suite.cases.filter(
+      (testCase) =>
+        (!testCase.only || testCase.only === target.name) &&
+        testCase.platform === target.platform,
+    );
+    if (cases.length === 0) {
+      continue;
+    }
     describe(suite.title, () => {
-      for (const testCase of suite.cases) {
-        if (testCase.only && testCase.only !== target.name) {
-          continue;
-        }
+      for (const testCase of cases) {
         const reason = failureReason(testCase, target);
         const name = reason ? `${testCase.name} (${reason})` : testCase.name;
         it(name, async (context) => {

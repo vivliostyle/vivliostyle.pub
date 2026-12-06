@@ -6,11 +6,19 @@ export type DriverName = 'node' | 'dom' | 'browser';
 
 export type BrowserEngine = 'chromium' | 'firefox' | 'webkit';
 
+/** macOS and iOS, or any other OS, as key bindings tell them apart. */
+export type Platform = 'mac' | 'pc';
+
 /** The environment a case runs in. */
 export interface DriverTarget {
   readonly name: DriverName;
   /** The browser the editor runs in, for a driver named `browser`. */
   readonly engine?: BrowserEngine;
+  /**
+   * The OS the editor is made to take the platform for. Only the cases for
+   * it run there, and only cases for no OS run where this is not given.
+   */
+  readonly platform?: Platform;
 }
 
 /**
