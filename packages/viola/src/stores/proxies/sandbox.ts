@@ -1,5 +1,5 @@
 import type { BuildTask } from '@vivliostyle/cli/schema';
-import { basename, extname, join } from 'pathe';
+import { basename, extname } from 'pathe';
 import { type INTERNAL_Op, proxy, ref, subscribe } from 'valtio';
 import { deepClone, subscribeKey } from 'valtio/utils';
 
@@ -11,7 +11,6 @@ import {
 } from '@v/storage-providers';
 import { generateId } from '../../libs/generate-id';
 import {
-  availableAssetPath,
   categorizeAsset,
   getMimeTypeByExtension,
   type MediaAsset,
@@ -236,30 +235,15 @@ export class Sandbox {
     return assets;
   }
 
-  /**
-   * Saves the file at `as` under the entry context, numbered if that is
-   * taken, or under a generated name in `assets`.
-   */
-  async saveMediaAsset(file: File, { as }: { as?: string } = {}) {
-    const ext = extname(as ?? file.name)
-      .slice(1)
-      .toLowerCase();
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const entryContext = this.vivliostyleConfig.entryContext || '';
-    // Case-insensitively, so the names stay apart on the file systems of macOS
-    // and Windows once the project is exported
-    const taken = new Set(Object.keys(this.files).map((p) => p.toLowerCase()));
-    const savePath = availableAssetPath(
-      join(
-        entryContext,
-        as ?? join('assets', `${generateId()}.${ext || 'bin'}`),
+  saveMediaAsset(path: string, bytes: Uint8Array, mimeType?: string) {
+    this.files[path] = ref(
+      new SandboxFile(
+        mimeType ||
+          getMimeTypeByExtension(extname(path).slice(1)) ||
+          'application/octet-stream',
+        bytes,
       ),
-      (path) => taken.has(path.toLowerCase()),
     );
-    const mimeType =
-      file.type || getMimeTypeByExtension(ext) || 'application/octet-stream';
-    this.files[savePath] = ref(new SandboxFile(mimeType, bytes));
-    return savePath;
   }
 
   async loadFromFileSystem() {

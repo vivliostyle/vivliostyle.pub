@@ -1,4 +1,4 @@
-import { join } from 'pathe';
+import { extname, join } from 'pathe';
 
 import {
   FONT_ASSET_DIRECTORY,
@@ -8,7 +8,8 @@ import {
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { readFontFile } from '../../../libs/fonts/file/read-font-file';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
-import { categorizeAsset } from '../../../libs/media';
+import { generateId } from '../../../libs/generate-id';
+import { availableAssetPath, categorizeAsset } from '../../../libs/media';
 import { $sandbox } from '../../../stores/accessors';
 
 export type UploadProblem =
@@ -23,10 +24,29 @@ export async function uploadMediaFiles(
   files: readonly File[],
 ): Promise<UploadProblem[]> {
   const $$sandbox = $sandbox.valueOrThrow();
+  // Chosen right before the file is saved, with no await in between, so two
+  // uploads at once never take the same path
+  const freePath = (path: string) => {
+    // Case-insensitively, so the names stay apart on the file systems of
+    // macOS and Windows once the project is exported
+    const taken = new Set(
+      Object.keys($$sandbox.files).map((p) => p.toLowerCase()),
+    );
+    return availableAssetPath(
+      join($$sandbox.vivliostyleConfig.entryContext || '', path),
+      (candidate) => taken.has(candidate.toLowerCase()),
+    );
+  };
   const problems: UploadProblem[] = [];
   for (const file of files) {
     if (file.type.startsWith('image/')) {
-      await $$sandbox.saveMediaAsset(file);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const ext = extname(file.name).slice(1).toLowerCase() || 'bin';
+      $$sandbox.saveMediaAsset(
+        freePath(join('assets', `${generateId()}.${ext}`)),
+        bytes,
+        file.type,
+      );
       continue;
     }
     if (isFontCollectionFilename(file.name)) {
@@ -38,17 +58,17 @@ export async function uploadMediaFiles(
       continue;
     }
     try {
-      const metadata = await readFontFile(
-        new Uint8Array(await file.arrayBuffer()),
-      );
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const metadata = await readFontFile(bytes);
       const filename = fontAssetFilename({
         filename: file.name,
         postScriptName: resolveName(metadata.names, NAME_ID.postScriptName),
         format: metadata.format,
       });
-      await $$sandbox.saveMediaAsset(file, {
-        as: join(FONT_ASSET_DIRECTORY, filename),
-      });
+      $$sandbox.saveMediaAsset(
+        freePath(join(FONT_ASSET_DIRECTORY, filename)),
+        bytes,
+      );
     } catch (error) {
       if (!(error instanceof FontFileError)) {
         console.error(error);
