@@ -57,6 +57,20 @@ export function uploadProblemMessage({ filename, reason }: UploadProblem) {
   }
 }
 
+function formatFileSize(bytes: number, locale: string) {
+  const [value, unit] =
+    bytes >= 1000 * 1000
+      ? [bytes / (1000 * 1000), 'megabyte']
+      : bytes >= 1000
+        ? [bytes / 1000, 'kilobyte']
+        : [bytes, 'byte'];
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
 export interface FontAsset {
   asset: MediaAsset;
   file: SandboxFile;
@@ -229,7 +243,8 @@ function FontDetails({
   metadata: FontMetadata;
   languages: string[];
 }) {
-  const number = new Intl.NumberFormat(getLocale());
+  const locale = getLocale();
+  const number = new Intl.NumberFormat(locale);
   const name = (id: number) => resolveName(metadata.names, id, languages);
 
   const rows: [label: string, value: React.ReactNode][] = [
@@ -294,7 +309,10 @@ function FontDetails({
         </>
       ),
     ],
-    [m.media_font_format_label(), metadata.format.toUpperCase()],
+    [
+      m.media_font_format_label(),
+      `${metadata.format.toUpperCase()} · ${formatFileSize(metadata.fileSize, locale)}`,
+    ],
   ];
 
   return (
