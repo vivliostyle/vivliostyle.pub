@@ -1,4 +1,3 @@
-import { m } from '../generated/paraglide/messages';
 import { defineCss2Provider, type FontProvider } from '../libs/fonts/provider';
 
 export const fontProviders: readonly FontProvider[] = [
@@ -13,6 +12,5 @@ export const fontProviders: readonly FontProvider[] = [
       textSubset: true,
       unicodeRangeSubsets: true,
     },
-    privacyNote: () => m.font_provider_google_privacy_note(),
   }),
 ];

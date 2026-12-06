@@ -23,8 +23,6 @@ export interface FontProvider {
   /** Every origin a browser showing the book fetches from: stylesheets and font files. */
   origins: readonly string[];
   features: FontProviderFeatures;
-  /** What a reader's browser reveals, and to whom, when a book uses the provider. */
-  privacyNote: () => string;
   buildStylesheetUrl: (request: Css2Request) => string;
   /** `undefined` for a URL the provider does not serve. */
   parseStylesheetUrl: (url: string) => Css2Request | undefined;

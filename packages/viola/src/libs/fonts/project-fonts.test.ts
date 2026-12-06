@@ -15,7 +15,6 @@ const provider = defineCss2Provider({
   stylesheetOrigin: 'https://fonts.example.test',
   fontOrigins: ['https://files.example.test'],
   features: { variableAxes: true, textSubset: true, unicodeRangeSubsets: true },
-  privacyNote: () => '',
 });
 const providers = [provider];
 
