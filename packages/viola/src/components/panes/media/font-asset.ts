@@ -13,7 +13,16 @@ export interface LoadedFontAsset {
 
 // By the file, so a font replaced under the same path is read again
 const loaded = new WeakMap<SandboxFile, Promise<LoadedFontAsset>>();
+const knownMetadata = new WeakMap<SandboxFile, FontMetadata>();
 let serial = 0;
+
+/** Keeps what was read of a font before it was saved, so it is not read again. */
+export function rememberFontMetadata(
+  file: SandboxFile,
+  metadata: FontMetadata,
+) {
+  knownMetadata.set(file, metadata);
+}
 
 export function loadFontAsset(file: SandboxFile): Promise<LoadedFontAsset> {
   let promise = loaded.get(file);
@@ -32,11 +41,13 @@ async function load(file: SandboxFile): Promise<LoadedFontAsset> {
     `vsp-media-font-${++serial}`,
     bytes as Uint8Array<ArrayBuffer>,
   );
+  const known = knownMetadata.get(file);
   const [metadata, loadedFace] = await Promise.all([
-    readFontFile(bytes).catch((error: unknown) =>
-      error instanceof FontFileError
-        ? error
-        : new FontFileError('malformed', String(error)),
+    (known ? Promise.resolve(known) : readFontFile(bytes)).catch(
+      (error: unknown) =>
+        error instanceof FontFileError
+          ? error
+          : new FontFileError('malformed', String(error)),
     ),
     face.load().catch(() => null),
   ]);

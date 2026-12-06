@@ -235,15 +235,19 @@ export class Sandbox {
     return assets;
   }
 
-  saveMediaAsset(path: string, bytes: Uint8Array, mimeType?: string) {
-    this.files[path] = ref(
-      new SandboxFile(
-        mimeType ||
-          getMimeTypeByExtension(extname(path).slice(1)) ||
-          'application/octet-stream',
-        bytes,
-      ),
+  saveMediaAsset(
+    path: string,
+    bytes: Uint8Array,
+    mimeType?: string,
+  ): SandboxFile {
+    const file = new SandboxFile(
+      mimeType ||
+        getMimeTypeByExtension(extname(path).slice(1)) ||
+        'application/octet-stream',
+      bytes,
     );
+    this.files[path] = ref(file);
+    return file;
   }
 
   async loadFromFileSystem() {

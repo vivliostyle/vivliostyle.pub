@@ -1,4 +1,4 @@
-import { relative } from 'pathe';
+import { extname, relative } from 'pathe';
 import type React from 'react';
 import { Suspense, use, useId, useState } from 'react';
 import { useSnapshot } from 'valtio';
@@ -54,12 +54,15 @@ export function uploadProblemMessage({ filename, reason }: UploadProblem) {
       return m.media_font_error_malformed({ filename });
     case 'unsupported':
       return m.media_upload_error_unsupported({ filename });
+    case 'unreadable':
+      return m.media_upload_error_unreadable({ filename });
   }
 }
 
 function formatFileSize(bytes: number, locale: string) {
   const [value, unit] =
-    bytes >= 1000 * 1000
+    // From where kilobytes would round up to 1,000
+    bytes >= 999_950
       ? [bytes / (1000 * 1000), 'megabyte']
       : bytes >= 1000
         ? [bytes / 1000, 'kilobyte']
@@ -168,14 +171,17 @@ function FontCard({
       return;
     }
     delete $sandbox.valueOrThrow().files[asset.path];
+    onToggle();
   };
+  const displayPath = relative(entryContext, asset.path);
+  const displayExtension = extname(displayPath);
 
   return (
     <>
       <button
         type="button"
         aria-expanded={selected}
-        aria-controls={detailsId}
+        aria-controls={selected ? detailsId : undefined}
         onClick={onToggle}
         className="grid w-full gap-1 rounded-md p-3 text-start hover:bg-accent hover:text-accent-foreground"
       >
@@ -204,15 +210,26 @@ function FontCard({
             {m.media_font_sample_unavailable()}
           </span>
         )}
-        <span className="truncate text-xs text-muted-foreground">
-          {relative(entryContext, asset.path)}
+        {/* Truncated before the extension, so the end of the name stays in
+            view; read whole, as the split would be read with a space in it */}
+        <span className="min-w-0 text-xs text-muted-foreground">
+          <span aria-hidden className="flex whitespace-nowrap">
+            <span className="truncate">
+              {displayPath.slice(
+                0,
+                displayPath.length - displayExtension.length,
+              )}
+            </span>
+            {displayExtension}
+          </span>
+          <span className="sr-only">{displayPath}</span>
         </span>
       </button>
       {selected && (
         <div id={detailsId} className="grid gap-3 border-t p-3">
           {info && <FontDetails metadata={info} languages={languages} />}
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p className="text-sm text-destructive">
               {uploadProblemMessage({
                 filename: asset.filename,
                 reason: error.reason,

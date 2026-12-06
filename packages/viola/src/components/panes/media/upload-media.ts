@@ -11,10 +11,11 @@ import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import { generateId } from '../../../libs/generate-id';
 import { availableAssetPath, categorizeAsset } from '../../../libs/media';
 import { $sandbox } from '../../../stores/accessors';
+import { rememberFontMetadata } from './font-asset';
 
 export type UploadProblem =
   | { filename: string; reason: FontFileError['reason'] }
-  | { filename: string; reason: 'unsupported' };
+  | { filename: string; reason: 'unsupported' | 'unreadable' };
 
 /**
  * Saves images and fonts, and reports the files it did not save. A font is
@@ -40,13 +41,18 @@ export async function uploadMediaFiles(
   const problems: UploadProblem[] = [];
   for (const file of files) {
     if (file.type.startsWith('image/')) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const ext = extname(file.name).slice(1).toLowerCase() || 'bin';
-      $$sandbox.saveMediaAsset(
-        freePath(join('assets', `${generateId()}.${ext}`)),
-        bytes,
-        file.type,
-      );
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const ext = extname(file.name).slice(1).toLowerCase() || 'bin';
+        $$sandbox.saveMediaAsset(
+          freePath(join('assets', `${generateId()}.${ext}`)),
+          bytes,
+          file.type,
+        );
+      } catch (error) {
+        console.error(error);
+        problems.push({ filename: file.name, reason: 'unreadable' });
+      }
       continue;
     }
     if (isFontCollectionFilename(file.name)) {
@@ -65,10 +71,11 @@ export async function uploadMediaFiles(
         postScriptName: resolveName(metadata.names, NAME_ID.postScriptName),
         format: metadata.format,
       });
-      $$sandbox.saveMediaAsset(
+      const saved = $$sandbox.saveMediaAsset(
         freePath(join(FONT_ASSET_DIRECTORY, filename)),
         bytes,
       );
+      rememberFontMetadata(saved, metadata);
     } catch (error) {
       if (!(error instanceof FontFileError)) {
         console.error(error);

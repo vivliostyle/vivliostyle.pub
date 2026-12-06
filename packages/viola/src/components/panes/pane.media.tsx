@@ -39,7 +39,11 @@ function MediaPane(props: MediaPaneProperty) {
   const [problems, setProblems] = useState<UploadProblem[]>([]);
 
   const upload = async (files: File[]) => {
-    setProblems(await uploadMediaFiles(files));
+    setProblems([]);
+    // Appended, so an upload that finishes first keeps its problems in view
+    // when another is still running
+    const found = await uploadMediaFiles(files);
+    setProblems((problems) => [...problems, ...found]);
   };
 
   return (
