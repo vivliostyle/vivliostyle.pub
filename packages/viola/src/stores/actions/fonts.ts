@@ -1,5 +1,6 @@
 import { invariant } from 'outvariant';
 
+import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import { fontFaceFromMetadata } from '../../libs/fonts/face-from-metadata';
 import type { FontMetadata } from '../../libs/fonts/file/metadata';
 import { addFontFace, addStylesheetImport } from '../../libs/fonts/font-css';
@@ -13,6 +14,7 @@ import {
 } from '../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../accessors';
 import { type FontProviderId, fontProviders } from '../font-providers';
+import { loadFontStylesheet } from '../project-fonts';
 
 /**
  * Rewrites the project's font stylesheet with `edit`. The stylesheet is
@@ -90,4 +92,17 @@ export async function addFontAssets(
 /** Imports an external stylesheet into the project's font stylesheet. */
 export async function addFontStylesheetImport(url: string) {
   await editFontStylesheet((css) => addStylesheetImport(css, url));
+}
+
+/** The external stylesheets that the current project's fonts come from. */
+export async function readProjectExternalStylesheetFonts() {
+  return readExternalStylesheetFonts(
+    $theme.valueOrThrow().stylesheets.map(({ path, css }) => ({ path, css })),
+    {
+      providers: fontProviders,
+      entryContext:
+        $sandbox.valueOrThrow().vivliostyleConfig.entryContext || '',
+      loadStylesheet: loadFontStylesheet,
+    },
+  );
 }
