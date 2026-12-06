@@ -68,8 +68,12 @@ const FETCHABLE_STYLESHEET = /^(?:https:|data:|\/\/)/i;
 export const isFetchableStylesheetUrl = (url: string) =>
   FETCHABLE_STYLESHEET.test(url);
 
+// Looser than CSS's matching, so that no spelling of a reserved name gets through
+const familyKey = (family: string) =>
+  family.trim().replace(/\s+/g, ' ').toLowerCase();
+
 const familySet = (families: readonly string[] = []) =>
-  new Set(families.map((it) => it.toLowerCase()));
+  new Set(families.map(familyKey));
 
 /** Reads the names of a `font-family` value; generic families come as written. */
 export function parseFontFamilyList(value: string): string[] {
@@ -175,7 +179,7 @@ export function extractHostFontRules(
       if (!face.family) {
         continue;
       }
-      if (reserved.has(face.family.toLowerCase())) {
+      if (reserved.has(familyKey(face.family))) {
         unresolved.push({
           sheet: ref,
           kind: 'font-face',
@@ -244,7 +248,7 @@ export function readExternalFontCss(
     return resolved ? [resolved] : [];
   });
   const faces = scanned.faces.flatMap((face) => {
-    if (face.family && reservedSet.has(face.family.toLowerCase())) {
+    if (face.family && reservedSet.has(familyKey(face.family))) {
       reserved.push(face.family);
       return [];
     }

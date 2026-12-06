@@ -222,7 +222,8 @@ describe('extractHostFontRules, for what reaches the app', () => {
   it('leaves out faces of the families the app uses', () => {
     const css = `@font-face { font-family: Menlo; src: url(m.woff2); }
 @font-face { font-family: "noto color emoji"; src: local(Emoji); }
-@font-face { font-family: "Menlo Pro"; src: url(p.woff2); }`;
+@font-face { font-family: "Menlo Pro"; src: url(p.woff2); }
+@font-face { font-family: " Noto  Color\\9 Emoji "; src: local(Emoji); }`;
     const rules = extractHostFontRules(
       [{ kind: 'project', path: 'fonts.css', css }],
       { ...options, reservedFamilies: ['Menlo', 'Noto Color Emoji'] },
@@ -247,6 +248,14 @@ describe('extractHostFontRules, for what reaches the app', () => {
         end: css.indexOf('}', css.indexOf('}') + 1) + 1,
         reason: 'reserved-family',
         family: 'noto color emoji',
+      },
+      {
+        sheet: { kind: 'project', path: 'fonts.css' },
+        kind: 'font-face',
+        start: css.lastIndexOf('@font-face'),
+        end: css.length,
+        reason: 'reserved-family',
+        family: ' Noto  Color\tEmoji ',
       },
     ]);
   });
