@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { proxy, snapshot, subscribe, useSnapshot } from 'valtio';
+import { proxy, snapshot, subscribe } from 'valtio';
 
 import {
   composeHostFontRules,
@@ -12,8 +11,8 @@ import {
   syncRules,
   type UnresolvedFontRule,
 } from '../libs/fonts/host-font-css';
-import { $projects } from '../stores/accessors';
-import type { Project } from '../stores/proxies/project';
+import { $projects } from './accessors';
+import type { Project } from './proxies/project';
 
 /** What of the current project's fonts the app's document could not take on. */
 export const projectFontStyles = proxy({
@@ -168,16 +167,26 @@ function attachProjectFonts(project: Project): () => void {
  * Gives the app's document the fonts of the project on view, for the editor
  * and every other screen that shows text in them.
  */
-export function ProjectFontStyles() {
-  const { currentProjectId } = useSnapshot($projects);
-
-  useEffect(() => {
-    const project = currentProjectId && $projects.value[currentProjectId];
-    if (!project) {
+export function startProjectFonts(): () => void {
+  // Node, where tests run the stores, has no document to give the fonts to
+  if (typeof document === 'undefined') {
+    return () => {};
+  }
+  let attached: { project: Project; detach: () => void } | undefined;
+  const update = () => {
+    const id = $projects.currentProjectId;
+    const project = (id && $projects.value[id]) || undefined;
+    if (attached?.project === project) {
       return;
     }
-    return attachProjectFonts(project);
-  }, [currentProjectId]);
-
-  return null;
+    attached?.detach();
+    attached = project && { project, detach: attachProjectFonts(project) };
+  };
+  const unsubscribe = subscribe($projects, update);
+  update();
+  return () => {
+    unsubscribe();
+    attached?.detach();
+    attached = undefined;
+  };
 }

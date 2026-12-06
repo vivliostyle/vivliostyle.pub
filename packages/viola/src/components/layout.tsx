@@ -9,7 +9,6 @@ import { $ui } from '../stores/accessors';
 import type { PaneContent } from '../stores/proxies/ui';
 import { Pane, panes } from './pane';
 import { PaneContext } from './panes/util';
-import { ProjectFontStyles } from './project-font-styles';
 import { SandboxPortal } from './sandbox-portal';
 import { SideMenu } from './side-menu';
 
@@ -101,7 +100,6 @@ export function Layout(_: { children?: React.ReactNode }) {
 
       <DedicatedModal />
       <SandboxPortal />
-      <ProjectFontStyles />
     </SidebarProvider>
   );
 }
