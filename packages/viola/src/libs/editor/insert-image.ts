@@ -1,5 +1,7 @@
 import type { Editor } from '@tiptap/core';
 
+import { ImageRejectedError } from './image-saver';
+
 export interface InsertImageFilesOptions {
   editor: Editor;
   files: File[];
@@ -25,8 +27,16 @@ export async function insertImageFiles({
 
   const sources: string[] = [];
   for (const file of images) {
-    const { src } = await saver.saveImage(file);
-    sources.push(src);
+    try {
+      sources.push((await saver.saveImage(file)).src);
+    } catch (error) {
+      if (!(error instanceof ImageRejectedError)) {
+        throw error;
+      }
+    }
+  }
+  if (sources.length === 0) {
+    return;
   }
 
   let chain = editor.chain().focus();

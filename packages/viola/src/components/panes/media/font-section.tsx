@@ -17,7 +17,7 @@ import type {
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import { pickFontSamples } from '../../../libs/fonts/samples';
-import type { MediaAsset } from '../../../libs/media';
+import { formatFileSize, type MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 import { $project, $sandbox } from '../../../stores/accessors';
 import { loadFontAsset, useDocumentFontFace } from './font-asset';
@@ -45,8 +45,9 @@ const EMBEDDING_LABELS: Record<EmbeddingPermission, () => string> = {
   editable: () => m.media_font_embedding_editable(),
 };
 
-export function uploadProblemMessage({ filename, reason }: UploadProblem) {
-  switch (reason) {
+export function uploadProblemMessage(problem: UploadProblem) {
+  const { filename } = problem;
+  switch (problem.reason) {
     case 'collection':
       return m.media_font_error_collection({ filename });
     case 'not-a-font':
@@ -57,22 +58,12 @@ export function uploadProblemMessage({ filename, reason }: UploadProblem) {
       return m.media_upload_error_unsupported({ filename });
     case 'unreadable':
       return m.media_upload_error_unreadable({ filename });
+    case 'too-large':
+      return m.media_upload_error_too_large({
+        filename,
+        limit: formatFileSize(problem.limit, getLocale()),
+      });
   }
-}
-
-function formatFileSize(bytes: number, locale: string) {
-  const [value, unit] =
-    // From where kilobytes would round up to 1,000
-    bytes >= 999_950
-      ? [bytes / (1000 * 1000), 'megabyte']
-      : bytes >= 1000
-        ? [bytes / 1000, 'kilobyte']
-        : [bytes, 'byte'];
-  return new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit,
-    maximumFractionDigits: 1,
-  }).format(value);
 }
 
 export interface FontAsset {
