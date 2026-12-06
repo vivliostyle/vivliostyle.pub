@@ -101,7 +101,6 @@
   "fonts_face_style_normal": "標準",
   "fonts_face_style_oblique": "斜体",
   "fonts_face_weight": "ウェイト{weight}",
-  "fonts_pane_description": "プロジェクトのスタイルシートで定義しているフォントです。font-familyにファミリー名を書いて使います。",
   "fonts_pane_title": "フォント",
   "fonts_problem_outside": "{url}はプロジェクトのファイルではありません。",
   "fonts_problem_reserved_family": "アプリ自身の文字が同じ名前のフォントを使っているため、エディターには表示されません。",

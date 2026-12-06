@@ -168,9 +168,6 @@ export function FontList() {
     // auto column would widen to the samples, which do not wrap, and the pane
     // with it
     <div className="grid grid-cols-1 gap-8">
-      <p className="text-sm text-muted-foreground">
-        {m.fonts_pane_description()}
-      </p>
       {fonts.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-8">
           {m.fonts_empty_state()}

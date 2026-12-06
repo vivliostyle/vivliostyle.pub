@@ -101,7 +101,6 @@
   "fonts_face_style_normal": "Normal",
   "fonts_face_style_oblique": "Oblique",
   "fonts_face_weight": "Weight {weight}",
-  "fonts_pane_description": "The fonts the project's stylesheets define. Use them in font-family by their family names.",
   "fonts_pane_title": "Fonts",
   "fonts_problem_outside": "{url} is not a file of the project.",
   "fonts_problem_reserved_family": "The app's own text uses a font of this name, so the editor does not show it.",
