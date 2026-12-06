@@ -112,7 +112,7 @@ function readQuoted(token: string): string {
 }
 
 /** A family name written as one string, or as identifiers separated by spaces. */
-function readFamilyName(value: string): string | undefined {
+export function readFamilyName(value: string): string | undefined {
   const tokens = new CssScanner(value).scanValue();
   if (tokens.length === 1 && isQuoted(tokens[0])) {
     return readQuoted(tokens[0]) || undefined;
