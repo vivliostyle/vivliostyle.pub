@@ -176,7 +176,7 @@ export function parseCss2Url(
 export function describeCss2Face(
   axes: readonly string[],
   tuple: readonly Css2AxisValue[] | undefined,
-): Record<string, string> {
+): { 'font-style': string; 'font-weight': string; 'font-stretch'?: string } {
   const axisValue = (tag: string) => {
     const index = axes.indexOf(tag);
     return index === -1 ? undefined : tuple?.[index];

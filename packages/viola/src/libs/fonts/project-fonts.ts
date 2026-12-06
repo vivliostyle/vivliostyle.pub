@@ -6,10 +6,9 @@ import { type FontSrcEntry, scanFontCss } from './font-css';
 import { type FontProvider, matchFontProvider } from './provider';
 
 /** Where a face comes from. */
-export type ProjectFontSource =
-  // TODO: Type `providerId` as the union of the ids of the registered
-  // providers instead of `string`, so that looking one up is checked.
-  | { kind: 'provider'; providerId: string; url: string }
+/** `ProviderId` is the union of the ids of the providers the CSS was read with. */
+export type ProjectFontSource<ProviderId extends string> =
+  | { kind: 'provider'; providerId: ProviderId; url: string }
   | { kind: 'asset'; path: string }
   /** Installed on the device; works only where it is. */
   | { kind: 'local'; name: string }
@@ -24,43 +23,46 @@ export interface FontRuleLocation {
   end: number;
 }
 
-export interface ProjectFontFace {
+export interface ProjectFontFace<ProviderId extends string> {
   family: string;
-  source: ProjectFontSource;
+  source: ProjectFontSource<ProviderId>;
   /** The rule of the project's CSS that brings the face in. */
   rule: FontRuleLocation;
   /** Descriptors other than `font-family` and `src`: as written, or as a provider's request implies. */
   descriptors: Record<string, string>;
 }
 
-export interface ProjectFont {
+export interface ProjectFont<ProviderId extends string> {
   /** As first written; CSS matches family names case-insensitively. */
   family: string;
-  faces: ProjectFontFace[];
+  faces: ProjectFontFace<ProviderId>[];
 }
 
-export interface ProjectFontStylesheet {
+export interface ProjectFontStylesheet<ProviderId extends string> {
   url: string;
   rule: FontRuleLocation;
   effective: boolean;
-  provider?: { id: string; request: Css2Request };
+  provider?: { id: ProviderId; request: Css2Request };
 }
 
-export interface ProjectFonts {
-  fonts: ProjectFont[];
+export interface ProjectFonts<ProviderId extends string> {
+  fonts: ProjectFont<ProviderId>[];
   /** Every external stylesheet imported, those whose families are not known included. */
-  stylesheets: ProjectFontStylesheet[];
+  stylesheets: ProjectFontStylesheet<ProviderId>[];
 }
 
-export interface ReadProjectFontsOptions {
-  providers: readonly FontProvider[];
+export interface ReadProjectFontsOptions<ProviderId extends string> {
+  providers: readonly FontProvider<ProviderId>[];
   /** Fetched content of external stylesheets by URL, to read their families from. */
   fetchedStylesheets?: ReadonlyMap<string, string>;
 }
 
 const ABSOLUTE_URL = /^(?:[a-z][a-z\d+.-]*:|\/)/i;
 
-function sourceOfUrl(url: string, stylesheetPath: string): ProjectFontSource {
+function sourceOfUrl(
+  url: string,
+  stylesheetPath: string,
+): ProjectFontSource<never> {
   if (ABSOLUTE_URL.test(url)) {
     return { kind: 'external', url };
   }
@@ -76,7 +78,7 @@ function sourceOfUrl(url: string, stylesheetPath: string): ProjectFontSource {
 function sourceOfSrc(
   src: readonly FontSrcEntry[],
   stylesheetPath: string,
-): ProjectFontSource | undefined {
+): ProjectFontSource<never> | undefined {
   const sources = src.map((entry) =>
     entry.kind === 'local'
       ? ({ kind: 'local', name: entry.name } as const)
@@ -110,12 +112,12 @@ const isExternalStylesheet = (url: string) =>
  * known to define: from the URL for a provider's, from their content when
  * fetched for any other.
  */
-export function readProjectFonts(
+export function readProjectFonts<ProviderId extends string>(
   stylesheets: readonly { path: string; css: string }[],
-  { providers, fetchedStylesheets }: ReadProjectFontsOptions,
-): ProjectFonts {
-  const fonts = new Map<string, ProjectFont>();
-  const addFace = (face: ProjectFontFace) => {
+  { providers, fetchedStylesheets }: ReadProjectFontsOptions<ProviderId>,
+): ProjectFonts<ProviderId> {
+  const fonts = new Map<string, ProjectFont<ProviderId>>();
+  const addFace = (face: ProjectFontFace<ProviderId>) => {
     const key = face.family.toLowerCase();
     let font = fonts.get(key);
     if (!font) {
@@ -124,7 +126,7 @@ export function readProjectFonts(
     }
     font.faces.push(face);
   };
-  const imported: ProjectFontStylesheet[] = [];
+  const imported: ProjectFontStylesheet<ProviderId>[] = [];
 
   for (const { path, css } of stylesheets) {
     const scanned = scanFontCss(css);

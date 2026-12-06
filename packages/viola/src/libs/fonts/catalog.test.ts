@@ -49,7 +49,7 @@ const response = {
   ],
 };
 
-const catalog: FontCatalog = {
+const catalog: FontCatalog<'google'> = {
   provider: 'google',
   families: [
     {
@@ -127,13 +127,16 @@ test('loads a catalog and refuses a malformed one', async () => {
   const answer = (body: unknown, status = 200) =>
     (async () =>
       new Response(JSON.stringify(body), { status })) as typeof fetch;
-  await expect(loadFontCatalog('/c.json', answer(catalog))).resolves.toEqual(
-    catalog,
-  );
   await expect(
-    loadFontCatalog('/c.json', answer({ provider: 'google' })),
+    loadFontCatalog('/c.json', 'google', answer(catalog)),
+  ).resolves.toEqual(catalog);
+  await expect(
+    loadFontCatalog('/c.json', 'google', answer({ provider: 'google' })),
   ).rejects.toThrow(v.ValiError);
-  await expect(loadFontCatalog('/c.json', answer({}, 404))).rejects.toThrow(
-    /404/,
-  );
+  await expect(
+    loadFontCatalog('/c.json', 'other', answer(catalog)),
+  ).rejects.toThrow(v.ValiError);
+  await expect(
+    loadFontCatalog('/c.json', 'google', answer({}, 404)),
+  ).rejects.toThrow(/404/);
 });

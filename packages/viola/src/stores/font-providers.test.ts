@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { scanFontCss } from '../libs/fonts/font-css';
+import { readProjectFonts } from '../libs/fonts/project-fonts';
 import { matchFontProvider } from '../libs/fonts/provider';
-import { fontProviders } from './font-providers';
+import { type FontProviderId, fontProviders } from './font-providers';
 
 describe('fontProviders', () => {
   it('has Google Fonts first', () => {
@@ -37,5 +38,19 @@ describe('fontProviders', () => {
   it('gives ids no two providers share', () => {
     const ids = fontProviders.map((it) => it.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('types provider ids as the ids registered', () => {
+    expectTypeOf<FontProviderId>().toEqualTypeOf<'google'>();
+    const { fonts, stylesheets } = readProjectFonts([], {
+      providers: fontProviders,
+    });
+    const source = fonts[0]?.faces[0]?.source;
+    if (source?.kind === 'provider') {
+      expectTypeOf(source.providerId).toEqualTypeOf<'google'>();
+    }
+    expectTypeOf(stylesheets[0]?.provider?.id).toEqualTypeOf<
+      'google' | undefined
+    >();
   });
 });

@@ -13,8 +13,8 @@ export interface FontProviderFeatures {
  * Where fonts come from. The project's CSS holds only the URLs of the
  * stylesheets; which provider serves one is told when the CSS is read.
  */
-export interface FontProvider {
-  id: string;
+export interface FontProvider<Id extends string = string> {
+  id: Id;
   /** A proper name, the same in every locale. */
   name: string;
   protocol: 'css2';
@@ -28,17 +28,17 @@ export interface FontProvider {
   parseStylesheetUrl: (url: string) => Css2Request | undefined;
 }
 
-export function defineCss2Provider({
+export function defineCss2Provider<const Id extends string>({
   stylesheetOrigin,
   fontOrigins,
   ...rest
 }: Omit<
-  FontProvider,
+  FontProvider<Id>,
   'protocol' | 'origins' | 'buildStylesheetUrl' | 'parseStylesheetUrl'
 > & {
   stylesheetOrigin: string;
   fontOrigins: readonly string[];
-}): FontProvider {
+}): FontProvider<Id> {
   return {
     ...rest,
     protocol: 'css2',
@@ -48,10 +48,10 @@ export function defineCss2Provider({
   };
 }
 
-export function matchFontProvider(
-  providers: readonly FontProvider[],
+export function matchFontProvider<P extends FontProvider>(
+  providers: readonly P[],
   url: string,
-): { provider: FontProvider; request: Css2Request } | undefined {
+): { provider: P; request: Css2Request } | undefined {
   for (const provider of providers) {
     const request = provider.parseStylesheetUrl(url);
     if (request) {

@@ -1,6 +1,6 @@
-import { defineCss2Provider, type FontProvider } from '../libs/fonts/provider';
+import { defineCss2Provider } from '../libs/fonts/provider';
 
-export const fontProviders: readonly FontProvider[] = [
+export const fontProviders = [
   defineCss2Provider({
     id: 'google',
     name: 'Google Fonts',
@@ -13,4 +13,6 @@ export const fontProviders: readonly FontProvider[] = [
       unicodeRangeSubsets: true,
     },
   }),
-];
+] as const;
+
+export type FontProviderId = (typeof fontProviders)[number]['id'];

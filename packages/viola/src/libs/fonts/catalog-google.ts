@@ -35,7 +35,7 @@ const GoogleFontsResponseSchema = v.object({
 });
 
 /** Keeps the order of the response, which is asked for by popularity. */
-export function normalizeGoogleFonts(response: unknown): FontCatalog {
+export function normalizeGoogleFonts(response: unknown): FontCatalog<'google'> {
   const { items } = v.parse(GoogleFontsResponseSchema, response);
   return {
     provider: 'google',
