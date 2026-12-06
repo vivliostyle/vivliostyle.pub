@@ -299,6 +299,26 @@ describe('readFontMetadata', () => {
     ).toBe('malformed');
   });
 
+  it('refuses a font listing a table twice', async () => {
+    const bytes = buildSfnt({
+      head: headTable(),
+      maxp: maxpTable(1),
+      nam2: nameTable(windowsNames({ [NAME_ID.family]: 'A' })),
+      name: nameTable(windowsNames({ [NAME_ID.family]: 'B' })),
+    });
+    const at = Buffer.from(bytes).indexOf('nam2');
+    bytes.set([0x6e, 0x61, 0x6d, 0x65], at);
+    expect((await rejection(readFontMetadata(bytes))).reason).toBe('malformed');
+  });
+
+  it('refuses a WOFF table that inflates to more than it claims', async () => {
+    const bytes = buildWoff(tables);
+    const view = new DataView(bytes.buffer);
+    const nameEntry = Buffer.from(bytes).indexOf('name');
+    view.setUint32(nameEntry + 12, view.getUint32(nameEntry + 12) - 10);
+    expect((await rejection(readFontMetadata(bytes))).reason).toBe('malformed');
+  });
+
   it('reads a font without the optional tables', async () => {
     const metadata = await readFontMetadata(
       buildSfnt({ head: headTable(), maxp: maxpTable(1) }),

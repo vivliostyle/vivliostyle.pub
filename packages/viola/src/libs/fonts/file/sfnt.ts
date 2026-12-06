@@ -1,3 +1,5 @@
+import { decompressBounded } from './bounded-stream';
+
 export type FontFileFormat = 'ttf' | 'otf' | 'woff' | 'woff2';
 
 export type FontFileErrorReason = 'collection' | 'not-a-font' | 'malformed';
@@ -108,6 +110,14 @@ function outlinesOf(flavor: number): SfntTables['outlines'] {
   return flavor === OTTO ? 'cff' : 'truetype';
 }
 
+// Each table is read once, so a directory listing one table many times
+// cannot make the reader inflate it over and over
+function rejectDuplicate(tables: Map<string, Uint8Array>, tag: string) {
+  if (tables.has(tag)) {
+    throw new FontFileError('malformed', `The font has two ${tag} tables`);
+  }
+}
+
 function slice(bytes: Uint8Array, offset: number, length: number) {
   if (offset + length > bytes.byteLength) {
     throw new FontFileError('malformed', 'A table runs past the end');
@@ -127,6 +137,7 @@ function readSfnt(
     const record = 12 + i * 16;
     const tag = readTag(view, record);
     if (!tags.includes(tag)) continue;
+    rejectDuplicate(tables, tag);
     const offset = view.getUint32(record + 8);
     const length = view.getUint32(record + 12);
     tables.set(tag, slice(bytes, offset, length));
@@ -153,6 +164,7 @@ async function readWoff(
     const entry = 44 + i * 20;
     const tag = readTag(view, entry);
     if (!tags.includes(tag)) continue;
+    rejectDuplicate(tables, tag);
     const offset = view.getUint32(entry + 4);
     const compLength = view.getUint32(entry + 8);
     const origLength = view.getUint32(entry + 12);
@@ -169,10 +181,7 @@ async function inflate(data: Uint8Array, expectedLength: number) {
   if (expectedLength > MAX_DECOMPRESSED_SIZE) {
     throw new FontFileError('malformed', 'A table is too large');
   }
-  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate'));
-  const inflated = new Uint8Array(await new Response(stream).arrayBuffer());
+  const inflated = await decompressBounded(data, 'deflate', expectedLength);
   if (inflated.byteLength !== expectedLength) {
     throw new FontFileError('malformed', 'A table inflates to a wrong size');
   }
@@ -248,6 +257,7 @@ async function readWoff2(
       throw new FontFileError('malformed', 'The font stream has a wrong size');
     }
     for (const entry of wanted) {
+      rejectDuplicate(tables, entry.tag);
       tables.set(entry.tag, slice(stream, entry.offset, entry.length));
     }
   }

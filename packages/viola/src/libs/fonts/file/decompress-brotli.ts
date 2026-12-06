@@ -1,3 +1,5 @@
+import { decompressBounded } from './bounded-stream';
+
 let library: Promise<typeof import('brotli/decompress')> | undefined;
 
 function supportsNativeBrotli() {
@@ -18,11 +20,9 @@ export async function decompressBrotli(
   decompressedSize: number,
 ): Promise<Uint8Array> {
   if (supportsNativeBrotli()) {
-    const stream = new Blob([bytes as Uint8Array<ArrayBuffer>])
-      .stream()
-      .pipeThrough(new DecompressionStream('brotli' as CompressionFormat));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    return decompressBounded(bytes, 'brotli', decompressedSize);
   }
+  // Bounded too: the decoder throws once its output fills `decompressedSize`
   library ??= import('brotli/decompress');
   const { decompress } = await library;
   return decompress(bytes, decompressedSize);
