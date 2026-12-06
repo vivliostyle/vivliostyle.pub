@@ -9,6 +9,7 @@ import editorBaseCss from './editor-base.css?inline';
 import editorOverrideCss from './editor-theme-override.css?inline';
 import { ImagePlaceholderIcons } from './image-placeholder-icons';
 import { ImageToolbar } from './image-toolbar';
+import { KeyboardHelp, TabFocusAnnouncer } from './keyboard-help';
 import { SelectionToolbar } from './selection-toolbar';
 import { TriggerMenu } from './trigger-menu';
 
@@ -139,6 +140,7 @@ export function EditArea() {
         className="editor-root"
         style={labelProperties()}
       />
+      <KeyboardHelp />
     </ImagePlaceholderIcons>
   );
 }
@@ -163,6 +165,7 @@ export function ContentEditorView({
         <TriggerMenu />
         <SelectionToolbar containerRef={wrapperRef} />
         <ImageToolbar containerRef={wrapperRef} />
+        <TabFocusAnnouncer />
       </div>
     </EditorContext.Provider>
   );
