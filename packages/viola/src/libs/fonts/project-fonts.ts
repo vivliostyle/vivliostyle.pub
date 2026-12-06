@@ -7,6 +7,8 @@ import { type FontProvider, matchFontProvider } from './provider';
 
 /** Where a face comes from. */
 export type ProjectFontSource =
+  // TODO: Type `providerId` as the union of the ids of the registered
+  // providers instead of `string`, so that looking one up is checked.
   | { kind: 'provider'; providerId: string; url: string }
   | { kind: 'asset'; path: string }
   /** Installed on the device; works only where it is. */
