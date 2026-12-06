@@ -79,6 +79,7 @@ catalog:
   '@vivliostyle/theme-base': 3.1.0
   '@vivliostyle/vfm': 2.7.2
   base-x: 5.0.1
+  brotli: 2.2.0
   browserify-zlib: 0.2.0
   bunshi: 2.2.0
   comlink: 4.4.2
