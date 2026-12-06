@@ -1,10 +1,15 @@
 import { useMatch, useNavigate } from '@tanstack/react-router';
-import { lazy, use, useCallback, useEffect, useState } from 'react';
+import { lazy, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { m } from '../../generated/paraglide/messages';
+import { collectFontFamilyCandidates } from '../../libs/fonts/font-family-candidates';
+import { readProjectFonts } from '../../libs/fonts/project-fonts';
 import { findCustomStylesheet } from '../../libs/user-stylesheets/config';
 import { $project, $theme } from '../../stores/accessors';
+import { fontProviders } from '../../stores/font-providers';
+import { projectFontStyles } from '../../stores/project-fonts';
+import type { FontFamilyPicker } from '../theme-settings/font-family-field';
 import {
   isSameSearch,
   searchFromView,
@@ -82,6 +87,50 @@ function useViewInUrl(
   return { initialView, onViewChange: setView };
 }
 
+/** Offers the fonts of the project and its theme to the `font-family` fields. */
+function useFontFamilyPicker(
+  projectId: string,
+  themeCss: string | undefined,
+): FontFamilyPicker {
+  const { stylesheets } = useSnapshot($theme).valueOrThrow();
+  const entryContext =
+    useSnapshot($project).valueOrThrow().sandbox?.vivliostyleConfig
+      .entryContext ?? '';
+  const { unresolved, failures } = useSnapshot(projectFontStyles);
+  const projectFonts = useMemo(
+    () =>
+      readProjectFonts(stylesheets, { providers: fontProviders, entryContext })
+        .fonts,
+    [stylesheets, entryContext],
+  );
+  // The package's own files are never project files, whatever the context
+  const themeFonts = useMemo(
+    () =>
+      themeCss
+        ? readProjectFonts([{ path: '', css: themeCss }], {
+            providers: fontProviders,
+            entryContext: '',
+          }).fonts
+        : [],
+    [themeCss],
+  );
+  const groups = useMemo(
+    () =>
+      collectFontFamilyCandidates({
+        projectFonts,
+        themeFonts,
+        unloadedRules: unresolved,
+        failedStylesheets: failures.map((it) => it.url),
+      }),
+    [projectFonts, themeFonts, unresolved, failures],
+  );
+  const navigate = useNavigate();
+  const openFontsPane = useCallback(() => {
+    void navigate({ to: '/projects/$projectId/fonts', params: { projectId } });
+  }, [navigate, projectId]);
+  return useMemo(() => ({ groups, openFontsPane }), [groups, openFontsPane]);
+}
+
 function Content({ initialSearch }: CustomCssPaneProperty) {
   const { projectId } = useSnapshot($project).valueOrThrow();
   // The pane survives navigating to another project's custom CSS route, and
@@ -115,6 +164,10 @@ function ProjectCustomCssContent({
   const stylesheetPath = stylesheet?.path;
   const [css, setCssState] = useState(() => stylesheet?.css ?? '');
   const { language } = useSnapshot($project).valueOrThrow().bibliography;
+  const fontFamilyPicker = useFontFamilyPicker(
+    projectId,
+    installedTheme?.bundledCss,
+  );
 
   const setCss = useCallback(
     (next: string) => {
@@ -150,6 +203,7 @@ function ProjectCustomCssContent({
         onCssChange={setCss}
         initialView={initialView}
         onViewChange={onViewChange}
+        fontFamilyPicker={fontFamilyPicker}
       />
       {/* Kept mounted while empty: a live region is announced when its text
           changes, not when it appears. */}

@@ -10,6 +10,7 @@ import {
 } from '../../libs/theme-variables';
 import { toPickerColor } from './color';
 import { completeUnits, getDefaultUnit } from './field-state';
+import { FontFamilyField } from './font-family-field';
 import { useDraft } from './use-draft';
 import { useNumberStepper } from './use-number-stepper';
 
@@ -255,9 +256,12 @@ function ColorField(props: FieldProps) {
 }
 
 export function ValueField(props: FieldProps) {
-  return props.descriptor.input === 'color' ? (
-    <ColorField {...props} />
-  ) : (
-    <KeywordTextField {...props} />
-  );
+  switch (props.descriptor.input) {
+    case 'color':
+      return <ColorField {...props} />;
+    case 'font-family':
+      return <FontFamilyField {...props} />;
+    default:
+      return <KeywordTextField {...props} />;
+  }
 }
