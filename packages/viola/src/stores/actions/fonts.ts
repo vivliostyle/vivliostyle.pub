@@ -37,4 +37,7 @@ export async function editFontStylesheet(edit: (css: string) => string) {
   );
   invariant(stylesheet, 'The font stylesheet is not loaded');
   $$theme.updateStylesheet(FONT_STYLESHEET_PATH, edit(stylesheet.css));
+  // Written at once: a font edit is a single action, and the config already
+  // lists the stylesheet, which must not be left behind its content.
+  $$theme.flushStylesheetEdits();
 }
