@@ -53,7 +53,7 @@ export function MediaDropZone({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        'size-full transition-shadow',
+        'size-full min-h-0 transition-shadow',
         isDragOver && 'ring-2 ring-inset ring-primary bg-primary/5',
       )}
     >
