@@ -57,32 +57,6 @@ export function uploadProblemMessage({ filename, reason }: UploadProblem) {
   }
 }
 
-function formatFileSize(bytes: number, locale: string) {
-  const [value, unit] =
-    bytes >= 1000 * 1000
-      ? [bytes / (1000 * 1000), 'megabyte']
-      : bytes >= 1000
-        ? [bytes / 1000, 'kilobyte']
-        : [bytes, 'byte'];
-  return new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit,
-    maximumFractionDigits: 1,
-  }).format(value);
-}
-
-function safeUrl(url: string | undefined) {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-      ? parsed.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export interface FontAsset {
   asset: MediaAsset;
   file: SandboxFile;
@@ -255,14 +229,8 @@ function FontDetails({
   metadata: FontMetadata;
   languages: string[];
 }) {
-  const locale = getLocale();
-  const number = new Intl.NumberFormat(locale);
+  const number = new Intl.NumberFormat(getLocale());
   const name = (id: number) => resolveName(metadata.names, id, languages);
-  const licenseUrl = safeUrl(name(NAME_ID.licenseUrl));
-  const outlines =
-    metadata.outlines === 'cff'
-      ? m.media_font_outlines_cff()
-      : m.media_font_outlines_truetype();
 
   const rows: [label: string, value: React.ReactNode][] = [
     [
@@ -273,32 +241,6 @@ function FontDetails({
       m.media_font_style_label(),
       name(NAME_ID.typographicSubfamily) ?? name(NAME_ID.subfamily),
     ],
-    [m.media_font_full_name_label(), name(NAME_ID.fullName)],
-    [m.media_font_postscript_name_label(), name(NAME_ID.postScriptName)],
-    [m.media_font_version_label(), name(NAME_ID.version)],
-    [m.media_font_copyright_label(), name(NAME_ID.copyright)],
-    [
-      m.media_font_license_label(),
-      (name(NAME_ID.license) || licenseUrl) && (
-        <>
-          {name(NAME_ID.license) && (
-            <span className="block whitespace-pre-line line-clamp-6">
-              {name(NAME_ID.license)}
-            </span>
-          )}
-          {licenseUrl && (
-            <a
-              href={licenseUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="break-all text-primary underline-offset-4 hover:underline"
-            >
-              {licenseUrl}
-            </a>
-          )}
-        </>
-      ),
-    ],
     [
       m.media_font_weight_label(),
       metadata.weight !== undefined ? String(metadata.weight) : undefined,
@@ -306,26 +248,10 @@ function FontDetails({
     [
       m.media_font_axes_label(),
       metadata.axes.length > 0 && (
-        <ul>
-          {metadata.axes.map((axis) => (
-            <li key={axis.tag}>
-              {resolveName(metadata.names, axis.nameId, languages) ?? axis.tag}{' '}
-              <code className="text-xs">{axis.tag}</code>{' '}
-              {m.media_font_axis_range({
-                min: number.format(axis.min),
-                max: number.format(axis.max),
-                default: number.format(axis.default),
-              })}
-            </li>
-          ))}
-        </ul>
+        <code className="text-xs">
+          {metadata.axes.map((axis) => axis.tag).join(', ')}
+        </code>
       ),
-    ],
-    [
-      m.media_font_glyph_count_label(),
-      metadata.glyphCount !== undefined
-        ? number.format(metadata.glyphCount)
-        : undefined,
     ],
     [
       m.media_font_coverage_label(),
@@ -368,10 +294,7 @@ function FontDetails({
         </>
       ),
     ],
-    [
-      m.media_font_format_label(),
-      `${metadata.format.toUpperCase()} · ${outlines} · ${formatFileSize(metadata.fileSize, locale)}`,
-    ],
+    [m.media_font_format_label(), metadata.format.toUpperCase()],
   ];
 
   return (
