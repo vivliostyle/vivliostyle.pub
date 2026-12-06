@@ -8,14 +8,20 @@ import {
 import { readFontFile } from '../../../libs/fonts/file/font-metadata';
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
+import { rememberFontMetadata } from '../../../libs/fonts/font-asset';
 import { generateId } from '../../../libs/generate-id';
 import { availableAssetPath, categorizeAsset } from '../../../libs/media';
 import { $sandbox } from '../../../stores/accessors';
-import { rememberFontMetadata } from './font-asset';
 
 export type UploadProblem =
   | { filename: string; reason: FontFileError['reason'] }
   | { filename: string; reason: 'unsupported' | 'unreadable' };
+
+export interface UploadResult {
+  /** Project paths of the files saved. */
+  saved: string[];
+  problems: UploadProblem[];
+}
 
 /**
  * Saves images and fonts, and reports the files it did not save. A font is
@@ -23,7 +29,7 @@ export type UploadProblem =
  */
 export async function uploadMediaFiles(
   files: readonly File[],
-): Promise<UploadProblem[]> {
+): Promise<UploadResult> {
   const $$sandbox = $sandbox.valueOrThrow();
   // Chosen right before the file is saved, with no await in between, so two
   // uploads at once never take the same path
@@ -38,17 +44,16 @@ export async function uploadMediaFiles(
       (candidate) => taken.has(candidate.toLowerCase()),
     );
   };
+  const saved: string[] = [];
   const problems: UploadProblem[] = [];
   for (const file of files) {
     if (file.type.startsWith('image/')) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const ext = extname(file.name).slice(1).toLowerCase() || 'bin';
-        $$sandbox.saveMediaAsset(
-          freePath(join('assets', `${generateId()}.${ext}`)),
-          bytes,
-          file.type,
-        );
+        const path = freePath(join('assets', `${generateId()}.${ext}`));
+        $$sandbox.saveMediaAsset(path, bytes, file.type);
+        saved.push(path);
       } catch (error) {
         console.error(error);
         problems.push({ filename: file.name, reason: 'unreadable' });
@@ -71,11 +76,9 @@ export async function uploadMediaFiles(
         postScriptName: resolveName(metadata.names, NAME_ID.postScriptName),
         format: metadata.format,
       });
-      const saved = $$sandbox.saveMediaAsset(
-        freePath(join(FONT_ASSET_DIRECTORY, filename)),
-        bytes,
-      );
-      rememberFontMetadata(saved, metadata);
+      const path = freePath(join(FONT_ASSET_DIRECTORY, filename));
+      rememberFontMetadata($$sandbox.saveMediaAsset(path, bytes), metadata);
+      saved.push(path);
     } catch (error) {
       if (!(error instanceof FontFileError)) {
         console.error(error);
@@ -86,5 +89,5 @@ export async function uploadMediaFiles(
       });
     }
   }
-  return problems;
+  return { saved, problems };
 }

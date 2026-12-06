@@ -1,10 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { basename } from 'pathe';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Code, Trash2 } from '@v/ui/icon';
+import { Code, Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
@@ -16,68 +15,31 @@ import {
   type ProjectFont,
   type ProjectFontFace,
   type ProjectFontRemoval,
-  type ProjectFontSource,
   type ProjectFontStylesheet,
-  readProjectFonts,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
 import {
   FONT_STYLESHEET_PATH,
   findCustomStylesheet,
 } from '../../../libs/user-stylesheets/config';
-import { $project, $sandbox, $theme } from '../../../stores/accessors';
+import { $project, $theme } from '../../../stores/accessors';
 import { removeProjectFonts } from '../../../stores/actions/fonts';
 import {
   type FontProviderId,
   fontProviders,
 } from '../../../stores/font-providers';
 import { projectFontStyles } from '../../../stores/project-fonts';
+import { AddFontDialog } from './add-font-dialog';
+import { requestAddFont } from './add-font-request';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
+import { faceLabel, hostOf, sourceLabel } from './labels';
+import { useProjectFonts } from './use-project-fonts';
 
 type Face = ProjectFontFace<FontProviderId>;
 type FontStyles = ReturnType<typeof useSnapshot<typeof projectFontStyles>>;
 
 const isInFontStylesheet = (face: Face) =>
   face.rule.path === FONT_STYLESHEET_PATH && isRemovableFace(face);
-
-function sourceLabel(source: ProjectFontSource<FontProviderId>) {
-  switch (source.kind) {
-    case 'provider':
-      return (
-        fontProviders.find((it) => it.id === source.providerId)?.name ??
-        source.providerId
-      );
-    case 'asset':
-      return m.fonts_source_asset({ filename: basename(source.path) });
-    case 'local':
-      return m.fonts_source_local({ name: source.name });
-    case 'external':
-      return m.fonts_source_external({ host: hostOf(source.url) });
-  }
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url.startsWith('//') ? `https:${url}` : url).host || url;
-  } catch {
-    return url;
-  }
-}
-
-function faceLabel(descriptors: Readonly<Record<string, string>>) {
-  const weight = descriptors['font-weight']?.trim().replace(/\s+/, '–');
-  const style = descriptors['font-style']?.trim().split(/\s+/)[0];
-  const stretch = descriptors['font-stretch']?.trim().replace(/\s+/, '–');
-  return [
-    m.fonts_face_weight({ weight: weight || '400' }),
-    style === 'italic'
-      ? m.fonts_face_style_italic()
-      : style === 'oblique'
-        ? m.fonts_face_style_oblique()
-        : m.fonts_face_style_normal(),
-    ...(stretch ? [m.fonts_face_stretch({ stretch })] : []),
-  ].join(' · ');
-}
 
 function faceProblems(face: Face, styles: FontStyles): string[] {
   const { rule, source } = face;
@@ -148,17 +110,9 @@ async function remove(
 }
 
 export function FontList() {
-  const themeSnap = useSnapshot($theme).valueOrThrow();
-  const sandboxSnap = useSnapshot($sandbox).valueOrThrow();
+  const { stylesheets } = useSnapshot($theme).valueOrThrow();
   const styles = useSnapshot(projectFontStyles);
-  const entryContext = sandboxSnap.vivliostyleConfig.entryContext || '';
-  const { stylesheets } = themeSnap;
-
-  const { fonts, stylesheets: imported } = useMemo(
-    () =>
-      readProjectFonts(stylesheets, { providers: fontProviders, entryContext }),
-    [stylesheets, entryContext],
-  );
+  const { fonts, stylesheets: imported } = useProjectFonts();
   // Those of a provider read in full are shown by their families
   const otherStylesheets = imported.filter(
     (it) => !it.provider || !it.effective,
@@ -171,6 +125,16 @@ export function FontList() {
     // auto column would widen to the samples, which do not wrap, and the pane
     // with it
     <div className="grid grid-cols-1 gap-8">
+      <div className="grid grid-cols-1 justify-items-start gap-2">
+        <p className="text-sm text-muted-foreground">
+          {m.fonts_add_description()}
+        </p>
+        <Button type="button" onClick={() => requestAddFont()}>
+          <Plus />
+          {m.fonts_add_button()}
+        </Button>
+        <AddFontDialog />
+      </div>
       {fonts.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-8">
           {m.fonts_empty_state()}
@@ -376,6 +340,8 @@ function FaceRow({
               <Trash2 />
               {m.fonts_delete_face_button()}
             </Button>
+          ) : face.rule.kind === 'import' && face.source.kind === 'external' ? (
+            <span>{m.fonts_face_of_stylesheet()}</span>
           ) : (
             <DefinedElsewhere path={face.rule.path} />
           )}

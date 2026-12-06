@@ -1,11 +1,11 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { extname, relative } from 'pathe';
 import type React from 'react';
-import { Suspense, use, useId, useState } from 'react';
+import { Suspense, use, useId, useMemo, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Lightbulb, Trash2, Type, Upload } from '@v/ui/icon';
+import { Lightbulb, Plus, Trash2, Type, Upload } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
@@ -16,11 +16,19 @@ import type {
 } from '../../../libs/fonts/file/metadata';
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
+import {
+  loadFontAsset,
+  useDocumentFontFace,
+} from '../../../libs/fonts/font-asset';
 import { pickFontSamples } from '../../../libs/fonts/samples';
 import type { MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 import { $project, $sandbox } from '../../../stores/accessors';
-import { loadFontAsset, useDocumentFontFace } from './font-asset';
+import { requestAddFont } from '../fonts/add-font-request';
+import {
+  usedFontAssetPaths,
+  useProjectFonts,
+} from '../fonts/use-project-fonts';
 import type { UploadProblem } from './upload-media';
 
 const SCRIPT_GROUP_LABELS: Record<ScriptGroupId, () => string> = {
@@ -89,6 +97,14 @@ export function FontSection({
 }) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const { projectId } = useSnapshot($project).valueOrThrow();
+  const navigate = useNavigate();
+  const projectFonts = useProjectFonts().fonts;
+  const used = useMemo(() => usedFontAssetPaths(projectFonts), [projectFonts]);
+  const unused = fonts.filter(({ asset }) => !used.has(asset.path));
+  const addToProject = (paths: string[]) => {
+    requestAddFont({ tab: 'files', paths });
+    void navigate({ to: '/projects/$projectId/fonts', params: { projectId } });
+  };
 
   return (
     <div className="grid gap-4">
@@ -114,6 +130,21 @@ export function FontSection({
               {m.media_fonts_pane_link()}
             </Link>
           </Button>
+          {unused.length > 0 && (
+            <div className="grid gap-2 justify-items-start">
+              <p>{m.media_fonts_unused_notice({ count: unused.length })}</p>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  addToProject(unused.map(({ asset }) => asset.path))
+                }
+              >
+                <Plus aria-hidden />
+                {m.media_fonts_add_to_project_button()}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       {fonts.length === 0 ? (
@@ -128,6 +159,8 @@ export function FontSection({
                 <FontCard
                   asset={asset}
                   file={file}
+                  added={used.has(asset.path)}
+                  onAdd={() => addToProject([asset.path])}
                   selected={selectedPath === asset.path}
                   onToggle={() =>
                     setSelectedPath((path) =>
@@ -157,11 +190,16 @@ function FontCardSkeleton({ asset }: { asset: MediaAsset }) {
 function FontCard({
   asset,
   file,
+  added,
+  onAdd,
   selected,
   onToggle,
 }: {
   asset: MediaAsset;
   file: SandboxFile;
+  /** Some face of the project uses the file. */
+  added: boolean;
+  onAdd: () => void;
   selected: boolean;
   onToggle: () => void;
 }) {
@@ -213,6 +251,11 @@ function FontCard({
               {style}
             </span>
           )}
+          {!added && (
+            <span className="ms-auto shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">
+              {m.media_font_not_added()}
+            </span>
+          )}
         </span>
         {face ? (
           samples.map((sample) => (
@@ -255,7 +298,13 @@ function FontCard({
               })}
             </p>
           )}
-          <div>
+          <div className="flex flex-wrap gap-2">
+            {!added && !error && (
+              <Button type="button" size="sm" onClick={onAdd}>
+                <Plus />
+                {m.media_font_add_to_project_button()}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
