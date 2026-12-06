@@ -1,5 +1,5 @@
 import type { BuildTask } from '@vivliostyle/cli/schema';
-import { basename, extname, join } from 'pathe';
+import { basename, extname } from 'pathe';
 import { type INTERNAL_Op, proxy, ref, subscribe } from 'valtio';
 import { deepClone, subscribeKey } from 'valtio/utils';
 
@@ -235,16 +235,19 @@ export class Sandbox {
     return assets;
   }
 
-  async saveMediaAsset(file: File): Promise<string> {
-    const entryContext = this.vivliostyleConfig.entryContext || '';
-    const ext = extname(file.name).replace(/^\./, '').toLowerCase() || 'bin';
-    const id = generateId();
-    const savePath = join(entryContext, 'assets', `${id}.${ext}`);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const mimeType =
-      file.type || getMimeTypeByExtension(ext) || 'application/octet-stream';
-    this.files[savePath] = ref(new SandboxFile(mimeType, bytes));
-    return savePath;
+  saveMediaAsset(
+    path: string,
+    bytes: Uint8Array,
+    mimeType?: string,
+  ): SandboxFile {
+    const file = new SandboxFile(
+      mimeType ||
+        getMimeTypeByExtension(extname(path).slice(1)) ||
+        'application/octet-stream',
+      bytes,
+    );
+    this.files[path] = ref(file);
+    return file;
   }
 
   async loadFromFileSystem() {

@@ -502,6 +502,11 @@ export default defineConfig(({ mode, command }) => {
       format: 'es',
       plugins: () => [serveCli()],
     },
+    optimizeDeps: {
+      // Imported only once a WOFF2 is read; discovering it then would reload
+      // the page in the middle of saving the upload
+      include: ['brotli/decompress'],
+    },
     plugins: [
       paraglideVitePlugin({
         project: path.join(dirname, 'project.inlang'),

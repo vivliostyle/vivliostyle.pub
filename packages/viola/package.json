@@ -62,6 +62,7 @@
     "@vivliostyle/theme-base": "catalog:",
     "@vivliostyle/vfm": "catalog:",
     "base-x": "catalog:",
+    "brotli": "catalog:",
     "bunshi": "catalog:",
     "comlink": "catalog:",
     "dompurify": "catalog:",

@@ -210,6 +210,9 @@ catalogs:
     base-x:
       specifier: 5.0.1
       version: 5.0.1
+    brotli:
+      specifier: 2.2.0
+      version: 2.2.0
     browserify-zlib:
       specifier: 0.2.0
       version: 0.2.0
@@ -1102,6 +1105,9 @@ importers:
       base-x:
         specifier: 'catalog:'
         version: 5.0.1
+      brotli:
+        specifier: 'catalog:'
+        version: 2.2.0
       bunshi:
         specifier: 'catalog:'
         version: 2.2.0(react@19.2.6)
@@ -4409,6 +4415,9 @@ packages:
   braces@3.0.3:
     resolution: {integrity: sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==}
     engines: {node: '>=8'}
+
+  brotli@2.2.0:
+    resolution: {integrity: sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==}
 
   browserify-zlib@0.2.0:
     resolution: {integrity: sha512-Z942RysHXmJrhqk88FmKBVq/v5tqmSkDz7p54G/MGyjMnCFFnC79XWNbg+Vta8W6Wb2qtSZTSxIGkJrRpCFEiA==}
@@ -11648,6 +11657,8 @@ snapshots:
   braces@3.0.3:
     dependencies:
       fill-range: 7.1.1
+
+  brotli@2.2.0: {}
 
   browserify-zlib@0.2.0:
     dependencies:

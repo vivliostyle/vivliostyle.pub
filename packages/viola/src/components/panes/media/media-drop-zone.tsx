@@ -2,16 +2,17 @@ import type React from 'react';
 import { useState } from 'react';
 
 import { cn } from '@v/ui/lib/utils';
-import { $sandbox } from '../../../stores/accessors';
 
-export interface ImageDropZoneProps {
+export interface MediaDropZoneProps {
   label: string;
+  onFiles: (files: File[]) => void;
 }
 
-export function ImageDropZone({
+export function MediaDropZone({
   label,
+  onFiles,
   children,
-}: React.PropsWithChildren<ImageDropZoneProps>) {
+}: React.PropsWithChildren<MediaDropZoneProps>) {
   const [isDragOver, setIsDragOver] = useState(false);
 
   const hasFiles = (e: React.DragEvent) =>
@@ -33,21 +34,15 @@ export function ImageDropZone({
     setIsDragOver(false);
   };
 
-  const handleDrop = async (e: React.DragEvent) => {
+  const handleDrop = (e: React.DragEvent) => {
     if (!hasFiles(e)) {
       return;
     }
     e.preventDefault();
     setIsDragOver(false);
-    const droppedImages = Array.from(e.dataTransfer.files).filter((f) =>
-      f.type.startsWith('image/'),
-    );
-    if (droppedImages.length === 0) {
-      return;
-    }
-    const $$sandbox = $sandbox.valueOrThrow();
-    for (const file of droppedImages) {
-      await $$sandbox.saveMediaAsset(file);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length > 0) {
+      onFiles(files);
     }
   };
 
@@ -58,7 +53,7 @@ export function ImageDropZone({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        'size-full transition-shadow',
+        'size-full min-h-0 transition-shadow',
         isDragOver && 'ring-2 ring-inset ring-primary bg-primary/5',
       )}
     >

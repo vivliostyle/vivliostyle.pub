@@ -1,6 +1,6 @@
 import { join, relative } from 'pathe';
 import type React from 'react';
-import { use, useMemo } from 'react';
+import { use, useMemo, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import {
@@ -8,12 +8,18 @@ import {
   serializeCustomDragPayload,
 } from '@v/tiptap-extensions';
 import { Button } from '@v/ui/button';
-import { Upload } from '@v/ui/icon';
+import { Upload, X } from '@v/ui/icon';
 import { m } from '../../generated/paraglide/messages';
 import { getMediaAccept, type MediaAsset } from '../../libs/media';
 import { openFilePicker } from '../../libs/open-file-picker';
 import { $project, $sandbox } from '../../stores/accessors';
-import { ImageDropZone } from './media/image-drop-zone';
+import {
+  type FontAsset,
+  FontSection,
+  uploadProblemMessage,
+} from './media/font-section';
+import { MediaDropZone } from './media/media-drop-zone';
+import { type UploadProblem, uploadMediaFiles } from './media/upload-media';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
 
 type MediaPaneProperty = object;
@@ -26,18 +32,56 @@ declare global {
 
 export const Pane = createPane<MediaPaneProperty>({
   title: () => m.media_pane_title(),
-  content: (props) => (
-    <ImageDropZone label={m.media_drop_zone_label()}>
-      <ScrollOverflow>
-        <PaneContainer>
-          <Content {...props} />
-        </PaneContainer>
-      </ScrollOverflow>
-    </ImageDropZone>
-  ),
+  content: (props) => <MediaPane {...props} />,
 });
 
-function Content(_: MediaPaneProperty) {
+function MediaPane(props: MediaPaneProperty) {
+  const [problems, setProblems] = useState<UploadProblem[]>([]);
+
+  const upload = async (files: File[]) => {
+    setProblems([]);
+    // Appended, so an upload that finishes first keeps its problems in view
+    // when another is still running
+    const found = await uploadMediaFiles(files);
+    setProblems((problems) => [...problems, ...found]);
+  };
+
+  return (
+    <MediaDropZone label={m.media_drop_zone_label()} onFiles={upload}>
+      <ScrollOverflow>
+        <PaneContainer>
+          {problems.length > 0 && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2 rounded-md border border-destructive/50 p-3 text-sm text-destructive"
+            >
+              <ul className="grid flex-1 gap-1">
+                {problems.map((problem, i) => (
+                  <li key={i}>{uploadProblemMessage(problem)}</li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-6"
+                aria-label={m.media_upload_errors_dismiss_aria()}
+                onClick={() => setProblems([])}
+              >
+                <X />
+              </Button>
+            </div>
+          )}
+          <Content {...props} upload={upload} />
+        </PaneContainer>
+      </ScrollOverflow>
+    </MediaDropZone>
+  );
+}
+
+function Content({
+  upload,
+}: MediaPaneProperty & { upload: (files: File[]) => Promise<void> }) {
   const projectSnap = useSnapshot($project).valueOrThrow();
   const sandbox = use(projectSnap.sandboxPromise);
   const files = useSnapshot(sandbox.files);
@@ -46,37 +90,47 @@ function Content(_: MediaPaneProperty) {
     () => sandbox.mediaAssets.filter((a) => a.category === 'image'),
     [files],
   );
+  const fonts = useMemo(
+    (): FontAsset[] =>
+      sandbox.mediaAssets
+        .filter((asset) => asset.category === 'font')
+        .map((asset) => ({ asset, file: files[asset.path] })),
+    [files],
+  );
 
-  const handleUpload = async () => {
-    const $$sandbox = $sandbox.valueOrThrow();
-    const files = await openFilePicker({
-      accept: getMediaAccept('image'),
-    });
-    for (const file of files) {
-      await $$sandbox.saveMediaAsset(file);
-    }
+  const handleUploadImage = async () => {
+    await upload(await openFilePicker({ accept: getMediaAccept('image') }));
+  };
+
+  const handleUploadFont = async () => {
+    await upload(
+      await openFilePicker({ accept: getMediaAccept('font'), multiple: true }),
+    );
   };
 
   return (
-    <div className="grid gap-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-l font-bold">{m.media_images_section_title()}</h3>
-        <Button type="button" onClick={handleUpload}>
-          <Upload />
-          {m.media_upload_image_button()}
-        </Button>
+    <div className="grid gap-8">
+      <div className="grid gap-4">
+        <div className="flex justify-between items-center">
+          <h3 className="text-l font-bold">{m.media_images_section_title()}</h3>
+          <Button type="button" onClick={handleUploadImage}>
+            <Upload />
+            {m.media_upload_image_button()}
+          </Button>
+        </div>
+        {images.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">
+            {m.media_empty_state()}
+          </p>
+        ) : (
+          <ul className="grid grid-cols-3 gap-3">
+            {images.map((asset) => (
+              <MediaCard key={asset.path} asset={asset} />
+            ))}
+          </ul>
+        )}
       </div>
-      {images.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-8">
-          {m.media_empty_state()}
-        </p>
-      ) : (
-        <ul className="grid grid-cols-3 gap-3">
-          {images.map((asset) => (
-            <MediaCard key={asset.path} asset={asset} />
-          ))}
-        </ul>
-      )}
+      <FontSection fonts={fonts} onUpload={handleUploadFont} />
     </div>
   );
 }

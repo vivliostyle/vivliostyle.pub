@@ -55,3 +55,16 @@ export function getMediaAccept(category: MediaCategory): string {
 export function getMimeTypeByExtension(ext: string): string | undefined {
   return MIME_BY_EXT[ext.toLowerCase()];
 }
+
+/** The path itself, or the first one free with `-2`, `-3`… before the extension. */
+export function availableAssetPath(
+  path: string,
+  exists: (path: string) => boolean,
+) {
+  const extension = extname(path);
+  const stem = path.slice(0, path.length - extension.length);
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? path : `${stem}-${n}${extension}`;
+    if (!exists(candidate)) return candidate;
+  }
+}
