@@ -44,6 +44,13 @@ export function resolveUserStylesheetPaths(
     : [...paths, DEFAULT_USER_STYLESHEET_PATH];
 }
 
+/** The stylesheet written by hand, which the custom CSS pane edits. */
+export function findCustomStylesheet<T extends { readonly path: string }>(
+  stylesheets: readonly T[],
+): T | undefined {
+  return stylesheets.find((it) => it.path !== FONT_STYLESHEET_PATH);
+}
+
 /**
  * Adds `path` to the config's `theme` ahead of the project stylesheets, after
  * the theme packages, unless it is listed already.

@@ -90,6 +90,7 @@
   "fonts_delete_error": "The fonts could not be deleted, as the font stylesheet has changed. Try again.",
   "fonts_delete_face_button": "Delete",
   "fonts_delete_face_confirm": "Delete {face} of “{family}” from the project?",
+  "fonts_delete_failed": "The fonts could not be deleted.",
   "fonts_delete_family_button": "Delete",
   "fonts_delete_family_confirm": "Delete “{family}” from the project?",
   "fonts_delete_files_kept": "The font files stay in Media.",

@@ -90,6 +90,7 @@
   "fonts_delete_error": "フォントのスタイルシートが変わったため、削除できませんでした。もう一度お試しください。",
   "fonts_delete_face_button": "削除",
   "fonts_delete_face_confirm": "「{family}」の{face}をプロジェクトから削除しますか？",
+  "fonts_delete_failed": "フォントを削除できませんでした。",
   "fonts_delete_family_button": "削除",
   "fonts_delete_family_confirm": "「{family}」をプロジェクトから削除しますか？",
   "fonts_delete_files_kept": "フォントのファイルはメディアに残ります。",

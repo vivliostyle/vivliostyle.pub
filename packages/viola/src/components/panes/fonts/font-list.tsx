@@ -21,7 +21,10 @@ import {
   readProjectFonts,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
-import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
+import {
+  FONT_STYLESHEET_PATH,
+  findCustomStylesheet,
+} from '../../../libs/user-stylesheets/config';
 import { $project, $sandbox, $theme } from '../../../stores/accessors';
 import { removeProjectFonts } from '../../../stores/actions/fonts';
 import {
@@ -135,10 +138,12 @@ async function remove(
   try {
     await removeProjectFonts(removal, readFrom);
   } catch (error) {
-    if (!(error instanceof FontCssEditError)) {
-      throw error;
-    }
-    window.alert(m.fonts_delete_error());
+    console.error(error);
+    window.alert(
+      error instanceof FontCssEditError && error.code === 'not-found'
+        ? m.fonts_delete_error()
+        : m.fonts_delete_failed(),
+    );
   }
 }
 
@@ -441,10 +446,21 @@ function StylesheetRow({
 /**
  * Rules of the stylesheets written by hand are edited there: the custom CSS
  * pane keeps its own copy of the CSS while open, which an edit from here
- * would be overwritten by.
+ * would be overwritten by. It edits only one of them, so the others link
+ * nowhere.
  */
 function DefinedElsewhere({ path }: { path: string }) {
   const { projectId } = useSnapshot($project).valueOrThrow();
+  const { stylesheets } = useSnapshot($theme).valueOrThrow();
+  const content = (
+    <>
+      <Code className="size-3" aria-hidden />
+      {m.fonts_defined_in_custom_css({ path })}
+    </>
+  );
+  if (findCustomStylesheet(stylesheets)?.path !== path) {
+    return <span className="inline-flex items-center gap-1">{content}</span>;
+  }
   return (
     <Link
       to="/projects/$projectId/custom-css"
@@ -452,8 +468,7 @@ function DefinedElsewhere({ path }: { path: string }) {
       search={{ mode: 'css' }}
       className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
     >
-      <Code className="size-3" aria-hidden />
-      {m.fonts_defined_in_custom_css({ path })}
+      {content}
     </Link>
   );
 }
