@@ -158,7 +158,7 @@
   "media_fonts_section_title": "Fonts",
   "media_images_section_title": "Images",
   "media_pane_title": "Media",
-  "media_upload_error_unsupported": "“{filename}” is neither an image nor a font.",
+  "media_upload_error_unsupported": "“{filename}” is not a supported type of file.",
   "media_upload_errors_dismiss_aria": "Dismiss",
   "media_upload_font_button": "Upload fonts",
   "media_upload_image_button": "Upload image",
