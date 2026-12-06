@@ -96,12 +96,15 @@ function useFontFamilyPicker(
   const entryContext =
     useSnapshot($project).valueOrThrow().sandbox?.vivliostyleConfig
       .entryContext ?? '';
-  const { unresolved, failures } = useSnapshot(projectFontStyles);
+  const { unresolved, failures, fetched } = useSnapshot(projectFontStyles);
   const projectFonts = useMemo(
     () =>
-      readProjectFonts(stylesheets, { providers: fontProviders, entryContext })
-        .fonts,
-    [stylesheets, entryContext],
+      readProjectFonts(stylesheets, {
+        providers: fontProviders,
+        entryContext,
+        fetchedStylesheets: new Map(Object.entries(fetched)),
+      }).fonts,
+    [stylesheets, entryContext, fetched],
   );
   // The package's own files are never project files, whatever the context
   const themeFonts = useMemo(
