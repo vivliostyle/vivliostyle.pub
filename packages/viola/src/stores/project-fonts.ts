@@ -32,7 +32,7 @@ function appFontFamilies() {
   );
 }
 
-const loadStylesheet = createStylesheetLoader({
+export const loadFontStylesheet = createStylesheetLoader({
   fetchText: async (url) => {
     const response = await fetch(url, { credentials: 'omit' });
     if (!response.ok) {
@@ -136,7 +136,7 @@ function attachProjectFonts(project: Project): () => void {
     };
     const composed = await composeHostFontRules(
       extracted.parts,
-      loadStylesheet,
+      loadFontStylesheet,
       { reservedFamilies },
     );
     if (disposed || run !== seq) {

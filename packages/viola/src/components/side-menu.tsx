@@ -66,6 +66,7 @@ import {
 import VivliostyleLogo from '../assets/vivliostyle-logo.svg';
 import { m } from '../generated/paraglide/messages';
 import { getLocale, locales, setLocale } from '../generated/paraglide/runtime';
+import type { ExternalStylesheetFonts } from '../libs/fonts/external-stylesheets';
 import {
   $content,
   $extensions,
@@ -88,11 +89,13 @@ import {
 import { deleteLocalProject } from '../stores/actions/local-project';
 import { printPdf } from '../stores/actions/print-pdf';
 import { openProjectsModal } from '../stores/actions/ui';
+import type { FontProviderId } from '../stores/font-providers';
 import type {
   ContentId,
   HierarchicalReadingOrder,
 } from '../stores/proxies/content';
 import { resolvePanePresentation } from '../stores/proxies/extension';
+import { EpubExternalFontsDialog } from './epub-external-fonts-dialog';
 
 const DraggingContentContext = createContext<ContentId | null>(null);
 
@@ -108,57 +111,73 @@ function AddNewFileButton({ children }: React.PropsWithChildren) {
 
 function ApplicationDropdownMenu({ children }: React.PropsWithChildren) {
   const project = useSnapshot($project).value();
+  const [epubNotice, setEpubNotice] = useState({
+    open: false,
+    stylesheets: [] as ExternalStylesheetFonts<FontProviderId>[],
+  });
+  const onExportEpub = async () => {
+    const { externalStylesheets } = await exportEpub();
+    if (externalStylesheets.length > 0) {
+      setEpubNotice({ open: true, stylesheets: externalStylesheets });
+    }
+  };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start">
-        <DropdownMenuItem onClick={openProjectsModal}>
-          <FolderOpen />
-          <span>{m.side_menu_open_project()}</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/new-project">
-            <FilePlus />
-            <span>{m.side_menu_new_project()}</span>
-          </Link>
-        </DropdownMenuItem>
-        {project && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link
-                to="/projects/$projectId/preview"
-                params={{ projectId: project.projectId }}
-              >
-                <Printer />
-                <span>{m.side_menu_open_print_preview()}</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem inset onClick={printPdf}>
-              <span>{m.side_menu_print_pdf()}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem inset onClick={exportEpub}>
-              <span>{m.side_menu_export_epub()}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem inset onClick={exportWebPub}>
-              <span>{m.side_menu_export_web_pub()}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem inset onClick={exportProjectZip}>
-              <span>{m.side_menu_export_vivliostyle_project()}</span>
-            </DropdownMenuItem>
-          </>
-        )}
-        <LanguageMenuSection />
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel
-          inset
-          className={cn('text-xs text-muted-foreground my-1')}
-        >
-          <p>{m.app_name()}</p>
-        </DropdownMenuLabel>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+        <DropdownMenuContent side="right" align="start">
+          <DropdownMenuItem onClick={openProjectsModal}>
+            <FolderOpen />
+            <span>{m.side_menu_open_project()}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/new-project">
+              <FilePlus />
+              <span>{m.side_menu_new_project()}</span>
+            </Link>
+          </DropdownMenuItem>
+          {project && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link
+                  to="/projects/$projectId/preview"
+                  params={{ projectId: project.projectId }}
+                >
+                  <Printer />
+                  <span>{m.side_menu_open_print_preview()}</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem inset onClick={printPdf}>
+                <span>{m.side_menu_print_pdf()}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem inset onClick={onExportEpub}>
+                <span>{m.side_menu_export_epub()}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem inset onClick={exportWebPub}>
+                <span>{m.side_menu_export_web_pub()}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem inset onClick={exportProjectZip}>
+                <span>{m.side_menu_export_vivliostyle_project()}</span>
+              </DropdownMenuItem>
+            </>
+          )}
+          <LanguageMenuSection />
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel
+            inset
+            className={cn('text-xs text-muted-foreground my-1')}
+          >
+            <p>{m.app_name()}</p>
+          </DropdownMenuLabel>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <EpubExternalFontsDialog
+        {...epubNotice}
+        onOpenChange={(open) => setEpubNotice((it) => ({ ...it, open }))}
+      />
+    </>
   );
 }
 
