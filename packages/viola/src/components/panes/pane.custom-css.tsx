@@ -126,7 +126,7 @@ function useFontFamilyPicker(
   );
   const navigate = useNavigate();
   const openFontsPane = useCallback(() => {
-    void navigate({ href: `/projects/${projectId}/fonts` });
+    void navigate({ to: '/projects/$projectId/fonts', params: { projectId } });
   }, [navigate, projectId]);
   return useMemo(() => ({ groups, openFontsPane }), [groups, openFontsPane]);
 }
