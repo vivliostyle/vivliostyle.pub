@@ -40,6 +40,22 @@ export function parseStylesheetUrl(input: string): ParsedStylesheetUrl {
     : { ok: true, url: url.href };
 }
 
+/**
+ * Whether an `@import` of the project names the stylesheet at `url`, a URL
+ * `parseStylesheetUrl` gave, however the project spells it.
+ */
+export function importsStylesheetUrl(written: string, url: string): boolean {
+  const text = written.trim();
+  if (!/^(?:https:|\/\/)/i.test(text)) {
+    return false;
+  }
+  try {
+    return new URL(text, 'https://base.invalid/').href === url;
+  } catch {
+    return false;
+  }
+}
+
 export const MAX_STYLESHEET_BYTES = 4 * 1024 * 1024;
 
 export class StylesheetTooLargeError extends Error {

@@ -11,6 +11,7 @@ import { addStylesheetImport } from '../../../libs/fonts/font-css';
 import { readProjectFonts } from '../../../libs/fonts/project-fonts';
 import { matchFontProvider } from '../../../libs/fonts/provider';
 import {
+  importsStylesheetUrl,
   parseStylesheetUrl,
   StylesheetTooLargeError,
   type StylesheetUrlProblem,
@@ -131,7 +132,10 @@ export function AddFontUrlTab({ onAdded }: AddFontTabProps) {
   }, [url, css, entryContext]);
 
   const added =
-    !!url && project.stylesheets.some((it) => it.effective && it.url === url);
+    !!url &&
+    project.stylesheets.some(
+      (it) => it.effective && importsStylesheetUrl(it.url, url),
+    );
   const loading =
     !provider && !!url && (!fetched || fetched.state === 'loading');
   const canAdd = !!url && !added && !loading && !busy;

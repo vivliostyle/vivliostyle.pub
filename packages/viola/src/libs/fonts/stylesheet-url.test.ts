@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  importsStylesheetUrl,
   parseStylesheetUrl,
   readBoundedText,
   StylesheetTooLargeError,
@@ -36,6 +37,32 @@ describe('parseStylesheetUrl', () => {
 
 const response = (body: string | Uint8Array, headers?: HeadersInit) =>
   new Response(body as BodyInit, { headers });
+
+describe('importsStylesheetUrl', () => {
+  const url = 'https://fonts.example.test/a.css';
+
+  it('matches the URL however the project spells it', () => {
+    expect(importsStylesheetUrl(url, url)).toBe(true);
+    expect(importsStylesheetUrl('//fonts.example.test/a.css', url)).toBe(true);
+    expect(importsStylesheetUrl('HTTPS://Fonts.Example.Test/a.css', url)).toBe(
+      true,
+    );
+  });
+
+  it("does not take a file of the project's for it", () => {
+    expect(importsStylesheetUrl('a.css', url)).toBe(false);
+    expect(importsStylesheetUrl('/a.css', url)).toBe(false);
+  });
+
+  it('tells another stylesheet apart', () => {
+    expect(importsStylesheetUrl('https://fonts.example.test/b.css', url)).toBe(
+      false,
+    );
+    expect(importsStylesheetUrl('http://fonts.example.test/a.css', url)).toBe(
+      false,
+    );
+  });
+});
 
 describe('readBoundedText', () => {
   it('reads the text of a response', async () => {
