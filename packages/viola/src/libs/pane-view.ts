@@ -2,12 +2,12 @@ import { deepEqual } from '@tanstack/react-router';
 import * as v from 'valibot';
 
 /** What a pane shows, kept in the URL query under the same keys. */
-export interface PaneSearch<S extends Record<string, unknown>> {
+export interface PaneViewDefinition<S extends Record<string, unknown>> {
   schema: v.GenericSchema<Partial<S>, S>;
   defaults: S;
 }
 
-export type PaneSearchState<P> = P extends PaneSearch<infer S> ? S : never;
+export type PaneViewOf<D> = D extends PaneViewDefinition<infer S> ? S : never;
 
 /**
  * Declares the fields of a pane's view, each with the values it takes and
@@ -15,13 +15,13 @@ export type PaneSearchState<P> = P extends PaneSearch<infer S> ? S : never;
  * falls back to the default rather than failing the route, as a link may
  * carry anything.
  */
-export function definePaneSearch<
+export function definePaneView<
   F extends Record<string, v.GenericSchema<unknown>>,
 >(
   fields: {
     [K in keyof F]: { schema: F[K]; default: v.InferOutput<F[K]> };
   },
-): PaneSearch<{ [K in keyof F]: v.InferOutput<F[K]> }> {
+): PaneViewDefinition<{ [K in keyof F]: v.InferOutput<F[K]> }> {
   const entries: Record<string, v.GenericSchema> = {};
   const defaults: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(fields) as [
@@ -44,8 +44,8 @@ export function definePaneSearch<
  * Takes the pane's own fields out of a route's search, which also holds
  * those of its parent routes and any other key the URL has.
  */
-export function pickPaneSearch<S extends Record<string, unknown>>(
-  { defaults }: PaneSearch<S>,
+export function pickPaneView<S extends Record<string, unknown>>(
+  { defaults }: PaneViewDefinition<S>,
   search: Record<string, unknown>,
 ): S {
   return Object.fromEntries(
@@ -61,7 +61,7 @@ export function pickPaneSearch<S extends Record<string, unknown>>(
  * as a pasted link, and its view is taken in. One that holds only defaults
  * asks for nothing, as a menu's link does, and gets the pane's view back.
  */
-export function syncPaneSearch<S extends Record<string, unknown>>({
+export function syncPaneView<S extends Record<string, unknown>>({
   url,
   state,
   written,

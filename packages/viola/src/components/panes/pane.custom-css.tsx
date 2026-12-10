@@ -3,7 +3,7 @@ import { lazy, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { m } from '../../generated/paraglide/messages';
-import { usePaneSearchState } from '../../hooks/use-pane-search';
+import { usePaneViewState } from '../../hooks/use-pane-view';
 import { collectFontFamilyCandidates } from '../../libs/fonts/font-family-candidates';
 import { readProjectFonts } from '../../libs/fonts/project-fonts';
 import { findCustomStylesheet } from '../../libs/user-stylesheets/config';
@@ -13,7 +13,7 @@ import { projectFontStyles } from '../../stores/project-fonts';
 import type { FontFamilyPicker } from '../theme-settings/font-family-field';
 import {
   type ThemeCssEditorView,
-  themeCssEditorSearch,
+  themeCssEditorViewDefinition,
 } from '../theme-settings/view';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
 
@@ -105,7 +105,7 @@ function Content({ initialView }: CustomCssPaneProperty) {
 
 function ProjectCustomCssContent({
   projectId,
-  initialView = themeCssEditorSearch.defaults,
+  initialView = themeCssEditorViewDefinition.defaults,
 }: {
   projectId: string;
   initialView?: ThemeCssEditorView;
@@ -116,9 +116,9 @@ function ProjectCustomCssContent({
   const installedTheme = themeSnap.installPromise
     ? use(themeSnap.installPromise)
     : undefined;
-  const [view, setView, viewRevision] = usePaneSearchState({
+  const [view, setView, viewRevision] = usePaneViewState({
     from: '/(main)/_layout/projects/$projectId/custom-css',
-    search: themeCssEditorSearch,
+    definition: themeCssEditorViewDefinition,
     initialState: initialView,
   });
   const [stylesheet] = useState(() =>

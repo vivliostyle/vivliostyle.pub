@@ -8,10 +8,10 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
-  type PaneSearch,
-  pickPaneSearch,
-  syncPaneSearch,
-} from '../libs/pane-search';
+  type PaneViewDefinition,
+  pickPaneView,
+  syncPaneView,
+} from '../libs/pane-view';
 
 type RouteId = RouteIds<RegisteredRouter['routeTree']>;
 
@@ -25,14 +25,14 @@ const URL_UPDATE_DELAY = 300;
  * a URL that lacks the view gets it back, and one that holds another view,
  * as a pasted link does, hands it to `onExternalChange`.
  */
-export function usePaneSearch<S extends Record<string, unknown>>({
+export function usePaneViewInUrl<S extends Record<string, unknown>>({
   from,
-  search,
+  definition,
   state,
   onExternalChange,
 }: {
   from: RouteId;
-  search: PaneSearch<S>;
+  definition: PaneViewDefinition<S>;
   state: S;
   onExternalChange: (state: S) => void;
 }): void {
@@ -46,7 +46,7 @@ export function usePaneSearch<S extends Record<string, unknown>>({
     | undefined;
   const match = routeMatch && {
     ...routeMatch,
-    search: pickPaneSearch(search, routeMatch.search),
+    view: pickPaneView(definition, routeMatch.search),
   };
   const navigate = useNavigate();
   const router = useRouter();
@@ -61,7 +61,7 @@ export function usePaneSearch<S extends Record<string, unknown>>({
 
   // Keyed by value, so that a view rebuilt on every render, as one read from
   // a store is, does not restart the delay.
-  const urlKey = match ? JSON.stringify(match.search) : undefined;
+  const urlKey = match ? JSON.stringify(match.view) : undefined;
   const stateKey = JSON.stringify(state);
   useEffect(() => {
     const { match, state, onExternalChange } = latest.current;
@@ -69,23 +69,23 @@ export function usePaneSearch<S extends Record<string, unknown>>({
       return;
     }
     const seen = pending.current.findIndex((value) =>
-      deepEqual(value, match.search),
+      deepEqual(value, match.view),
     );
     if (seen !== -1) {
-      written.current = match.search;
+      written.current = match.view;
       pending.current = pending.current.slice(seen + 1);
     }
-    const action = syncPaneSearch({
-      url: match.search,
+    const action = syncPaneView({
+      url: match.view,
       state,
       written: written.current,
-      defaults: search.defaults,
+      defaults: definition.defaults,
     });
     if (action === 'none' || action === 'import') {
-      written.current = match.search;
+      written.current = match.view;
       if (action === 'import') {
         pending.current = [];
-        onExternalChange(match.search);
+        onExternalChange(match.view);
       }
       return;
     }
@@ -108,28 +108,28 @@ export function usePaneSearch<S extends Record<string, unknown>>({
       });
     }, URL_UPDATE_DELAY);
     return () => clearTimeout(timer);
-  }, [urlKey, stateKey, search, navigate, router]);
+  }, [urlKey, stateKey, definition, navigate, router]);
 }
 
 /**
- * {@link usePaneSearch} for a view the pane holds in its own state.
+ * {@link usePaneViewInUrl} for a view the pane holds in its own state.
  * `revision` changes each time the view is taken from the URL, for a pane
  * whose content reads the view only when it mounts to remount it by.
  */
-export function usePaneSearchState<S extends Record<string, unknown>>({
+export function usePaneViewState<S extends Record<string, unknown>>({
   from,
-  search,
+  definition,
   initialState,
 }: {
   from: RouteId;
-  search: PaneSearch<S>;
+  definition: PaneViewDefinition<S>;
   initialState: S | (() => S);
 }) {
   const [state, setState] = useState(initialState);
   const [revision, setRevision] = useState(0);
-  usePaneSearch({
+  usePaneViewInUrl({
     from,
-    search,
+    definition,
     state,
     onExternalChange: (next) => {
       setState(next);

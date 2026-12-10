@@ -1,13 +1,13 @@
 import * as v from 'valibot';
 
-import { definePaneSearch, type PaneSearchState } from '../../libs/pane-search';
+import { definePaneView, type PaneViewOf } from '../../libs/pane-view';
 import {
   DEFAULT_THEME_SCOPE,
   THEME_SCOPES,
 } from '../../libs/theme-variables/scopes';
 
 /** What the editor shows, apart from the CSS it edits. */
-export const themeCssEditorSearch = definePaneSearch({
+export const themeCssEditorViewDefinition = definePaneView({
   mode: { schema: v.picklist(['settings', 'css']), default: 'settings' },
   query: { schema: v.string(), default: '' },
   scope: {
@@ -20,7 +20,9 @@ export const themeCssEditorSearch = definePaneSearch({
   section: { schema: v.nullable(v.string()), default: null },
 });
 
-export type ThemeCssEditorView = PaneSearchState<typeof themeCssEditorSearch>;
+export type ThemeCssEditorView = PaneViewOf<
+  typeof themeCssEditorViewDefinition
+>;
 export type ThemeCssEditorMode = ThemeCssEditorView['mode'];
 
-export const defaultThemeCssEditorView = themeCssEditorSearch.defaults;
+export const defaultThemeCssEditorView = themeCssEditorViewDefinition.defaults;

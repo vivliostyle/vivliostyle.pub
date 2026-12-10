@@ -1,9 +1,9 @@
 import { redirect, stripSearchParams } from '@tanstack/react-router';
 
 import {
-  type PaneSearch,
-  pickPaneSearch,
-} from '../../../../../libs/pane-search';
+  type PaneViewDefinition,
+  pickPaneView,
+} from '../../../../../libs/pane-view';
 import { $projects, $ui } from '../../../../../stores/accessors';
 import { openProject } from '../../../../../stores/actions/open-project';
 import type { ProjectId } from '../../../../../stores/proxies/project';
@@ -18,26 +18,28 @@ export function paneRoute<
   S extends Record<string, unknown>,
   P extends { projectId: string } = { projectId: string },
 >({
-  search,
+  definition,
   pane,
   besideEditor,
   keepIfShown = true,
 }: {
-  search: PaneSearch<S>;
+  definition: PaneViewDefinition<S>;
   /** May throw a redirect, once the project is open. */
-  pane: (route: { params: P; search: S }) => PaneInit;
+  pane: (route: { params: P; view: S }) => PaneInit;
   besideEditor?: boolean;
   keepIfShown?: boolean | ((tab: PaneContent) => boolean);
 }) {
   const show = (params: P, validated: Record<string, unknown>) =>
-    $ui.showPane(pane({ params, search: pickPaneSearch(search, validated) }), {
+    $ui.showPane(pane({ params, view: pickPaneView(definition, validated) }), {
       besideEditor,
       keepIfShown,
     });
   return {
-    validateSearch: search.schema,
+    validateSearch: definition.schema,
     search: {
-      middlewares: [stripSearchParams<Partial<S>>(search.defaults as never)],
+      middlewares: [
+        stripSearchParams<Partial<S>>(definition.defaults as never),
+      ],
     },
     // Runs again on each change of the view in the URL, which must not wait
     // for the project that is already open.
