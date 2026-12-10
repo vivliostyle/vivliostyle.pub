@@ -17,6 +17,7 @@ import {
   fontFamilyOfMetadata,
 } from '../../../libs/fonts/face-from-metadata';
 import {
+  addedFamilyKey,
   type FamilyConflict,
   findFamilyConflict,
 } from '../../../libs/fonts/family-conflicts';
@@ -28,6 +29,7 @@ import {
   loadFontAsset,
   useDocumentFontFace,
 } from '../../../libs/fonts/font-asset';
+import { fontFamilyKey } from '../../../libs/fonts/font-family-value';
 import { pickFontSamples } from '../../../libs/fonts/samples';
 import { categorizeAsset, getMediaAccept } from '../../../libs/media';
 import { openFilePicker } from '../../../libs/open-file-picker';
@@ -111,7 +113,7 @@ function groupByFamily(files: readonly ReadyFile[]): FamilyGroup[] {
     const family =
       fontFamilyOfMetadata(file.metadata) ??
       basename(file.path, extname(file.path));
-    const key = family.toLowerCase();
+    const key = fontFamilyKey(family);
     const group = groups.get(key) ?? { family, files: [] };
     group.files.push(file);
     groups.set(key, group);
@@ -287,7 +289,8 @@ export function AddFontFilesTab({ initialPaths, onAdded }: AddFontTabProps) {
                   !!choice?.name &&
                   projectFonts.some(
                     (font) =>
-                      font.family.toLowerCase() === choice.name.toLowerCase(),
+                      fontFamilyKey(font.family) ===
+                      addedFamilyKey(choice.name),
                   )
                 }
               />

@@ -1,3 +1,4 @@
+import { fontFamilyKey } from './font-family-value';
 import type { ProjectFont, ProjectFontSource } from './project-fonts';
 
 export interface FamilyConflict<ProviderId extends string> {
@@ -25,9 +26,11 @@ function originOf(source: ProjectFontSource<string>): string {
   }
 }
 
-// CSS matches family names case-insensitively, after reading escapes and spaces
-const familyKey = (family: string) =>
-  family.trim().replace(/\s+/g, ' ').toLowerCase();
+/**
+ * The key of a family about to be written, which is written trimmed, to
+ * compare with `fontFamilyKey` of a family the stylesheets name.
+ */
+export const addedFamilyKey = (family: string) => fontFamilyKey(family.trim());
 
 /**
  * Whether adding faces of `family` from `source` would mix them with another
@@ -45,11 +48,11 @@ export function findFamilyConflict<ProviderId extends string>(
     themeFonts?: readonly ProjectFont<string>[];
   },
 ): FamilyConflict<ProviderId> | undefined {
-  const key = familyKey(family);
+  const key = addedFamilyKey(family);
   const origin = originOf(source);
   const sources = new Map<string, ProjectFontSource<ProviderId>>();
   for (const font of projectFonts) {
-    if (familyKey(font.family) !== key) {
+    if (fontFamilyKey(font.family) !== key) {
       continue;
     }
     for (const face of font.faces) {
@@ -59,7 +62,7 @@ export function findFamilyConflict<ProviderId extends string>(
       }
     }
   }
-  const theme = themeFonts.some((font) => familyKey(font.family) === key);
+  const theme = themeFonts.some((font) => fontFamilyKey(font.family) === key);
   if (sources.size === 0 && !theme) {
     return;
   }

@@ -58,11 +58,24 @@ describe('findFamilyConflict', () => {
     ).toBeUndefined();
   });
 
+  it('takes the name as it will be written, without spaces at its ends', () => {
+    expect(
+      findFamilyConflict('  shared ', asset, { projectFonts, themeFonts })
+        ?.family,
+    ).toBe('shared');
+  });
+
+  it('tells apart names that differ in the spaces inside them, as CSS does', () => {
+    expect(
+      findFamilyConflict('Kit  Serif', asset, { projectFonts, themeFonts }),
+    ).toBeUndefined();
+  });
+
   it("finds a provider's family, whatever its case", () => {
     expect(
-      findFamilyConflict('noto  sans jp', asset, { projectFonts, themeFonts }),
+      findFamilyConflict('noto sans jp', asset, { projectFonts, themeFonts }),
     ).toEqual({
-      family: 'noto  sans jp',
+      family: 'noto sans jp',
       sources: [{ kind: 'provider', providerId: 'example', url: providerUrl }],
       theme: false,
     });
