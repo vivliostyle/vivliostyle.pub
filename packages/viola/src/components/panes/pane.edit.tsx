@@ -4,12 +4,12 @@ import { useSnapshot } from 'valtio';
 import { Button } from '@v/ui/button';
 import { Code, Loader2, Type } from '@v/ui/icon';
 import { m } from '../../generated/paraglide/messages';
+import { usePaneViewInUrl } from '../../hooks/use-pane-view';
 import { $content, $ui } from '../../stores/accessors';
 import type { ContentId } from '../../stores/proxies/content';
 import type { PaneId } from '../../stores/proxies/ui';
+import { type EditorMode, editPaneViewDefinition } from './edit-view';
 import { createPane, ScrollOverflow } from './util';
-
-export type EditorMode = 'visual' | 'source';
 
 type EditPaneProperty = { contentId: ContentId; mode?: EditorMode };
 
@@ -53,6 +53,16 @@ function ModeToggle({
   id,
   mode = 'visual',
 }: EditPaneProperty & { id?: PaneId }) {
+  usePaneViewInUrl({
+    from: '/(main)/_layout/projects/$projectId/edit/$',
+    definition: editPaneViewDefinition,
+    state: { mode },
+    onExternalChange: (view) => {
+      if (id) {
+        $ui.setEditMode(id, view.mode);
+      }
+    },
+  });
   const isSource = mode === 'source';
   return (
     <div className="sticky top-0 z-10 flex justify-end bg-background p-2">
