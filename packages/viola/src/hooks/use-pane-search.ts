@@ -1,5 +1,10 @@
 import type { RegisteredRouter, RouteIds } from '@tanstack/react-router';
-import { useMatch, useNavigate } from '@tanstack/react-router';
+import {
+  deepEqual,
+  useMatch,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
@@ -35,6 +40,7 @@ export function usePaneSearch<S extends Record<string, unknown>>({
     | {
         search: Record<string, unknown>;
         fullPath: string;
+        pathname: string;
         params: Record<string, string>;
       }
     | undefined;
@@ -43,7 +49,11 @@ export function usePaneSearch<S extends Record<string, unknown>>({
     search: pickPaneSearch(search, routeMatch.search),
   };
   const navigate = useNavigate();
+  const router = useRouter();
   const written = useRef<S | undefined>(undefined);
+  // The URL lags behind a write, and a render in between still shows the
+  // value written before it, which must not be taken for a pasted link.
+  const pending = useRef<S[]>([]);
   const latest = useRef({ match, state, onExternalChange });
   useLayoutEffect(() => {
     latest.current = { match, state, onExternalChange };
@@ -58,6 +68,13 @@ export function usePaneSearch<S extends Record<string, unknown>>({
     if (!match) {
       return;
     }
+    const seen = pending.current.findIndex((value) =>
+      deepEqual(value, match.search),
+    );
+    if (seen !== -1) {
+      written.current = match.search;
+      pending.current = pending.current.slice(seen + 1);
+    }
     const action = syncPaneSearch({
       url: match.search,
       state,
@@ -67,12 +84,18 @@ export function usePaneSearch<S extends Record<string, unknown>>({
     if (action === 'none' || action === 'import') {
       written.current = match.search;
       if (action === 'import') {
+        pending.current = [];
         onExternalChange(match.search);
       }
       return;
     }
     const timer = setTimeout(() => {
-      written.current = state;
+      // The location may have moved on before React rendered without the
+      // route, and replacing it would take the user back to the pane.
+      if (router.latestLocation.pathname !== match.pathname) {
+        return;
+      }
+      pending.current.push(state);
       void navigate({
         to: match.fullPath as never,
         params: match.params as never,
@@ -85,7 +108,7 @@ export function usePaneSearch<S extends Record<string, unknown>>({
       });
     }, URL_UPDATE_DELAY);
     return () => clearTimeout(timer);
-  }, [urlKey, stateKey, search, navigate]);
+  }, [urlKey, stateKey, search, navigate, router]);
 }
 
 /**
