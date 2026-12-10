@@ -256,6 +256,17 @@ export function AddFontFilesTab({ onAdded }: AddFontTabProps) {
         <p className="py-6 text-center text-sm text-muted-foreground">
           {m.fonts_add_files_empty()}
         </p>
+      ) : pending.length > 0 ? (
+        // Files join and reorder the families as they load, so the list
+        // shows once all of them have
+        <div className="grid grid-cols-1 gap-3">
+          {entries.map((entry) => (
+            <div key={entry.path} className="grid gap-2 rounded-md border p-3">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-6 w-full" />
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-3">
           {groups.map((group) => {
@@ -293,12 +304,6 @@ export function AddFontFilesTab({ onAdded }: AddFontTabProps) {
               />
             );
           })}
-          {pending.map((entry) => (
-            <div key={entry.path} className="grid gap-2 rounded-md border p-3">
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-6 w-full" />
-            </div>
-          ))}
           {unreadable.map((entry) => (
             <p
               key={entry.path}

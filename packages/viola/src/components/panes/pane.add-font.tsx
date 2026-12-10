@@ -22,6 +22,8 @@ export const Pane = createPane<AddFontPaneProperty>({
   ),
   modal: {
     description: () => m.fonts_add_dialog_description(),
-    className: 'sm:max-w-2xl',
+    // At its greatest height from the start, so that fonts loading or another
+    // tab does not move the dialog
+    className: 'h-full sm:max-w-2xl',
   },
 });
