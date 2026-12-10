@@ -41,6 +41,19 @@ export function definePaneSearch<
 }
 
 /**
+ * Takes the pane's own fields out of a route's search, which also holds
+ * those of its parent routes and any other key the URL has.
+ */
+export function pickPaneSearch<S extends Record<string, unknown>>(
+  { defaults }: PaneSearch<S>,
+  search: Record<string, unknown>,
+): S {
+  return Object.fromEntries(
+    Object.keys(defaults).map((key) => [key, search[key]]),
+  ) as S;
+}
+
+/**
  * Decides what a pane does about the URL of its route, which it mirrors its
  * view to: `write` its view, `import` the URL's view, or nothing.
  *

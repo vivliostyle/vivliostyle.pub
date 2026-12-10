@@ -1,7 +1,11 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 
-import { definePaneSearch, syncPaneSearch } from './pane-search';
+import {
+  definePaneSearch,
+  pickPaneSearch,
+  syncPaneSearch,
+} from './pane-search';
 
 const search = definePaneSearch({
   mode: { schema: v.picklist(['settings', 'css']), default: 'settings' },
@@ -40,6 +44,25 @@ describe('definePaneSearch', () => {
         section: 'group:page',
       }),
     ).toEqual({ ...defaults, section: 'group:page' });
+  });
+});
+
+describe('pickPaneSearch', () => {
+  it('leaves out the keys of other routes and unknown ones', () => {
+    const view = { ...defaults, query: 'font' };
+
+    expect(
+      pickPaneSearch(search, { ...view, modal: 'add-font', foo: '1' }),
+    ).toEqual(view);
+  });
+
+  it('does not take in a view when only other keys differ', () => {
+    const view = { ...defaults, query: 'font' };
+    const url = pickPaneSearch(search, { ...view, modal: 'add-font' });
+
+    expect(syncPaneSearch({ url, state: view, written: view, defaults })).toBe(
+      'none',
+    );
   });
 });
 

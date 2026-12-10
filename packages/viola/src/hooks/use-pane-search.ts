@@ -2,7 +2,11 @@ import type { RegisteredRouter, RouteIds } from '@tanstack/react-router';
 import { useMatch, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { type PaneSearch, syncPaneSearch } from '../libs/pane-search';
+import {
+  type PaneSearch,
+  pickPaneSearch,
+  syncPaneSearch,
+} from '../libs/pane-search';
 
 type RouteId = RouteIds<RegisteredRouter['routeTree']>;
 
@@ -27,9 +31,17 @@ export function usePaneSearch<S extends Record<string, unknown>>({
   state: S;
   onExternalChange: (state: S) => void;
 }): void {
-  const match = useMatch({ from: from as never, shouldThrow: false }) as
-    | { search: S; fullPath: string; params: Record<string, string> }
+  const routeMatch = useMatch({ from: from as never, shouldThrow: false }) as
+    | {
+        search: Record<string, unknown>;
+        fullPath: string;
+        params: Record<string, string>;
+      }
     | undefined;
+  const match = routeMatch && {
+    ...routeMatch,
+    search: pickPaneSearch(search, routeMatch.search),
+  };
   const navigate = useNavigate();
   const written = useRef<S | undefined>(undefined);
   const latest = useRef({ match, state, onExternalChange });
@@ -64,7 +76,10 @@ export function usePaneSearch<S extends Record<string, unknown>>({
       void navigate({
         to: match.fullPath as never,
         params: match.params as never,
-        search: state as never,
+        search: ((prev: Record<string, unknown>) => ({
+          ...prev,
+          ...state,
+        })) as never,
         replace: true,
         resetScroll: false,
       });

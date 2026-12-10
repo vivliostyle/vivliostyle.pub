@@ -1,6 +1,9 @@
 import { redirect, stripSearchParams } from '@tanstack/react-router';
 
-import type { PaneSearch } from '../../../../../libs/pane-search';
+import {
+  type PaneSearch,
+  pickPaneSearch,
+} from '../../../../../libs/pane-search';
 import { $projects, $ui } from '../../../../../stores/accessors';
 import { openProject } from '../../../../../stores/actions/open-project';
 import type { ProjectId } from '../../../../../stores/proxies/project';
@@ -26,8 +29,8 @@ export function paneRoute<
   besideEditor?: boolean;
   keepIfShown?: boolean | ((tab: PaneContent) => boolean);
 }) {
-  const show = (params: P, validated: S) =>
-    $ui.showPane(pane({ params, search: validated }), {
+  const show = (params: P, validated: Record<string, unknown>) =>
+    $ui.showPane(pane({ params, search: pickPaneSearch(search, validated) }), {
       besideEditor,
       keepIfShown,
     });
