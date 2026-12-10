@@ -106,7 +106,6 @@
   "fonts_add_files_outside": "このファイルは本の内容のフォルダーの外にあるため、スタイルシートから使えません。",
   "fonts_add_files_unreadable": "「{filename}」をフォントとして読み込めませんでした。",
   "fonts_add_files_upload_button": "ファイルをアップロードして追加",
-  "fonts_add_files_upload_note": "ファイルはメディアにも置かれます。",
   "fonts_add_submit": "プロジェクトに追加",
   "fonts_add_tab_files": "アップロード済みのファイル",
   "fonts_add_tab_url": "URL",

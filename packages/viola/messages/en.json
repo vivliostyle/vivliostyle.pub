@@ -106,7 +106,6 @@
   "fonts_add_files_outside": "This file is outside the folder of the book's content, so a stylesheet cannot use it.",
   "fonts_add_files_unreadable": "“{filename}” could not be read as a font.",
   "fonts_add_files_upload_button": "Upload files and add",
-  "fonts_add_files_upload_note": "The files are also kept in Media.",
   "fonts_add_submit": "Add to project",
   "fonts_add_tab_files": "Uploaded files",
   "fonts_add_tab_url": "URL",

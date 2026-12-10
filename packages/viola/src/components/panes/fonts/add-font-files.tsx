@@ -231,7 +231,7 @@ export function AddFontFilesTab({ onAdded }: AddFontTabProps) {
 
   return (
     <div className="grid grid-cols-1 gap-4 pt-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex">
         <Button
           type="button"
           variant="outline"
@@ -241,9 +241,6 @@ export function AddFontFilesTab({ onAdded }: AddFontTabProps) {
           <Upload />
           {m.fonts_add_files_upload_button()}
         </Button>
-        <span className="text-xs text-muted-foreground">
-          {m.fonts_add_files_upload_note()}
-        </span>
       </div>
       {problems.length > 0 && (
         <ul
