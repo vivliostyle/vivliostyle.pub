@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { extname, relative } from 'pathe';
 import type React from 'react';
 import { Suspense, use, useEffect, useId, useMemo, useState } from 'react';
@@ -29,7 +29,7 @@ import type { MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $project, $sandbox } from '../../../stores/accessors';
-import { requestAddFont } from '../fonts/add-font-request';
+import { addFontFilesFromMedia } from '../../../stores/actions/fonts';
 import {
   usedFontAssetPaths,
   useProjectFonts,
@@ -140,7 +140,6 @@ export function FontSection({
 }) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const { projectId } = useSnapshot($project).valueOrThrow();
-  const navigate = useNavigate();
   const projectFonts = useProjectFonts().fonts;
   const used = useMemo(() => usedFontAssetPaths(projectFonts), [projectFonts]);
   const entryContext =
@@ -152,8 +151,7 @@ export function FontSection({
     isServedFontAsset(asset.path, entryContext);
   const addable = fonts.filter(isAddable);
   const addToProject = (paths: string[]) => {
-    requestAddFont({ tab: 'files', paths });
-    void navigate({ to: '/projects/$projectId/fonts', params: { projectId } });
+    void addFontFilesFromMedia(paths);
   };
 
   return (

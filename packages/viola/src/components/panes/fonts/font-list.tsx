@@ -22,7 +22,7 @@ import {
   FONT_STYLESHEET_PATH,
   findCustomStylesheet,
 } from '../../../libs/user-stylesheets/config';
-import { $project, $theme } from '../../../stores/accessors';
+import { $project, $theme, $ui } from '../../../stores/accessors';
 import { removeProjectFonts } from '../../../stores/actions/fonts';
 import {
   type FontProviderId,
@@ -30,7 +30,6 @@ import {
 } from '../../../stores/font-providers';
 import { projectFontStyles } from '../../../stores/project-fonts';
 import { AddFontDialog } from './add-font-dialog';
-import { requestAddFont } from './add-font-request';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { faceLabel, hostOf, sourceLabel } from './labels';
 import { useProjectFonts } from './use-project-fonts';
@@ -129,7 +128,7 @@ export function FontList() {
         <p className="text-sm text-muted-foreground">
           {m.fonts_add_description()}
         </p>
-        <Button type="button" onClick={() => requestAddFont()}>
+        <Button type="button" onClick={() => $ui.requestAddFont()}>
           <Plus />
           {m.fonts_add_button()}
         </Button>

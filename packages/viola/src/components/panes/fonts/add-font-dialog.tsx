@@ -12,8 +12,9 @@ import {
 import { Skeleton } from '@v/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@v/ui/tabs';
 import { m } from '../../../generated/paraglide/messages';
+import { $ui } from '../../../stores/accessors';
+import type { AddFontRequest } from '../../../stores/proxies/ui';
 import { AddFontFilesTab } from './add-font-files';
-import { type AddFontRequest, addFontRequest } from './add-font-request';
 import { AddFontUrlTab } from './add-font-url';
 
 export interface AddFontTabProps {
@@ -44,7 +45,7 @@ export const ADD_FONT_TABS: readonly AddFontTab[] = [
 ];
 
 export function AddFontDialog() {
-  const { pending } = useSnapshot(addFontRequest);
+  const pending = useSnapshot($ui).addFontRequest;
   const [state, setState] = useState<AddFontRequest & { open: boolean }>({
     open: false,
     tab: ADD_FONT_TABS[0].id,
@@ -54,7 +55,7 @@ export function AddFontDialog() {
   // and one left behind does not open it again later
   useEffect(() => {
     if (pending) {
-      addFontRequest.pending = null;
+      $ui.addFontRequest = null;
       setState({ open: true, tab: pending.tab, paths: [...pending.paths] });
     }
   }, [pending]);
