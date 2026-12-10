@@ -126,14 +126,14 @@ function groupByFamily(files: readonly ReadyFile[]): FamilyGroup[] {
     .sort((a, b) => a.family.localeCompare(b.family));
 }
 
-export function AddFontFilesTab({ initialPaths, onAdded }: AddFontTabProps) {
+export function AddFontFilesTab({ onAdded }: AddFontTabProps) {
   const entryContext =
     useSnapshot($sandbox).valueOrThrow().vivliostyleConfig.entryContext || '';
   const projectFonts = useProjectFonts().fonts;
   const themeFonts = useThemeFonts();
   const used = useMemo(() => usedFontAssetPaths(projectFonts), [projectFonts]);
   const entries = useFontFiles();
-  const [selected, setSelected] = useState(() => new Set(initialPaths));
+  const [selected, setSelected] = useState(() => new Set<string>());
   const [names, setNames] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<UploadProblem[]>([]);
   const [busy, setBusy] = useState(false);

@@ -38,29 +38,11 @@ function isMainPane(tab: PaneContent): boolean {
   );
 }
 
-export interface AddFontRequest {
-  tab: string;
-  /** Font files to choose when the dialog opens. */
-  paths: string[];
-}
-
 // Arrow functions that name `ui` rather than `this`: called on a snapshot,
 // `this` is the read-only snapshot and the write would throw.
 export const ui = proxy({
   tabs: [] as PaneContent[],
   dedicatedModal: null as PaneContent | null,
-  /**
-   * A request to open the dialog to add fonts, which the fonts pane takes once
-   * it is shown, so that a pane without it can send fonts there.
-   */
-  addFontRequest: null as AddFontRequest | null,
-
-  requestAddFont: ({
-    tab = 'files',
-    paths = [],
-  }: Partial<AddFontRequest> = {}): void => {
-    ui.addFontRequest = { tab, paths };
-  },
 
   showPane: (
     pane: PaneInit,

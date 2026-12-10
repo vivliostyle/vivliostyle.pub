@@ -12,8 +12,7 @@ import {
   FONT_STYLESHEET_PATH,
   insertThemeStylesheetEntry,
 } from '../../libs/user-stylesheets/config';
-import { router } from '../../router';
-import { $project, $sandbox, $theme, $ui } from '../accessors';
+import { $project, $sandbox, $theme } from '../accessors';
 import { type FontProviderId, fontProviders } from '../font-providers';
 import { loadFontStylesheet } from '../project-fonts';
 
@@ -106,13 +105,4 @@ export async function readProjectExternalStylesheetFonts() {
       loadStylesheet: loadFontStylesheet,
     },
   );
-}
-
-/** Opens the dialog to add the font files at `paths`, beside the project's fonts. */
-export async function addFontFilesFromMedia(paths: string[]) {
-  $ui.requestAddFont({ tab: 'files', paths });
-  await router.navigate({
-    to: '/projects/$projectId/fonts',
-    params: { projectId: $project.valueOrThrow().projectId },
-  });
 }

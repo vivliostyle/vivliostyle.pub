@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
@@ -22,7 +22,7 @@ import {
   FONT_STYLESHEET_PATH,
   findCustomStylesheet,
 } from '../../../libs/user-stylesheets/config';
-import { $project, $theme, $ui } from '../../../stores/accessors';
+import { $project, $theme } from '../../../stores/accessors';
 import { removeProjectFonts } from '../../../stores/actions/fonts';
 import {
   type FontProviderId,
@@ -118,6 +118,7 @@ export function FontList() {
   );
   const fontCss =
     stylesheets.find((it) => it.path === FONT_STYLESHEET_PATH)?.css ?? '';
+  const [adding, setAdding] = useState(false);
 
   return (
     // The grids here have one column that may shrink (`grid-cols-1`): an
@@ -128,11 +129,11 @@ export function FontList() {
         <p className="text-sm text-muted-foreground">
           {m.fonts_add_description()}
         </p>
-        <Button type="button" onClick={() => $ui.requestAddFont()}>
+        <Button type="button" onClick={() => setAdding(true)}>
           <Plus />
           {m.fonts_add_button()}
         </Button>
-        <AddFontDialog />
+        <AddFontDialog open={adding} onOpenChange={setAdding} />
       </div>
       {fonts.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-8">
