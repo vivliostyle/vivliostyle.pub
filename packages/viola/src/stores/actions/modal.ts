@@ -24,7 +24,7 @@ export async function openModalInUrl(type: keyof PanePropertyMap) {
 export async function closeDedicatedModal() {
   $ui.closeModal();
   const { search, state } = router.state.location;
-  if (search.modal === undefined) {
+  if (search.modal == null) {
     return;
   }
   if (MODAL_PUSHED in state) {
