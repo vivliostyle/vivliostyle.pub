@@ -1,13 +1,6 @@
 import type React from 'react';
 import { Suspense } from 'react';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@v/ui/dialog';
 import { Skeleton } from '@v/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@v/ui/tabs';
 import { m } from '../../../generated/paraglide/messages';
@@ -39,43 +32,25 @@ export const ADD_FONT_TABS: readonly AddFontTab[] = [
   },
 ];
 
-export function AddFontDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function AddFontTabs({ onAdded }: AddFontTabProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{m.fonts_add_dialog_title()}</DialogTitle>
-          <DialogDescription>
-            {m.fonts_add_dialog_description()}
-          </DialogDescription>
-        </DialogHeader>
-        <Tabs defaultValue={ADD_FONT_TABS[0].id} className="min-h-0 flex-1">
-          <TabsList>
-            {ADD_FONT_TABS.map(({ id, label }) => (
-              <TabsTrigger key={id} value={id}>
-                {label()}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {ADD_FONT_TABS.map(({ id, Content }) => (
-            <TabsContent
-              key={id}
-              value={id}
-              className="grid min-h-0 grid-cols-1 overflow-y-auto"
-            >
-              <Suspense fallback={<Skeleton className="h-32 w-full" />}>
-                <Content onAdded={() => onOpenChange(false)} />
-              </Suspense>
-            </TabsContent>
+    <Tabs defaultValue={ADD_FONT_TABS[0].id}>
+      <div className="sticky top-0 z-10 bg-background pb-2">
+        <TabsList>
+          {ADD_FONT_TABS.map(({ id, label }) => (
+            <TabsTrigger key={id} value={id}>
+              {label()}
+            </TabsTrigger>
           ))}
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+        </TabsList>
+      </div>
+      {ADD_FONT_TABS.map(({ id, Content }) => (
+        <TabsContent key={id} value={id} className="grid grid-cols-1">
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <Content onAdded={onAdded} />
+          </Suspense>
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }

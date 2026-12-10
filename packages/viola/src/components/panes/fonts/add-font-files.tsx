@@ -40,7 +40,7 @@ import { addFontAssets } from '../../../stores/actions/fonts';
 import type { FontProviderId } from '../../../stores/font-providers';
 import { uploadProblemMessage } from '../media/font-section';
 import { type UploadProblem, uploadMediaFiles } from '../media/upload-media';
-import type { AddFontTabProps } from './add-font-dialog';
+import type { AddFontTabProps } from './add-font-tabs';
 import { FamilyConflictNotice } from './family-conflict-notice';
 import { faceLabel } from './labels';
 import {

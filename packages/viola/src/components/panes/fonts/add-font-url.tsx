@@ -21,7 +21,7 @@ import { $sandbox } from '../../../stores/accessors';
 import { addFontStylesheetImport } from '../../../stores/actions/fonts';
 import { fontProviders } from '../../../stores/font-providers';
 import { loadFontStylesheet } from '../../../stores/project-fonts';
-import type { AddFontTabProps } from './add-font-dialog';
+import type { AddFontTabProps } from './add-font-tabs';
 import { FamilyConflictNotice } from './family-conflict-notice';
 import { faceLabel, hostOf } from './labels';
 import { useProjectFonts, useThemeFonts } from './use-project-fonts';
