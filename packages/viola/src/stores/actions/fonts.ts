@@ -1,6 +1,9 @@
 import { invariant } from 'outvariant';
 
 import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
+import { fontFaceFromMetadata } from '../../libs/fonts/face-from-metadata';
+import type { FontMetadata } from '../../libs/fonts/file/metadata';
+import { addFontFace, addStylesheetImport } from '../../libs/fonts/font-css';
 import {
   type ProjectFontRemoval,
   removeProjectFont,
@@ -66,6 +69,29 @@ export async function removeProjectFonts(
       providers: fontProviders,
     }),
   );
+}
+
+/** Adds uploaded font files to the project as faces of `family`, in one edit. */
+export async function addFontAssets(
+  family: string,
+  assets: readonly { path: string; metadata: FontMetadata }[],
+) {
+  const entryContext =
+    $sandbox.valueOrThrow().vivliostyleConfig.entryContext || '';
+  const faces = assets.map(({ path, metadata }) =>
+    fontFaceFromMetadata(metadata, {
+      family,
+      assetPath: path,
+      stylesheetPath: FONT_STYLESHEET_PATH,
+      entryContext,
+    }),
+  );
+  await editFontStylesheet((css) => faces.reduce(addFontFace, css));
+}
+
+/** Imports an external stylesheet into the project's font stylesheet. */
+export async function addFontStylesheetImport(url: string) {
+  await editFontStylesheet((css) => addStylesheetImport(css, url));
 }
 
 /** The external stylesheets that the current project's fonts come from. */

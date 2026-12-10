@@ -16,11 +16,14 @@ import type {
 } from '../../../libs/fonts/file/metadata';
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
+import {
+  loadFontAsset,
+  useDocumentFontFace,
+} from '../../../libs/fonts/font-asset';
 import { pickFontSamples } from '../../../libs/fonts/samples';
 import type { MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 import { $project, $sandbox } from '../../../stores/accessors';
-import { loadFontAsset, useDocumentFontFace } from './font-asset';
 import type { UploadProblem } from './upload-media';
 
 const SCRIPT_GROUP_LABELS: Record<ScriptGroupId, () => string> = {
