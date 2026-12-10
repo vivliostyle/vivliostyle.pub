@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { extname, relative } from 'pathe';
 import type React from 'react';
-import { Suspense, use, useId, useMemo, useState } from 'react';
+import { Suspense, use, useEffect, useId, useMemo, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
@@ -9,6 +9,10 @@ import { Lightbulb, Plus, Trash2, Type, Upload } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
+import {
+  FontAssetUrlError,
+  fontAssetUrl,
+} from '../../../libs/fonts/face-from-metadata';
 import type { ScriptGroupId } from '../../../libs/fonts/file/coverage';
 import type {
   EmbeddingPermission,
@@ -23,6 +27,7 @@ import {
 import { pickFontSamples } from '../../../libs/fonts/samples';
 import type { MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
+import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $project, $sandbox } from '../../../stores/accessors';
 import { requestAddFont } from '../fonts/add-font-request';
 import {
@@ -88,6 +93,44 @@ export interface FontAsset {
   file: SandboxFile;
 }
 
+function isServedFontAsset(assetPath: string, entryContext: string) {
+  try {
+    fontAssetUrl({
+      assetPath,
+      stylesheetPath: FONT_STYLESHEET_PATH,
+      entryContext,
+    });
+    return true;
+  } catch (error) {
+    if (!(error instanceof FontAssetUrlError)) throw error;
+    return false;
+  }
+}
+
+function useUnreadableFontFiles(
+  fonts: readonly FontAsset[],
+): ReadonlySet<SandboxFile> {
+  const [unreadable, setUnreadable] = useState<ReadonlySet<SandboxFile>>(
+    () => new Set(),
+  );
+  useEffect(() => {
+    let cancelled = false;
+    for (const { file } of fonts) {
+      loadFontAsset(file).then(({ metadata }) => {
+        if (!cancelled && metadata instanceof FontFileError) {
+          setUnreadable((prev) =>
+            prev.has(file) ? prev : new Set(prev).add(file),
+          );
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [fonts]);
+  return unreadable;
+}
+
 export function FontSection({
   fonts,
   onUpload,
@@ -100,7 +143,14 @@ export function FontSection({
   const navigate = useNavigate();
   const projectFonts = useProjectFonts().fonts;
   const used = useMemo(() => usedFontAssetPaths(projectFonts), [projectFonts]);
-  const unused = fonts.filter(({ asset }) => !used.has(asset.path));
+  const entryContext =
+    useSnapshot($sandbox).valueOrThrow().vivliostyleConfig.entryContext || '';
+  const unreadable = useUnreadableFontFiles(fonts);
+  const isAddable = ({ asset, file }: FontAsset) =>
+    !used.has(asset.path) &&
+    !unreadable.has(file) &&
+    isServedFontAsset(asset.path, entryContext);
+  const addable = fonts.filter(isAddable);
   const addToProject = (paths: string[]) => {
     requestAddFont({ tab: 'files', paths });
     void navigate({ to: '/projects/$projectId/fonts', params: { projectId } });
@@ -130,14 +180,14 @@ export function FontSection({
               {m.media_fonts_pane_link()}
             </Link>
           </Button>
-          {unused.length > 0 && (
+          {addable.length > 0 && (
             <div className="grid gap-2 justify-items-start">
-              <p>{m.media_fonts_unused_notice({ count: unused.length })}</p>
+              <p>{m.media_fonts_unused_notice({ count: addable.length })}</p>
               <Button
                 type="button"
                 size="sm"
                 onClick={() =>
-                  addToProject(unused.map(({ asset }) => asset.path))
+                  addToProject(addable.map(({ asset }) => asset.path))
                 }
               >
                 <Plus aria-hidden />
@@ -153,24 +203,30 @@ export function FontSection({
         </p>
       ) : (
         <ul className="grid gap-2">
-          {fonts.map(({ asset, file }) => (
-            <li key={asset.path} className="rounded-md border bg-card">
-              <Suspense fallback={<FontCardSkeleton asset={asset} />}>
-                <FontCard
-                  asset={asset}
-                  file={file}
-                  added={used.has(asset.path)}
-                  onAdd={() => addToProject([asset.path])}
-                  selected={selectedPath === asset.path}
-                  onToggle={() =>
-                    setSelectedPath((path) =>
-                      path === asset.path ? null : asset.path,
-                    )
-                  }
-                />
-              </Suspense>
-            </li>
-          ))}
+          {fonts.map((font) => {
+            const { asset, file } = font;
+            return (
+              <li key={asset.path} className="rounded-md border bg-card">
+                <Suspense fallback={<FontCardSkeleton asset={asset} />}>
+                  <FontCard
+                    asset={asset}
+                    file={file}
+                    onAdd={
+                      isAddable(font)
+                        ? () => addToProject([asset.path])
+                        : undefined
+                    }
+                    selected={selectedPath === asset.path}
+                    onToggle={() =>
+                      setSelectedPath((path) =>
+                        path === asset.path ? null : asset.path,
+                      )
+                    }
+                  />
+                </Suspense>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -190,16 +246,14 @@ function FontCardSkeleton({ asset }: { asset: MediaAsset }) {
 function FontCard({
   asset,
   file,
-  added,
   onAdd,
   selected,
   onToggle,
 }: {
   asset: MediaAsset;
   file: SandboxFile;
-  /** Some face of the project uses the file. */
-  added: boolean;
-  onAdd: () => void;
+  /** Absent where the file is in the project's fonts or cannot be added. */
+  onAdd: (() => void) | undefined;
   selected: boolean;
   onToggle: () => void;
 }) {
@@ -251,7 +305,7 @@ function FontCard({
               {style}
             </span>
           )}
-          {!added && (
+          {onAdd && !error && (
             <span className="ms-auto shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">
               {m.media_font_not_added()}
             </span>
@@ -299,7 +353,7 @@ function FontCard({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            {!added && !error && (
+            {onAdd && !error && (
               <Button type="button" size="sm" onClick={onAdd}>
                 <Plus />
                 {m.media_font_add_to_project_button()}

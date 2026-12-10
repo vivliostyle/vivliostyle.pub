@@ -34,7 +34,15 @@ export function loadFontAsset(file: SandboxFile): Promise<LoadedFontAsset> {
 }
 
 async function load(file: SandboxFile): Promise<LoadedFontAsset> {
-  const bytes = await file.bytes;
+  let bytes: Uint8Array;
+  try {
+    bytes = await file.bytes;
+  } catch (error) {
+    return {
+      metadata: new FontFileError('malformed', String(error)),
+      face: null,
+    };
+  }
   // A family name of its own, so the sample never shows another font of the
   // same name, such as one installed on the device
   const face = new FontFace(
