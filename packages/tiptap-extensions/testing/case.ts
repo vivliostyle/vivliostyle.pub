@@ -48,6 +48,8 @@ export interface EditorCase {
    * the plain text the editor copied. Only the types given are compared.
    */
   clipboard?: Partial<ClipboardData>;
+  /** Whether focus is still in the editor after the steps. */
+  focused?: boolean;
   /**
    * Why the editor does not behave like this yet. The case then has to fail,
    * so fixing the behaviour without removing the reason is caught. A browser
@@ -219,6 +221,9 @@ export async function runCase(
   if (testCase.json !== undefined) {
     const content = editor.getJSON().content ?? [];
     compare('json', pick(content, testCase.json), testCase.json);
+  }
+  if (testCase.focused !== undefined) {
+    compare('focus in the editor', driver.hasFocus(), testCase.focused);
   }
   if (testCase.clipboard !== undefined) {
     if (!driver.clipboard) {

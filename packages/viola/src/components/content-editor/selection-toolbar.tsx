@@ -213,6 +213,7 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
         return;
       }
       if (event.key === 'Escape' && visibleRef.current) {
+        event.preventDefault();
         dismiss(editor);
       } else if (event.altKey && event.key === 'F10') {
         if (!visibleRef.current) {
@@ -271,7 +272,9 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
       }, 60);
     };
     dom.addEventListener('mousedown', handleMouseDown);
-    dom.addEventListener('keydown', handleKeyDown);
+    // Before the editor's handlers, so that the editor knows the Escape that
+    // closed the toolbar by its default being prevented.
+    dom.addEventListener('keydown', handleKeyDown, { capture: true });
     window.addEventListener('mouseup', handleMouseUp);
     document.addEventListener('scroll', handleScroll, {
       capture: true,
@@ -280,7 +283,7 @@ export function SelectionToolbar({ containerRef }: SelectionToolbarProps) {
     editor.on('blur', handleBlur);
     return () => {
       dom.removeEventListener('mousedown', handleMouseDown);
-      dom.removeEventListener('keydown', handleKeyDown);
+      dom.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('mouseup', handleMouseUp);
       document.removeEventListener('scroll', handleScroll, { capture: true });
       clearTimeout(scrollTimer);
