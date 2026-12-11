@@ -3,6 +3,7 @@ import { clipboardSuites } from './clipboard.cases';
 import { editingSuites } from './editing.cases';
 import { gapSuites } from './gaps.cases';
 import { inputSuites } from './input.cases';
+import { keySuites } from './keys.cases';
 import { markdownSuites } from './markdown.cases';
 import { savingSuites } from './saving.cases';
 import { vfmSuites } from './vfm.cases';
@@ -13,6 +14,7 @@ export const suites: CaseSuite[] = [
   ...vfmSuites,
   ...vfmBlockSuites,
   ...inputSuites,
+  ...keySuites,
   ...editingSuites,
   ...gapSuites,
   ...savingSuites,
