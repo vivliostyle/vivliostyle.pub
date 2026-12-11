@@ -23,6 +23,7 @@ type Ok201<T> = T extends {
 export type Capabilities = Ok200<
   Operation<'/.well-known/vivliostyle-pub', 'get'>
 >;
+export type Limits = Ok200<Operation<'/limits', 'get'>>;
 export type ProjectRecord = Ok200<Operation<'/projects/{id}', 'get'>>;
 export type ProjectList = Ok200<Operation<'/projects', 'get'>>;
 export type FileEntry = Ok200<
@@ -155,6 +156,14 @@ export class ApiClient {
     );
     if (!response.ok || !data) {
       throw new ApiError('Failed to read capabilities', response.status, error);
+    }
+    return data;
+  }
+
+  async limits(): Promise<Limits> {
+    const { data, error, response } = await this.client.GET('/limits');
+    if (!response.ok || !data) {
+      throw new ApiError('Failed to read limits', response.status, error);
     }
     return data;
   }

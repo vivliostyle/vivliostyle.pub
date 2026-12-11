@@ -3,6 +3,7 @@ import { proxy, subscribe } from 'valtio';
 
 import { type AwaiterOptions, awaiter } from '../libs/awaiter';
 import { extensions } from './proxies/extension';
+import { limits } from './proxies/limits';
 import { draftProjectId, projects } from './proxies/project';
 import { sandboxes } from './proxies/sandbox';
 import { session } from './proxies/session';
@@ -10,6 +11,7 @@ import { ui } from './proxies/ui';
 
 export {
   extensions as $extensions,
+  limits as $limits,
   projects as $projects,
   sandboxes as $sandboxes,
   session as $session,

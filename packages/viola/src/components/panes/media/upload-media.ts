@@ -9,13 +9,19 @@ import { readFontFile } from '../../../libs/fonts/file/font-metadata';
 import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import { generateId } from '../../../libs/generate-id';
-import { availableAssetPath, categorizeAsset } from '../../../libs/media';
-import { $sandbox } from '../../../stores/accessors';
+import {
+  availableAssetPath,
+  categorizeAsset,
+  type OversizedMediaFile,
+  partitionByMediaFileSize,
+} from '../../../libs/media';
+import { $limits, $sandbox } from '../../../stores/accessors';
 import { rememberFontMetadata } from './font-asset';
 
 export type UploadProblem =
   | { filename: string; reason: FontFileError['reason'] }
-  | { filename: string; reason: 'unsupported' | 'unreadable' };
+  | { filename: string; reason: 'unsupported' | 'unreadable' }
+  | (OversizedMediaFile & { reason: 'too-large' });
 
 /**
  * Saves images and fonts, and reports the files it did not save. A font is
@@ -38,8 +44,15 @@ export async function uploadMediaFiles(
       (candidate) => taken.has(candidate.toLowerCase()),
     );
   };
-  const problems: UploadProblem[] = [];
-  for (const file of files) {
+  const { accepted, oversized } = partitionByMediaFileSize(
+    files,
+    $limits.mediaFileSize,
+  );
+  const problems: UploadProblem[] = oversized.map((file) => ({
+    ...file,
+    reason: 'too-large',
+  }));
+  for (const file of accepted) {
     if (file.type.startsWith('image/')) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());

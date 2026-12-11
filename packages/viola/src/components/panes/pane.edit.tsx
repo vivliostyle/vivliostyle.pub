@@ -2,8 +2,10 @@ import { lazy, Suspense } from 'react';
 import { useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Code, Loader2, Type } from '@v/ui/icon';
+import { Code, Loader2, Type, X } from '@v/ui/icon';
 import { m } from '../../generated/paraglide/messages';
+import { getLocale } from '../../generated/paraglide/runtime';
+import { formatFileSize } from '../../libs/media';
 import { $content, $ui } from '../../stores/accessors';
 import type { ContentId } from '../../stores/proxies/content';
 import type { PaneId } from '../../stores/proxies/ui';
@@ -25,6 +27,7 @@ export const Pane = createPane<EditPaneProperty>({
     <ScrollOverflow>
       <ModeToggle {...props} />
       <SaveFailure {...props} />
+      <RejectedMedia {...props} />
       <Suspense
         fallback={
           <div className="grid size-full place-items-center">
@@ -82,6 +85,47 @@ function SaveFailure({ contentId }: EditPaneProperty) {
     >
       {m.edit_save_failed()}
     </p>
+  );
+}
+
+function RejectedMedia({ contentId }: EditPaneProperty) {
+  const content = useSnapshot($content).value();
+  const rejected = content?.files.get(contentId)?.rejectedMedia;
+  if (!rejected?.length) {
+    return null;
+  }
+  const dismiss = () => {
+    const file = $content.value()?.files.get(contentId);
+    if (file) {
+      file.rejectedMedia = undefined;
+    }
+  };
+  return (
+    <div
+      role="alert"
+      className="mx-2 mb-2 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+    >
+      <ul className="grid flex-1 gap-1">
+        {rejected.map(({ filename, limit }, i) => (
+          <li key={i}>
+            {m.edit_image_error_too_large({
+              filename,
+              limit: formatFileSize(limit, getLocale()),
+            })}
+          </li>
+        ))}
+      </ul>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-6"
+        aria-label={m.edit_image_errors_dismiss_aria()}
+        onClick={dismiss}
+      >
+        <X />
+      </Button>
+    </div>
   );
 }
 

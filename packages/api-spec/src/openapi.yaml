@@ -58,6 +58,9 @@ tags:
       channel is a WebSocket; these HTTP endpoints provide the same data for
       clients that cannot keep a socket open. Updates use the Yjs CRDT binary
       format.
+  - name: limits
+    description: Read the limits the server applies to what the signed-in user
+      writes, such as the size of a media file.
   - name: capabilities
     description: Discover the server name, version, and which optional features it supports.
 paths:
@@ -466,6 +469,28 @@ paths:
                     type: string
                 required:
                   - error
+  /limits:
+    get:
+      operationId: getLimits
+      tags:
+        - limits
+      summary: Limits
+      description: Returns the limits the server applies to what the authenticated
+        user writes. A limit left out is up to the client.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Limits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mediaFileSize:
+                    type: integer
+                    minimum: 0
+                required: []
   /projects:
     get:
       operationId: getProjects

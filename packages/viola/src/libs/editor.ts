@@ -34,6 +34,7 @@ import { createSavedState } from './editor/saved-state';
 import { YUndoCursorFix } from './editor/y-undo-cursor-fix';
 import { type EditorSyncContext, startEditorSync } from './editor-sync';
 import { whenIdle } from './idle';
+import type { OversizedMediaFile } from './media';
 import type { SandboxFile } from './sandbox/file';
 
 export type { EditorSyncContext } from './editor-sync';
@@ -118,6 +119,8 @@ export async function setupEditor({
   onSave,
   onSaveError,
   writeFile,
+  mediaFileSizeLimit,
+  onMediaRejected,
 }: {
   projectId: ProjectId;
   filename?: string;
@@ -128,6 +131,9 @@ export async function setupEditor({
   /** Called when saving starts failing, and when it works again. */
   onSaveError?: (failing: boolean) => void;
   writeFile: (path: string, file: SandboxFile) => void;
+  /** Read each time a file is put into the document. */
+  mediaFileSizeLimit: () => number;
+  onMediaRejected: (file: OversizedMediaFile) => void;
 }) {
   const fileDir = filename ? dirname(filename) : '';
   let basePath = filename && relative(entryContext || '', dirname(filename));
@@ -212,7 +218,12 @@ export async function setupEditor({
     PubExtensions.configure({
       basePath,
       fileDir,
-      imageSaver: createSandboxImageSaver({ fileDir, writeFile }),
+      imageSaver: createSandboxImageSaver({
+        fileDir,
+        writeFile,
+        mediaFileSizeLimit,
+        onOversized: onMediaRejected,
+      }),
       onFileDrop: (editor, files, pos) => {
         insertImageFiles({ editor, files, pos });
       },
