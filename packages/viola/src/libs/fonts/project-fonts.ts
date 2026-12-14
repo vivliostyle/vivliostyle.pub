@@ -188,7 +188,12 @@ export function readProjectFonts<ProviderId extends string>(
     }
 
     for (const face of scanned.faces) {
-      const source = sourceOfSrc(face.src, path, entryContext);
+      // A face lists what its rule names, so that it can be removed though no browser loads it
+      const source = sourceOfSrc(
+        [...face.src, ...face.ignoredSrc],
+        path,
+        entryContext,
+      );
       if (face.family && source) {
         addFace({
           family: face.family,

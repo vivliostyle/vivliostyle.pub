@@ -40,6 +40,8 @@ export interface FontFaceRule {
   /** `undefined` when `font-family` is missing or not a single family name. */
   family: string | undefined;
   src: FontSrcEntry[];
+  /** The sources CSS cannot parse, which `src` leaves out, without their hints. */
+  ignoredSrc: FontSrcEntry[];
   /** The effective declaration of each descriptor, `font-family` and `src` included. */
   descriptors: Record<string, FontFaceDescriptor>;
 }
@@ -178,6 +180,17 @@ function readFontTech(args: string): string | undefined {
   return tokens.length % 2 === 1 ? techs.join(', ') : undefined;
 }
 
+// CSS Fonts 4 `<font-format>` keywords
+const FONT_FORMATS = new Set([
+  'collection',
+  'embedded-opentype',
+  'opentype',
+  'svg',
+  'truetype',
+  'woff',
+  'woff2',
+]);
+
 function readFontFormat(args: string): string | undefined {
   const tokens = new CssScanner(args).scanValue();
   if (tokens.length !== 1) {
@@ -187,11 +200,15 @@ function readFontFormat(args: string): string | undefined {
   if (isQuoted(token)) {
     return readQuoted(token);
   }
-  return IDENT.test(token) ? unescapeCss(token) : undefined;
+  const format = IDENT.test(token) ? unescapeCss(token).toLowerCase() : '';
+  return FONT_FORMATS.has(format) ? format : undefined;
 }
 
 /** Sources CSS cannot parse are left out, as a browser skips them. */
-function readSrc(value: string): { entries: FontSrcEntry[]; invalid: number } {
+function readSrc(value: string): {
+  entries: FontSrcEntry[];
+  ignored: FontSrcEntry[];
+} {
   const groups: string[][] = [[]];
   for (const token of new CssScanner(value).scanValue()) {
     if (token === ',') {
@@ -201,35 +218,44 @@ function readSrc(value: string): { entries: FontSrcEntry[]; invalid: number } {
     }
   }
   const entries: FontSrcEntry[] = [];
-  let invalid = 0;
+  const ignored: FontSrcEntry[] = [];
   for (const [first, ...rest] of groups) {
     const fn = first ? readFunction(first) : null;
     if (fn?.name === 'local') {
-      entries.push({ kind: 'local', name: readArgument(fn.args) });
+      const entry: FontSrcEntry = {
+        kind: 'local',
+        name: readArgument(fn.args),
+      };
+      (rest.length > 0 ? ignored : entries).push(entry);
     } else if (fn?.name === 'url') {
       // An unquoted URL is a single token, not a sequence of values
       const raw = fn.args.trim();
       const url = isQuoted(raw) ? readArgument(raw) : unescapeCss(raw);
       const entry: FontSrcEntry = { kind: 'url', url };
-      let valid = true;
-      for (const token of rest) {
-        const hint = readFunction(token);
-        if (hint?.name === 'format') {
-          entry.format = readFontFormat(hint.args);
-          valid &&= entry.format !== undefined;
-        } else if (hint?.name === 'tech') {
-          entry.tech = readFontTech(hint.args);
-          valid &&= entry.tech !== undefined;
-        }
+      // `format()` then `tech()`, each at most once, and nothing else
+      const hints = rest.map(readFunction);
+      const [formatHint, techHint] =
+        hints[0]?.name === 'format' ? hints : [undefined, ...hints];
+      let valid =
+        hints.length <= 2 &&
+        hints.length === (formatHint ? 1 : 0) + (techHint ? 1 : 0) &&
+        (!techHint || techHint.name === 'tech');
+      if (valid && formatHint) {
+        entry.format = readFontFormat(formatHint.args);
+        valid = entry.format !== undefined;
+      }
+      if (valid && techHint) {
+        entry.tech = readFontTech(techHint.args);
+        valid = entry.tech !== undefined;
       }
       if (valid) {
         entries.push(entry);
       } else {
-        invalid++;
+        ignored.push({ kind: 'url', url });
       }
     }
   }
-  return { entries, invalid };
+  return { entries, ignored };
 }
 
 function analyze(css: string): Analysis {
@@ -300,7 +326,7 @@ export function scanFontCss(css: string): FontCss {
       }
       const family = descriptors['font-family'];
       const src = descriptors.src && readSrc(descriptors.src.value);
-      if (src?.invalid) {
+      if (src?.ignored.length) {
         diagnostics.push({
           code: 'invalid-font-src',
           offset: css.indexOf(':', descriptors.src.start) + 1,
@@ -311,6 +337,7 @@ export function scanFontCss(css: string): FontCss {
         end: rule.end,
         family: family ? readFamilyName(family.value) : undefined,
         src: src?.entries ?? [],
+        ignoredSrc: src?.ignored ?? [],
         descriptors,
       };
     }),

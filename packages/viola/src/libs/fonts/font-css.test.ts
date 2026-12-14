@@ -118,10 +118,28 @@ x"; src: local("Name"), url( 'b c.woff' ); }
     ['a trailing comma', 'tech(variations,)'],
     ['no name', 'tech()'],
     ['several formats', 'format(woff2, woff)'],
+    ['an unknown format name', 'format(woff2-variations)'],
+    ['tech() before format()', 'tech(variations) format(woff2)'],
+    ['format() twice', 'format(woff2) format(woff)'],
+    ['another function', 'foo(woff2)'],
+    ['another value', 'woff2'],
   ])('leaves out a source with %s in its hints', (_, hint) => {
     const css = `@font-face { font-family: A; src: url(a.woff2) ${hint}, url(b.woff2); }`;
     const { faces, diagnostics } = scanFontCss(css);
     expect(faces[0].src).toEqual([{ kind: 'url', url: 'b.woff2' }]);
+    expect(faces[0].ignoredSrc).toEqual([{ kind: 'url', url: 'a.woff2' }]);
+    expect(diagnostics).toContainEqual({
+      code: 'invalid-font-src',
+      offset: css.indexOf('src:') + 4,
+    });
+  });
+
+  it('leaves out local() followed by hints', () => {
+    const css =
+      '@font-face { font-family: A; src: local(A) format(woff2), url(b.woff2); }';
+    const { faces, diagnostics } = scanFontCss(css);
+    expect(faces[0].src).toEqual([{ kind: 'url', url: 'b.woff2' }]);
+    expect(faces[0].ignoredSrc).toEqual([{ kind: 'local', name: 'A' }]);
     expect(diagnostics).toContainEqual({
       code: 'invalid-font-src',
       offset: css.indexOf('src:') + 4,
