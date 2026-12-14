@@ -1,9 +1,8 @@
-import { Link } from '@tanstack/react-router';
-import { useSyncExternalStore } from 'react';
+import { Suspense, useSyncExternalStore } from 'react';
 import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Code, Plus, Trash2 } from '@v/ui/icon';
+import { Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
@@ -18,11 +17,8 @@ import {
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
-import {
-  FONT_STYLESHEET_PATH,
-  findCustomStylesheet,
-} from '../../../libs/user-stylesheets/config';
-import { $project, $theme } from '../../../stores/accessors';
+import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
+import { $theme } from '../../../stores/accessors';
 import { removeProjectFonts } from '../../../stores/actions/fonts';
 import { openModalInUrl } from '../../../stores/actions/modal';
 import {
@@ -30,7 +26,9 @@ import {
   fontProviders,
 } from '../../../stores/font-providers';
 import { projectFontStyles } from '../../../stores/project-fonts';
+import { CustomCssLink } from './custom-css-link';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
+import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceLabel } from './labels';
 import { useProjectFonts } from './use-project-fonts';
 
@@ -169,6 +167,9 @@ export function FontList() {
           </ul>
         </section>
       )}
+      <Suspense fallback={null}>
+        <InstalledFontList />
+      </Suspense>
     </div>
   );
 }
@@ -341,7 +342,10 @@ function FaceRow({
           ) : face.rule.kind === 'import' && face.source.kind === 'external' ? (
             <span>{m.fonts_face_of_stylesheet()}</span>
           ) : (
-            <DefinedElsewhere path={face.rule.path} />
+            <CustomCssLink
+              path={face.rule.path}
+              label={m.fonts_defined_in_custom_css({ path: face.rule.path })}
+            />
           )}
         </span>
       </div>
@@ -399,40 +403,13 @@ function StylesheetRow({
               {m.fonts_delete_stylesheet_button()}
             </Button>
           ) : (
-            <DefinedElsewhere path={rule.path} />
+            <CustomCssLink
+              path={rule.path}
+              label={m.fonts_defined_in_custom_css({ path: rule.path })}
+            />
           )}
         </span>
       </div>
     </li>
-  );
-}
-
-/**
- * Rules of the stylesheets written by hand are edited there: the custom CSS
- * pane keeps its own copy of the CSS while open, which an edit from here
- * would be overwritten by. It edits only one of them, so the others link
- * nowhere.
- */
-function DefinedElsewhere({ path }: { path: string }) {
-  const { projectId } = useSnapshot($project).valueOrThrow();
-  const { stylesheets } = useSnapshot($theme).valueOrThrow();
-  const content = (
-    <>
-      <Code className="size-3" aria-hidden />
-      {m.fonts_defined_in_custom_css({ path })}
-    </>
-  );
-  if (findCustomStylesheet(stylesheets)?.path !== path) {
-    return <span className="inline-flex items-center gap-1">{content}</span>;
-  }
-  return (
-    <Link
-      to="/projects/$projectId/custom-css"
-      params={{ projectId }}
-      search={{ mode: 'css' }}
-      className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
-    >
-      {content}
-    </Link>
   );
 }

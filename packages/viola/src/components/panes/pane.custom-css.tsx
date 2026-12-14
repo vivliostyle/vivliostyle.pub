@@ -6,6 +6,7 @@ import { m } from '../../generated/paraglide/messages';
 import { usePaneViewState } from '../../hooks/use-pane-view';
 import { collectFontFamilyCandidates } from '../../libs/fonts/font-family-candidates';
 import { readProjectFonts } from '../../libs/fonts/project-fonts';
+import { collectUsedFontFamilies } from '../../libs/fonts/used-families';
 import { findCustomStylesheet } from '../../libs/user-stylesheets/config';
 import { $project, $theme } from '../../stores/accessors';
 import { fontProviders } from '../../stores/font-providers';
@@ -76,6 +77,10 @@ function useFontFamilyPicker(
         : [],
     [themeCss],
   );
+  const usedFamilies = useMemo(
+    () => collectUsedFontFamilies(stylesheets),
+    [stylesheets],
+  );
   const groups = useMemo(
     () =>
       collectFontFamilyCandidates({
@@ -83,8 +88,9 @@ function useFontFamilyPicker(
         themeFonts,
         unloadedRules: unresolved,
         failedStylesheets: failures.map((it) => it.url),
+        usedFamilies,
       }),
-    [projectFonts, themeFonts, unresolved, failures],
+    [projectFonts, themeFonts, unresolved, failures, usedFamilies],
   );
   const navigate = useNavigate();
   const openFontsPane = useCallback(() => {

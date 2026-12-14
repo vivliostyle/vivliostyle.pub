@@ -6,6 +6,7 @@ import {
 } from './font-family-candidates';
 import { readProjectFonts } from './project-fonts';
 import { defineCss2Provider } from './provider';
+import { collectUsedFontFamilies } from './used-families';
 
 const provider = defineCss2Provider({
   id: 'example',
@@ -28,8 +29,8 @@ const summarize = (sources: FontFamilyCandidateSources<'example'>) =>
     collectFontFamilyCandidates(sources).map(({ id, candidates }) => [
       id,
       candidates.map(
-        ({ entry, loaded }) =>
-          `${entry.kind}:${entry.name}${loaded ? '' : ' (not loaded)'}`,
+        ({ entry, loaded, installed }) =>
+          `${entry.kind}:${entry.name}${loaded ? '' : ' (not loaded)'}${installed ? ' (installed)' : ''}`,
       ),
     ]),
   );
@@ -54,6 +55,7 @@ describe('collectFontFamilyCandidates', () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "installed": [],
         "project": [
           "family:Noto Sans JP",
           "family:My Font",
@@ -139,5 +141,41 @@ describe('collectFontFamilyCandidates', () => {
     });
     expect(project).toEqual(['family:A']);
     expect(theme).toEqual(['family:B (not loaded)']);
+  });
+
+  it('tells families that only fonts installed on the device back', () => {
+    const { project } = summarize({
+      projectFonts: fontsOf(
+        'fonts.css',
+        `@font-face { font-family: Installed; src: local("Installed W3"); font-weight: 300; }
+@font-face { font-family: Installed; src: local("Installed W6"); font-weight: 600; }
+@font-face { font-family: Mixed; src: local("Mixed W3"); }
+@font-face { font-family: Mixed; src: url(mixed-bold.woff2); font-weight: 700; }
+@font-face { font-family: Copied; src: local("Copied"), url(copied.woff2); }
+`,
+      ),
+      themeFonts: [],
+    });
+    expect(project).toEqual([
+      'family:Installed (installed)',
+      'family:Mixed',
+      'family:Copied',
+    ]);
+  });
+
+  it('offers the families the project names but nothing defines as installed', () => {
+    const custom = `:root { --vs-font-family: "Hiragino Mincho ProN", "my font", serif; }
+h1 { font-family: Roboto, "Gen Shin Gothic P", sans-serif; }`;
+    const { installed } = summarize({
+      projectFonts: fontsOf('fonts.css', projectCss),
+      themeFonts: fontsOf('', themeCss),
+      usedFamilies: collectUsedFontFamilies([
+        { path: 'custom.css', css: custom },
+      ]),
+    });
+    expect(installed).toEqual([
+      'family:Hiragino Mincho ProN (installed)',
+      'family:Gen Shin Gothic P (installed)',
+    ]);
   });
 });
