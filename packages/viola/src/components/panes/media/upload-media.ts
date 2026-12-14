@@ -50,16 +50,15 @@ export async function uploadMediaFiles(
       (candidate) => taken.has(candidate.toLowerCase()),
     );
   };
-  const { accepted, oversized } = partitionByMediaFileSize(
-    files,
-    $limits.mediaFileSize,
-  );
+  const limit = $limits.mediaFileSize;
   const saved: string[] = [];
-  const problems: UploadProblem[] = oversized.map((file) => ({
-    ...file,
-    reason: 'too-large',
-  }));
-  for (const file of accepted) {
+  const problems: UploadProblem[] = [];
+  for (const file of files) {
+    const [oversized] = partitionByMediaFileSize([file], limit).oversized;
+    if (oversized) {
+      problems.push({ ...oversized, reason: 'too-large' });
+      continue;
+    }
     if (file.type.startsWith('image/')) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());

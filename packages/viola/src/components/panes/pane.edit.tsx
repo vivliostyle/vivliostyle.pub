@@ -25,9 +25,13 @@ export const Pane = createPane<EditPaneProperty>({
   title: Title,
   content: (props) => (
     <ScrollOverflow>
-      <ModeToggle {...props} />
+      <div className="sticky top-0 z-10 bg-background">
+        <ModeToggle {...props} />
+        {/* Media is dropped anywhere in the document, so the notice must stay
+            in view however far the pane is scrolled */}
+        <RejectedMedia {...props} />
+      </div>
       <SaveFailure {...props} />
-      <RejectedMedia {...props} />
       <Suspense
         fallback={
           <div className="grid size-full place-items-center">
@@ -68,7 +72,7 @@ function ModeToggle({
   });
   const isSource = mode === 'source';
   return (
-    <div className="sticky top-0 z-10 flex justify-end bg-background p-2">
+    <div className="flex justify-end p-2">
       <Button
         variant="ghost"
         size="sm"
