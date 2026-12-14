@@ -84,6 +84,68 @@ x"; src: local("Name"), url( 'b c.woff' ); }
     ]);
   });
 
+  it('reads the technologies of a source as CSS names them', () => {
+    const css = String.raw`@font-face { font-family: A; src:
+      url(a.woff2) tech(variations),
+      url(b.woff2) tech( COLOR-colrv1 ,palettes,v\61riations ),
+      url(c.woff2) format(woff2),
+      url(d.woff2) format("x\"y"); }`;
+    const { faces, diagnostics } = scanFontCss(css);
+    expect(faces[0].src).toEqual([
+      { kind: 'url', url: 'a.woff2', tech: 'variations' },
+      {
+        kind: 'url',
+        url: 'b.woff2',
+        tech: 'color-COLRv1, palettes, variations',
+      },
+      { kind: 'url', url: 'c.woff2', format: 'woff2' },
+      { kind: 'url', url: 'd.woff2', format: 'x"y' },
+    ]);
+    expect(diagnostics).toEqual([]);
+  });
+
+  it.each([
+    ['a string', 'tech("variations")'],
+    [
+      'a string that closes the rule',
+      'tech("x)} body{outline:5px solid red} @font-face{font-family:Y;src:url(b")',
+    ],
+    ['a semicolon', 'tech(variations;color-SVG)'],
+    ['braces', 'tech({variations})'],
+    ['a nested function', 'tech(x(variations))'],
+    ['an unknown name', 'tech(variation)'],
+    ['names without commas', 'tech(variations palettes)'],
+    ['a trailing comma', 'tech(variations,)'],
+    ['no name', 'tech()'],
+    ['several formats', 'format(woff2, woff)'],
+    ['an unknown format name', 'format(woff2-variations)'],
+    ['tech() before format()', 'tech(variations) format(woff2)'],
+    ['format() twice', 'format(woff2) format(woff)'],
+    ['another function', 'foo(woff2)'],
+    ['another value', 'woff2'],
+  ])('leaves out a source with %s in its hints', (_, hint) => {
+    const css = `@font-face { font-family: A; src: url(a.woff2) ${hint}, url(b.woff2); }`;
+    const { faces, diagnostics } = scanFontCss(css);
+    expect(faces[0].src).toEqual([{ kind: 'url', url: 'b.woff2' }]);
+    expect(faces[0].ignoredSrc).toEqual([{ kind: 'url', url: 'a.woff2' }]);
+    expect(diagnostics).toContainEqual({
+      code: 'invalid-font-src',
+      offset: css.indexOf('src:') + 4,
+    });
+  });
+
+  it('leaves out local() followed by hints', () => {
+    const css =
+      '@font-face { font-family: A; src: local(A) format(woff2), url(b.woff2); }';
+    const { faces, diagnostics } = scanFontCss(css);
+    expect(faces[0].src).toEqual([{ kind: 'url', url: 'b.woff2' }]);
+    expect(faces[0].ignoredSrc).toEqual([{ kind: 'local', name: 'A' }]);
+    expect(diagnostics).toContainEqual({
+      code: 'invalid-font-src',
+      offset: css.indexOf('src:') + 4,
+    });
+  });
+
   it('keeps the last valid declaration of a descriptor', () => {
     const [face] = scanFontCss(
       '@font-face{font-family:A;font-weight:300;font-weight:700;font-weight:900!important;src:url(a.woff2)}',
@@ -241,6 +303,14 @@ describe('addFontFace', () => {
         addFontFace('', {
           ...face,
           descriptors: { 'font-weight': '400; color: red' },
+        }),
+      'invalid-value',
+    );
+    expectEditError(
+      () =>
+        addFontFace('', {
+          ...face,
+          src: [{ kind: 'url', url: 'a.woff2', tech: 'variations) x(' }],
         }),
       'invalid-value',
     );

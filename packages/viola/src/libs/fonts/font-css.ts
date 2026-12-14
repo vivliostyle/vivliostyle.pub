@@ -40,6 +40,8 @@ export interface FontFaceRule {
   /** `undefined` when `font-family` is missing or not a single family name. */
   family: string | undefined;
   src: FontSrcEntry[];
+  /** The sources CSS cannot parse, which `src` leaves out, without their hints. */
+  ignoredSrc: FontSrcEntry[];
   /** The effective declaration of each descriptor, `font-family` and `src` included. */
   descriptors: Record<string, FontFaceDescriptor>;
 }
@@ -53,11 +55,16 @@ export interface FontCssImport {
   effective: boolean;
 }
 
+export type FontCssDiagnostic =
+  | CssDiagnostic
+  /** A source of `src` that CSS cannot parse, left out of `src`. */
+  | { code: 'invalid-font-src'; offset: number };
+
 export interface FontCss {
   imports: FontCssImport[];
   /** Top-level `@font-face` rules in source order. */
   faces: FontFaceRule[];
-  diagnostics: CssDiagnostic[];
+  diagnostics: FontCssDiagnostic[];
 }
 
 export type FontCssEditErrorCode =
@@ -135,7 +142,73 @@ function readArgument(args: string): string {
     : tokens.map(unescapeCss).join(' ');
 }
 
-function readSrc(value: string): FontSrcEntry[] {
+// CSS Fonts 4 `<font-tech>`
+const FONT_TECHS = new Map(
+  [
+    'features-opentype',
+    'features-aat',
+    'features-graphite',
+    'color-COLRv0',
+    'color-COLRv1',
+    'color-SVG',
+    'color-sbix',
+    'color-CBDT',
+    'variations',
+    'palettes',
+    'incremental',
+  ].map((tech) => [tech.toLowerCase(), tech]),
+);
+
+function readFontTech(args: string): string | undefined {
+  const tokens = new CssScanner(args).scanValue();
+  const techs: string[] = [];
+  for (const [i, token] of tokens.entries()) {
+    if (i % 2 === 1) {
+      if (token !== ',') {
+        return undefined;
+      }
+      continue;
+    }
+    const tech = IDENT.test(token)
+      ? FONT_TECHS.get(unescapeCss(token).toLowerCase())
+      : undefined;
+    if (!tech) {
+      return undefined;
+    }
+    techs.push(tech);
+  }
+  return tokens.length % 2 === 1 ? techs.join(', ') : undefined;
+}
+
+// CSS Fonts 4 `<font-format>` keywords
+const FONT_FORMATS = new Set([
+  'collection',
+  'embedded-opentype',
+  'opentype',
+  'svg',
+  'truetype',
+  'woff',
+  'woff2',
+]);
+
+function readFontFormat(args: string): string | undefined {
+  const tokens = new CssScanner(args).scanValue();
+  if (tokens.length !== 1) {
+    return undefined;
+  }
+  const [token] = tokens;
+  if (isQuoted(token)) {
+    return readQuoted(token);
+  }
+  const format = IDENT.test(token) ? unescapeCss(token).toLowerCase() : '';
+  return FONT_FORMATS.has(format) ? format : undefined;
+}
+
+/** Sources CSS cannot parse are left out, as a browser skips them. */
+function readSrc(value: string): {
+  entries: FontSrcEntry[];
+  ignored: FontSrcEntry[];
+} {
   const groups: string[][] = [[]];
   for (const token of new CssScanner(value).scanValue()) {
     if (token === ',') {
@@ -145,25 +218,44 @@ function readSrc(value: string): FontSrcEntry[] {
     }
   }
   const entries: FontSrcEntry[] = [];
+  const ignored: FontSrcEntry[] = [];
   for (const [first, ...rest] of groups) {
     const fn = first ? readFunction(first) : null;
     if (fn?.name === 'local') {
-      entries.push({ kind: 'local', name: readArgument(fn.args) });
+      const entry: FontSrcEntry = {
+        kind: 'local',
+        name: readArgument(fn.args),
+      };
+      (rest.length > 0 ? ignored : entries).push(entry);
     } else if (fn?.name === 'url') {
       // An unquoted URL is a single token, not a sequence of values
       const raw = fn.args.trim();
       const url = isQuoted(raw) ? readArgument(raw) : unescapeCss(raw);
       const entry: FontSrcEntry = { kind: 'url', url };
-      for (const token of rest) {
-        const hint = readFunction(token);
-        if (hint?.name === 'format' || hint?.name === 'tech') {
-          entry[hint.name] = readArgument(hint.args);
-        }
+      // `format()` then `tech()`, each at most once, and nothing else
+      const hints = rest.map(readFunction);
+      const [formatHint, techHint] =
+        hints[0]?.name === 'format' ? hints : [undefined, ...hints];
+      let valid =
+        hints.length <= 2 &&
+        hints.length === (formatHint ? 1 : 0) + (techHint ? 1 : 0) &&
+        (!techHint || techHint.name === 'tech');
+      if (valid && formatHint) {
+        entry.format = readFontFormat(formatHint.args);
+        valid = entry.format !== undefined;
       }
-      entries.push(entry);
+      if (valid && techHint) {
+        entry.tech = readFontTech(techHint.args);
+        valid = entry.tech !== undefined;
+      }
+      if (valid) {
+        entries.push(entry);
+      } else {
+        ignored.push({ kind: 'url', url });
+      }
     }
   }
-  return entries;
+  return { entries, ignored };
 }
 
 function analyze(css: string): Analysis {
@@ -214,6 +306,7 @@ export function scanFontCss(css: string): FontCss {
     end,
     effective: start < firstOtherRule,
   }));
+  const diagnostics: FontCssDiagnostic[] = scanner.diagnostics;
   return {
     imports,
     faces: faces.map(({ rule, declarations }) => {
@@ -232,16 +325,23 @@ export function scanFontCss(css: string): FontCss {
         };
       }
       const family = descriptors['font-family'];
-      const src = descriptors.src;
+      const src = descriptors.src && readSrc(descriptors.src.value);
+      if (src?.ignored.length) {
+        diagnostics.push({
+          code: 'invalid-font-src',
+          offset: css.indexOf(':', descriptors.src.start) + 1,
+        });
+      }
       return {
         start: rule.start,
         end: rule.end,
         family: family ? readFamilyName(family.value) : undefined,
-        src: src ? readSrc(src.value) : [],
+        src: src?.entries ?? [],
+        ignoredSrc: src?.ignored ?? [],
         descriptors,
       };
     }),
-    diagnostics: scanner.diagnostics,
+    diagnostics,
   };
 }
 
@@ -259,8 +359,12 @@ export function serializeFontSrc(entries: readonly FontSrcEntry[]): string {
         return `local(${quoteCssString(entry.name)})`;
       }
       const format = entry.format && ` format(${quoteCssString(entry.format)})`;
-      const tech = entry.tech && ` tech(${entry.tech})`;
-      return `url(${quoteCssString(entry.url)})${format || ''}${tech || ''}`;
+      // Written as it is, unlike the other values, since CSS takes no string here
+      const tech = entry.tech && readFontTech(entry.tech);
+      if (entry.tech && !tech) {
+        throw new FontCssEditError('invalid-value');
+      }
+      return `url(${quoteCssString(entry.url)})${format || ''}${tech ? ` tech(${tech})` : ''}`;
     })
     .join(', ');
 }

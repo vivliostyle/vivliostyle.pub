@@ -92,14 +92,24 @@ export function parseFontFamilyList(value: string): string[] {
   return names;
 }
 
+/** `undefined` when the rule would not stay a single `@font-face` rule. */
 function formatFontFace(
   family: string,
   src: readonly FontSrcEntry[],
   descriptors: Record<string, FontFaceDescriptor>,
-): string {
+): string | undefined {
+  let srcValue: string;
+  try {
+    srcValue = serializeFontSrc(src);
+  } catch {
+    return undefined;
+  }
+  if (!isSafeDeclarationValue(srcValue)) {
+    return undefined;
+  }
   const declarations = [
     `font-family:${serializeFontFamily(family)}`,
-    `src:${serializeFontSrc(src)}`,
+    `src:${srcValue}`,
   ];
   for (const [name, { value }] of Object.entries(descriptors)) {
     if (
@@ -213,11 +223,12 @@ export function extractHostFontRules(
           });
         }
       }
-      if (src.length > 0) {
-        parts.push({
-          kind: 'font-face',
-          css: formatFontFace(face.family, src, face.descriptors),
-        });
+      const css =
+        src.length > 0
+          ? formatFontFace(face.family, src, face.descriptors)
+          : undefined;
+      if (css) {
+        parts.push({ kind: 'font-face', css });
       }
     }
   }
@@ -259,9 +270,11 @@ export function readExternalFontCss(
       const url = resolve(entry.url);
       return url ? [{ ...entry, url }] : [];
     });
-    return face.family && src.length > 0
-      ? [formatFontFace(face.family, src, face.descriptors)]
-      : [];
+    const formatted =
+      face.family && src.length > 0
+        ? formatFontFace(face.family, src, face.descriptors)
+        : undefined;
+    return formatted ? [formatted] : [];
   });
   return { imports, faces, reserved };
 }

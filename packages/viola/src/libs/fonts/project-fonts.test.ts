@@ -148,6 +148,22 @@ describe('readProjectFonts', () => {
     });
   });
 
+  it('lists a face by the sources CSS leaves out of it', () => {
+    const css = `
+@font-face { font-family: Broken; src: url(assets/a.woff2) tech(variation); }
+@font-face { font-family: Mixed; src: local(Mixed), url(assets/b.woff2) format(woff2, woff); }
+`;
+    expect(
+      read(css).fonts.map(({ family, faces }) => [
+        family,
+        faces.map((it) => it.source),
+      ]),
+    ).toEqual([
+      ['Broken', [{ kind: 'asset', path: 'assets/a.woff2' }]],
+      ['Mixed', [{ kind: 'asset', path: 'assets/b.woff2' }]],
+    ]);
+  });
+
   it('reads relative URLs as names of files of the entry context', () => {
     const css = `
 @font-face { font-family: Asset; src: url("assets/fonts/a.woff2"); }

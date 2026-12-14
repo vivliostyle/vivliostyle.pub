@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CssScanner } from '../css/scanner';
 import {
   composeHostFontRules,
   createStylesheetLoader,
@@ -20,6 +21,22 @@ const options: HostFontOptions = {
   entryContext: 'drafts',
   assetUrl: ({ urlPath }) => `/served/${urlPath}`,
 };
+
+const isSingleFontFace = (rule = '') => {
+  const rules = new CssScanner(rule).scanStylesheet();
+  return (
+    rules.length === 1 &&
+    rules[0].atName === 'font-face' &&
+    rules[0].end === rule.length
+  );
+};
+
+// Each value would end its rule were it written into `tech()` as read
+const UNSAFE_TECHS = [
+  '"x)} body{outline:5px solid red} @font-face{font-family:Y;src:url(b"',
+  "'variations)} .a{color:red} @font-face{font-family:Z;src:url(c'",
+  '"variations); color: red"',
+];
 
 const faceCss = (rules: { parts: { kind: string; css?: string }[] }) =>
   rules.parts.flatMap((it) => (it.kind === 'font-face' ? [it.css] : []));
@@ -261,6 +278,36 @@ describe('extractHostFontRules, for what reaches the app', () => {
   });
 });
 
+describe('extractHostFontRules, for what reaches the app, from the values of src', () => {
+  it.each(UNSAFE_TECHS)('writes only @font-face rules for tech(%s)', (tech) => {
+    const css = `@font-face { font-family: X; src: url("a.woff2") tech(${tech}), url(b.woff2) tech(variations); }
+@font-face { font-family: Y; src: url("c.woff2") tech(${tech}); }`;
+    const rules = faceCss(
+      extractHostFontRules(
+        [{ kind: 'project', path: 'fonts.css', css }],
+        options,
+      ),
+    );
+    expect(rules).toEqual([
+      '@font-face{font-family:"X";src:url("/served/b.woff2") tech(variations)}',
+    ]);
+    expect(rules.every(isSingleFontFace)).toBe(true);
+  });
+
+  it('keeps values of format(), local() and url() in strings', () => {
+    const value = 'x)} body{color:red} @font-face{font-family:Y;src:url(b';
+    const css = `@font-face { font-family: X; src: local(${JSON.stringify(value)}), url(${JSON.stringify(`https://a.test/${value}`)}) format(${JSON.stringify(value)}); }`;
+    const rules = faceCss(
+      extractHostFontRules(
+        [{ kind: 'project', path: 'fonts.css', css }],
+        options,
+      ),
+    );
+    expect(rules).toHaveLength(1);
+    expect(rules.every(isSingleFontFace)).toBe(true);
+  });
+});
+
 describe('parseFontFamilyList', () => {
   it('reads the families of a font stack', () => {
     expect(
@@ -387,6 +434,23 @@ describe('composeHostFontRules, for what reaches the app', () => {
       reserved: [{ url: 'https://kit.test/k.css', family: 'Menlo' }],
     });
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('composeHostFontRules, for what reaches the app, from the values of src', () => {
+  it('writes only @font-face rules for the faces of an external stylesheet', async () => {
+    const load = vi.fn(async (url: string) =>
+      url.endsWith('a.css')
+        ? `@import "b.css";\n${UNSAFE_TECHS.map((tech) => `@font-face { font-family: A; src: url(a.woff2) tech(${tech}); }`).join('\n')}`
+        : '@font-face { font-family: B; src: url(b.woff2) tech(color-COLRv1, variations), url(b.woff); }',
+    );
+    const { rules } = await composeHostFontRules(
+      [{ kind: 'stylesheet', url: 'https://a.test/a.css' }],
+      load,
+    );
+    expect(rules).toEqual([
+      '@font-face{font-family:"B";src:url("https://a.test/b.woff2") tech(color-COLRv1, variations), url("https://a.test/b.woff")}',
+    ]);
   });
 });
 
