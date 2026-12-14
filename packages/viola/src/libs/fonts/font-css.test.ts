@@ -147,6 +147,12 @@ describe('addStylesheetImport', () => {
     const css = `${rule}\n`;
     expect(addStylesheetImport(css, url)).toBe(css);
   });
+
+  it('does not import a URL the stylesheet spells another way', () => {
+    const css =
+      '@import url(//fonts.example.test/css2?family=A&display=swap);\n';
+    expect(addStylesheetImport(css, url)).toBe(css);
+  });
 });
 
 describe('setStylesheetImportUrl and removeStylesheetImport', () => {

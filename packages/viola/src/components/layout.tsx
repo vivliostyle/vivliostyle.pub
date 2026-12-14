@@ -1,18 +1,55 @@
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { invariant } from 'outvariant';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSnapshot } from 'valtio';
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@v/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@v/ui/dialog';
+import { cn } from '@v/ui/lib/utils';
 import { SidebarProvider, SidebarTrigger } from '@v/ui/sidebar';
 import { $ui } from '../stores/accessors';
-import type { PaneContent } from '../stores/proxies/ui';
+import { closeDedicatedModal } from '../stores/actions/modal';
+import type { PaneContent, PaneInit } from '../stores/proxies/ui';
 import { Pane, panes } from './pane';
 import { PaneContext } from './panes/util';
 import { SandboxPortal } from './sandbox-portal';
 import { SideMenu } from './side-menu';
 
+const isModalPane = (type: string): type is keyof PanePropertyMap =>
+  Object.hasOwn(panes, type) && !!panes[type as keyof PanePropertyMap].modal;
+
+/**
+ * Shows the pane the URL names as the dedicated modal. It follows the location
+ * once it has loaded, since the pane may need what the page's route opens,
+ * such as the project.
+ */
+function useModalInUrl() {
+  const type = useRouterState({
+    select: (state) => state.resolvedLocation?.search.modal,
+  });
+  const openedType = useRef<string>(undefined);
+  useEffect(() => {
+    if (type && isModalPane(type)) {
+      if ($ui.dedicatedModal?.type !== type) {
+        $ui.openModal({ type } as PaneInit);
+      }
+      openedType.current = type;
+    } else if (openedType.current) {
+      if ($ui.dedicatedModal?.type === openedType.current) {
+        $ui.closeModal();
+      }
+      openedType.current = undefined;
+    }
+  }, [type]);
+}
+
 function DedicatedModal() {
+  useModalInUrl();
   const router = useRouter();
   const uiSnap = useSnapshot($ui);
   const [open, setOpen] = useState(false);
@@ -22,6 +59,8 @@ function DedicatedModal() {
     if (uiSnap.dedicatedModal) {
       setModalContent(uiSnap.dedicatedModal);
       setOpen(true);
+    } else {
+      setOpen(false);
     }
   }, [uiSnap.dedicatedModal]);
 
@@ -39,7 +78,7 @@ function DedicatedModal() {
   const handleOpenChange = useCallback((open: boolean) => {
     if (!open) {
       setOpen(false);
-      $ui.closeModal();
+      void closeDedicatedModal();
     }
   }, []);
 
@@ -59,18 +98,35 @@ function DedicatedModal() {
 
   type Props = PanePropertyMap[typeof type];
   const Title = pane.title as React.ComponentType<Props>;
+  const Description = pane.modal?.description as
+    | React.ComponentType<Props>
+    | undefined;
 
   return (
-    <PaneContext.Provider value={{ ...pane, props, hideTitle: true }}>
+    <PaneContext.Provider
+      value={{ ...pane, props, hideTitle: true, inModal: true }}
+    >
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-4xl p-0" onAnimationEnd={purgeModal}>
-          <div className="size-full max-h-svh overflow-auto grid gap-4 p-6">
-            <DialogHeader>
-              <DialogTitle>
-                <Title {...props} />
-              </DialogTitle>
-            </DialogHeader>
-
+        <DialogContent
+          className={cn(
+            'flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col',
+            pane.modal?.className,
+          )}
+          onAnimationEnd={purgeModal}
+          // Radix warns of a dialog with no description unless told so
+          {...(Description ? {} : { 'aria-describedby': undefined })}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              <Title {...props} />
+            </DialogTitle>
+            {Description && (
+              <DialogDescription>
+                <Description {...props} />
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <div className="-mx-6 min-h-0 flex-1 overflow-auto px-6">
             <Pane content={modalContent} />
           </div>
         </DialogContent>

@@ -18,6 +18,7 @@ import {
   CssScanner,
   isSafeDeclarationValue,
 } from '../css/scanner';
+import { importsStylesheetUrl } from './stylesheet-url';
 
 export type FontSrcEntry =
   | { kind: 'url'; url: string; format?: string; tech?: string }
@@ -431,7 +432,11 @@ export function removeFontFace(css: string, at: number): string {
  * stylesheet already imports the URL.
  */
 export function addStylesheetImport(css: string, url: string): string {
-  if (scanFontCss(css).imports.some((it) => it.effective && it.url === url)) {
+  if (
+    scanFontCss(css).imports.some(
+      (it) => it.effective && importsStylesheetUrl(it.url, url),
+    )
+  ) {
     return css;
   }
   const { rules } = analyze(css);
