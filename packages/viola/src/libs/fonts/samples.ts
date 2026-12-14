@@ -9,6 +9,13 @@ const JAPANESE_SAMPLES = [
   'いろはにほへと ちりぬるを わかよたれそ',
 ];
 
+/**
+ * Text of every set a Japanese composite font is commonly split by, and some
+ * punctuation that is in none of them.
+ */
+export const COMPOSITE_SAMPLE =
+  '「吾輩は猫である」Typeset in 2026 ― ＡＢＣ１２３、カナ…';
+
 const FALLBACK_LENGTH = 24;
 // Private use characters stay: an icon font has nothing else
 const INVISIBLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Cn}\p{Z}]/u;

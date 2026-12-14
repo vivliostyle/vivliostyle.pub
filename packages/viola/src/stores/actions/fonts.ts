@@ -4,10 +4,17 @@ import type { Css2Family } from '../../libs/fonts/css2';
 import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import { fontFaceFromMetadata } from '../../libs/fonts/face-from-metadata';
 import type { FontMetadata } from '../../libs/fonts/file/metadata';
-import { addFontFace, addStylesheetImport } from '../../libs/fonts/font-css';
 import {
+  addFontFace,
+  addStylesheetImport,
+  type FontFaceInput,
+} from '../../libs/fonts/font-css';
+import {
+  type ProjectFontFace,
   type ProjectFontRemoval,
   removeProjectFont,
+  swapProjectFontFaces,
+  updateProjectFontFace,
 } from '../../libs/fonts/project-fonts';
 import { setProviderFamily } from '../../libs/fonts/provider-imports';
 import {
@@ -71,6 +78,41 @@ export async function removeProjectFonts(
       providers: fontProviders,
     }),
   );
+}
+
+/**
+ * Changes descriptors of a face of the project's font stylesheet; `null`
+ * removes one. `readFrom` is the stylesheet the face was read from.
+ */
+export async function updateProjectFontFaceDescriptors(
+  face: ProjectFontFace<FontProviderId>,
+  readFrom: string,
+  descriptors: Readonly<Record<string, string | null>>,
+) {
+  await editFontStylesheet((css) =>
+    updateProjectFontFace(
+      css,
+      face,
+      { descriptors },
+      { path: FONT_STYLESHEET_PATH, readFrom },
+    ),
+  );
+}
+
+/** Swaps the places of two faces in the project's font stylesheet. */
+export async function swapProjectFontFaceOrder(
+  a: ProjectFontFace<FontProviderId>,
+  b: ProjectFontFace<FontProviderId>,
+  readFrom: string,
+) {
+  await editFontStylesheet((css) =>
+    swapProjectFontFaces(css, a, b, { path: FONT_STYLESHEET_PATH, readFrom }),
+  );
+}
+
+/** Adds faces to the project's font stylesheet, in order, in one edit. */
+export async function addProjectFontFaces(faces: readonly FontFaceInput[]) {
+  await editFontStylesheet((css) => faces.reduce(addFontFace, css));
 }
 
 /** Adds uploaded font files to the project as faces of `family`, in one edit. */
