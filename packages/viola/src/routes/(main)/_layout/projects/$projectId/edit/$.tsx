@@ -1,31 +1,34 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { $content, $ui } from '../../../../../../stores/accessors';
-import { openProject } from '../../../../../../stores/actions/open-project';
-import type { ProjectId } from '../../../../../../stores/proxies/project';
+import {
+  type EditPaneView,
+  editPaneViewDefinition,
+} from '../../../../../../components/panes/edit-view';
+import { $content } from '../../../../../../stores/accessors';
+import { paneRoute } from '../-pane-route';
 
 export const Route = createFileRoute(
   '/(main)/_layout/projects/$projectId/edit/$',
-)({
-  beforeLoad: async ({ params, preload }) => {
-    if (preload) {
-      return;
-    }
-    try {
-      await openProject(params.projectId as ProjectId);
-    } catch {
-      throw redirect({ to: '/' });
-    }
-    const result = $content
-      .valueOrThrow()
-      .getFileByFilename(params._splat || '');
-    const contentId = result?.[0];
-    if (!contentId) {
-      throw redirect({
-        to: '/projects/$projectId',
-        params: { projectId: params.projectId },
-      });
-    }
-    $ui.showPane({ type: 'edit', contentId }, { keepIfShown: true });
-  },
-});
+)(
+  paneRoute({
+    definition: editPaneViewDefinition,
+    pane: ({
+      params,
+      view,
+    }: {
+      params: { projectId: string; _splat?: string };
+      view: EditPaneView;
+    }) => {
+      const contentId = $content
+        .valueOrThrow()
+        .getFileByFilename(params._splat || '')?.[0];
+      if (!contentId) {
+        throw redirect({
+          to: '/projects/$projectId',
+          params: { projectId: params.projectId },
+        });
+      }
+      return { type: 'edit', contentId, mode: view.mode };
+    },
+  }),
+);

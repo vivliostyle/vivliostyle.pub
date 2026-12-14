@@ -4,6 +4,7 @@ import {
   useMatch,
   useNavigate,
   useRouter,
+  useRouterState,
 } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -48,6 +49,9 @@ export function usePaneViewInUrl<S extends Record<string, unknown>>({
     ...routeMatch,
     view: pickPaneView(definition, routeMatch.search),
   };
+  // A pane that a route's `beforeLoad` shows mounts while the router still
+  // holds the matches of the previous location, such as another file's view.
+  const isLoading = useRouterState({ select: (state) => state.isLoading });
   const navigate = useNavigate();
   const router = useRouter();
   const written = useRef<S | undefined>(undefined);
@@ -65,7 +69,7 @@ export function usePaneViewInUrl<S extends Record<string, unknown>>({
   const stateKey = JSON.stringify(state);
   useEffect(() => {
     const { match, state, onExternalChange } = latest.current;
-    if (!match) {
+    if (!match || isLoading) {
       return;
     }
     const seen = pending.current.findIndex((value) =>
@@ -108,7 +112,7 @@ export function usePaneViewInUrl<S extends Record<string, unknown>>({
       });
     }, URL_UPDATE_DELAY);
     return () => clearTimeout(timer);
-  }, [urlKey, stateKey, definition, navigate, router]);
+  }, [urlKey, stateKey, isLoading, definition, navigate, router]);
 }
 
 /**
