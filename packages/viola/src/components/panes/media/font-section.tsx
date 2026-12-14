@@ -62,7 +62,7 @@ export function uploadProblemMessage(problem: UploadProblem) {
     case 'unreadable':
       return m.media_upload_error_unreadable({ filename });
     case 'too-large':
-      return m.media_upload_error_too_large({
+      return m.media_error_too_large({
         filename,
         limit: formatFileSize(problem.limit, getLocale()),
       });

@@ -122,7 +122,7 @@ function RejectedMedia({ contentId }: EditPaneProperty) {
       <ul className="grid flex-1 gap-1">
         {rejected.map(({ filename, limit }, i) => (
           <li key={i}>
-            {m.edit_image_error_too_large({
+            {m.media_error_too_large({
               filename,
               limit: formatFileSize(limit, getLocale()),
             })}
