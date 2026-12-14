@@ -35,17 +35,19 @@ describe('ApiClient', () => {
     expect(bytes).toEqual(new Uint8Array([1, 2, 3]));
   });
 
-  it('reads the limits with the bearer token', async () => {
+  it('reads the account with the bearer token', async () => {
     let seen: string | null = null;
     const api = new ApiClient({
       baseUrl: BASE,
       getAccessToken: () => 'tok-123',
       fetch: mockFetch((req) => {
         seen = req.headers.get('Authorization');
-        return Response.json({ mediaFileSize: 1000 });
+        return Response.json({ limits: { mediaFileSize: 1000 } });
       }),
     });
-    expect(await api.limits()).toEqual({ mediaFileSize: 1000 });
+    expect(await api.account()).toEqual({
+      limits: { mediaFileSize: 1000 },
+    });
     expect(seen).toBe('Bearer tok-123');
   });
 

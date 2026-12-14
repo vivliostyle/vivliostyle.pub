@@ -11,10 +11,10 @@ import {
   type ServerConfig,
 } from './deps';
 import { openApiDocumentation, openApiReferencePage } from './openapi';
+import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
 import { fileRoutes } from './routes/files';
-import { limitsRoutes } from './routes/limits';
 import { projectRoutes } from './routes/projects';
 import { syncRoutes } from './routes/sync';
 import { wellKnownRoutes } from './routes/well-known';
@@ -69,8 +69,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const projectAuth = createMiddleware<AuthEnv>((c, next) =>
     syncWsPattern.test(c.req.path) ? next() : requireBearer(c, next),
   );
-  app.use('/limits', requireBearer);
-  app.route('/', limitsRoutes());
+  app.use('/account', requireBearer);
+  app.route('/', accountRoutes());
   app.use('/projects', projectAuth);
   app.use('/projects/*', projectAuth);
   app.route('/', projectRoutes(deps));

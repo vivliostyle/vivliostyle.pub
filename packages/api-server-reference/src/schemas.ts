@@ -150,13 +150,19 @@ export const CapabilitiesSchema = v.object({
 });
 export type Capabilities = v.InferOutput<typeof CapabilitiesSchema>;
 
-// --- Limits ---
+// --- Account ---
 
 export const LimitsSchema = v.object({
   /** The largest media file, in bytes, the server accepts. */
   mediaFileSize: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 });
 export type Limits = v.InferOutput<typeof LimitsSchema>;
+
+export const AccountSchema = v.object({
+  /** The limits the server applies to what the user writes. */
+  limits: LimitsSchema,
+});
+export type Account = v.InferOutput<typeof AccountSchema>;
 
 // --- Errors ---
 

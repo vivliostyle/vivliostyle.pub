@@ -24,10 +24,10 @@ export function startLimits(): () => void {
     signedIn = { api, userId: user?.id };
     const current = ++generation;
     $limits.apply({});
-    api.limits().then(
-      (given) => {
+    api.account().then(
+      (account) => {
         if (current === generation) {
-          $limits.apply(given);
+          $limits.apply(account.limits);
         }
       },
       (error) => {

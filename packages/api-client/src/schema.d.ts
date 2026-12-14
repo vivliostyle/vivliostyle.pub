@@ -164,7 +164,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/limits": {
+    "/account": {
         parameters: {
             query?: never;
             header?: never;
@@ -172,10 +172,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Limits
-         * @description Returns the limits the server applies to what the authenticated user writes. A limit left out is up to the client.
+         * Account
+         * @description Returns what the server applies to the authenticated user's account, such as the limits on what they write. A limit left out is up to the client.
          */
-        get: operations["getLimits"];
+        get: operations["getAccount"];
         put?: never;
         post?: never;
         delete?: never;
@@ -675,7 +675,7 @@ export interface operations {
             };
         };
     };
-    getLimits: {
+    getAccount: {
         parameters: {
             query?: never;
             header?: never;
@@ -684,14 +684,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Limits */
+            /** @description Account */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        mediaFileSize?: number;
+                        limits: {
+                            mediaFileSize?: number;
+                        };
                     };
                 };
             };

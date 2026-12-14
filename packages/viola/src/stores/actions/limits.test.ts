@@ -7,7 +7,9 @@ import { $limits, $session } from '../accessors';
 import { startLimits } from './limits';
 
 function fakeApi(limits: () => Promise<Limits>) {
-  return ref({ limits: vi.fn(limits) } as unknown as ApiClient);
+  return ref({
+    account: vi.fn(async () => ({ limits: await limits() })),
+  } as unknown as ApiClient);
 }
 
 function signIn(api: ReturnType<typeof fakeApi>, id = 'alice') {
@@ -95,6 +97,6 @@ describe('startLimits', () => {
     await settle();
     $session.baseUrl = `${$session.baseUrl}/`;
     await settle();
-    expect(api.limits).toHaveBeenCalledTimes(1);
+    expect(api.account).toHaveBeenCalledTimes(1);
   });
 });
