@@ -102,13 +102,13 @@ function readDraft(
       return [];
     }
     const bounds = family.axes?.find((it) => it.tag === tag);
-    const low = Number(min);
-    const high = Number(max);
+    const low = Math.min(Number(min), Number(max));
+    const high = Math.max(Number(min), Number(max));
     if (
       !bounds ||
       min.trim() === '' ||
       max.trim() === '' ||
-      !(low >= bounds.min && high <= bounds.max && low <= high)
+      !(low >= bounds.min && high <= bounds.max)
     ) {
       invalid.add(tag);
       return [];

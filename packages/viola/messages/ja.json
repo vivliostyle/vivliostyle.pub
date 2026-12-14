@@ -127,7 +127,7 @@
   "fonts_catalog_added": "追加済み",
   "fonts_catalog_axes_description": "各範囲の両端のあいだの値を本で使えます。範囲を狭めるとファイルが小さくなります。",
   "fonts_catalog_axes_label": "範囲",
-  "fonts_catalog_axis_invalid": "{min}から{max}までの値を、小さいほうから入力してください。",
+  "fonts_catalog_axis_invalid": "{min}から{max}までの値を入力してください。",
   "fonts_catalog_axis_max_aria": "{axis}の最大値",
   "fonts_catalog_axis_min_aria": "{axis}の最小値",
   "fonts_catalog_axis_opsz": "オプティカルサイズ",

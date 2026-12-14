@@ -127,7 +127,7 @@
   "fonts_catalog_added": "Added",
   "fonts_catalog_axes_description": "Any value between the ends of each range can be used in the book. Narrower ranges make smaller files.",
   "fonts_catalog_axes_label": "Ranges",
-  "fonts_catalog_axis_invalid": "Enter values from {min} to {max}, the lower one first.",
+  "fonts_catalog_axis_invalid": "Enter values from {min} to {max}.",
   "fonts_catalog_axis_max_aria": "Highest {axis}",
   "fonts_catalog_axis_min_aria": "Lowest {axis}",
   "fonts_catalog_axis_opsz": "Optical size",
