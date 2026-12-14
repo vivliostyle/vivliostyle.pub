@@ -1,4 +1,3 @@
-import { LANGUAGES } from '@vivliostyle/cli/constants';
 import type React from 'react';
 import { use, useCallback, useState } from 'react';
 import { useSnapshot } from 'valtio';
@@ -24,11 +23,13 @@ import {
 } from '@v/ui/select';
 import { Switch } from '@v/ui/switch';
 import { m } from '../../generated/paraglide/messages';
+import { getLocale } from '../../generated/paraglide/runtime';
 import {
   useLiveCheckboxField,
   useLiveInputField,
   useLiveSelectField,
 } from '../../hooks/use-live-field';
+import { getLanguageNames } from '../../libs/language-names';
 import { $project } from '../../stores/accessors';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
 
@@ -100,6 +101,7 @@ function AuthorInput({
 function LanguageSelect({ children }: React.PropsWithChildren) {
   const snap = useSnapshot($project).valueOrThrow();
   const [open, setOpen] = useState(false);
+  const languageNames = getLanguageNames(getLocale());
 
   const handleSelect = useCallback((value: string) => {
     setOpen(false);
@@ -125,7 +127,7 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
             tabIndex={-1}
             className="sr-only inset-0 size-auto pointer-events-none"
           />
-          {LANGUAGES[snap.bibliography.language as keyof typeof LANGUAGES] || (
+          {languageNames.nameOf(snap.bibliography.language) || (
             <span className="text-muted-foreground">
               {m.bibliography_language_placeholder()}
             </span>
@@ -140,8 +142,13 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
             <CommandList>
               <CommandEmpty>{m.bibliography_language_empty()}</CommandEmpty>
               <CommandGroup>
-                {Object.entries(LANGUAGES).map(([code, name]) => (
-                  <CommandItem key={code} value={code} onSelect={handleSelect}>
+                {languageNames.options.map(({ code, name }) => (
+                  <CommandItem
+                    key={code}
+                    value={code}
+                    keywords={[name]}
+                    onSelect={handleSelect}
+                  >
                     {name}
                     <span aria-hidden="true" className="text-muted-foreground">
                       ({code})
