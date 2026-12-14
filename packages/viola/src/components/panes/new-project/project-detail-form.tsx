@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router';
-import { LANGUAGES } from '@vivliostyle/cli/constants';
 import { useMolecule } from 'bunshi/react';
 import { invariant } from 'outvariant';
 import { useCallback, useState, useTransition } from 'react';
@@ -24,8 +23,10 @@ import { Input } from '@v/ui/input';
 import { cn } from '@v/ui/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@v/ui/popover';
 import { m } from '../../../generated/paraglide/messages';
+import { getLocale } from '../../../generated/paraglide/runtime';
 import { useLiveInputField } from '../../../hooks/use-live-field';
 import { usePromiseState } from '../../../hooks/use-promise-state';
+import { getLanguageNames } from '../../../libs/language-names';
 import { getOfficialThemeTitle } from '../../../libs/official-theme-title';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
@@ -79,6 +80,8 @@ function AuthorInput({ children }: React.PropsWithChildren) {
 function LanguageSelect({ children }: React.PropsWithChildren) {
   const snap = useSnapshot($draftProject).valueOrThrow();
   const [open, setOpen] = useState(false);
+  const languageNames = getLanguageNames(getLocale());
+  const languageName = languageNames.nameOf(snap.bibliography.language);
 
   const handleSelect = useCallback((value: string) => {
     setOpen(false);
@@ -103,7 +106,9 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
             tabIndex={-1}
             className="sr-only inset-0 size-auto pointer-events-none"
           />
-          {LANGUAGES[snap.bibliography.language as keyof typeof LANGUAGES] || (
+          {languageName ? (
+            <span className="truncate">{languageName}</span>
+          ) : (
             <span className="text-muted-foreground">
               {m.new_project_language_placeholder()}
             </span>
@@ -118,11 +123,21 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
             <CommandList>
               <CommandEmpty>{m.new_project_language_empty()}</CommandEmpty>
               <CommandGroup>
-                {Object.entries(LANGUAGES).map(([code, name]) => (
-                  <CommandItem key={code} value={code} onSelect={handleSelect}>
-                    {name}
-                    <span aria-hidden="true" className="text-muted-foreground">
-                      ({code})
+                {languageNames.options.map(({ code, name }) => (
+                  <CommandItem
+                    key={code}
+                    value={code}
+                    keywords={[name]}
+                    onSelect={handleSelect}
+                  >
+                    <span>
+                      {name}{' '}
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground whitespace-nowrap"
+                      >
+                        ({code})
+                      </span>
                     </span>
                   </CommandItem>
                 ))}
