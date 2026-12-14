@@ -111,9 +111,4 @@ describe('formatFileSize', () => {
     expect(formatFileSize(1, 'en')).toBe('1 byte');
     expect(formatFileSize(999, 'en')).toBe('999 bytes');
   });
-
-  it('puts no space before a unit written in full-width characters', () => {
-    expect(formatFileSize(999, 'ja')).toBe('999バイト');
-    expect(formatFileSize(1_000, 'ja')).toBe('1 KB');
-  });
 });

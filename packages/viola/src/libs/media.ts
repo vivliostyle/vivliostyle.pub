@@ -106,22 +106,11 @@ export function formatFileSize(bytes: number, locale: string) {
       : bytes >= 1000
         ? [bytes / 1000, 'kilobyte']
         : [bytes, 'byte'];
-  const parts = new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit,
     // The short byte does not take a plural ("500 byte")
     unitDisplay: unit === 'byte' ? 'long' : 'short',
     maximumFractionDigits: 1,
-  }).formatToParts(value);
-  // No space between half-width digits and a full-width unit ("500バイト")
-  const fullWidthUnit = parts.some(
-    (part) => part.type === 'unit' && /[^ -~]/.test(part.value),
-  );
-  return parts
-    .filter(
-      (part) =>
-        !(fullWidthUnit && part.type === 'literal' && /^\s+$/.test(part.value)),
-    )
-    .map((part) => part.value)
-    .join('');
+  }).format(value);
 }
