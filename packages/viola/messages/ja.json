@@ -142,7 +142,7 @@
   "fonts_catalog_category_monospace": "等幅",
   "fonts_catalog_category_sans_serif": "サンセリフ",
   "fonts_catalog_category_serif": "セリフ",
-  "fonts_catalog_in_project": "このフォントはプロジェクトにあります。ここでスタイルを変更できます。",
+  "fonts_catalog_in_project": "このフォントはすでにプロジェクトにあります。下でスタイルを選び直し、「プロジェクトを更新」を押すと変更できます。",
   "fonts_catalog_language_all": "すべての言語",
   "fonts_catalog_language_label": "言語",
   "fonts_catalog_load_failed": "フォントの一覧を読み込めませんでした。",

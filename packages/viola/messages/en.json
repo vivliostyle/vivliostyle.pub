@@ -142,7 +142,7 @@
   "fonts_catalog_category_monospace": "Monospace",
   "fonts_catalog_category_sans_serif": "Sans serif",
   "fonts_catalog_category_serif": "Serif",
-  "fonts_catalog_in_project": "The project already has this font. Change its styles here.",
+  "fonts_catalog_in_project": "This font is already in the project. Choose its styles below and press \"Update the project\" to change them.",
   "fonts_catalog_language_all": "All languages",
   "fonts_catalog_language_label": "Language",
   "fonts_catalog_load_failed": "The list of fonts could not be loaded.",
