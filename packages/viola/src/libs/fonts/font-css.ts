@@ -53,11 +53,16 @@ export interface FontCssImport {
   effective: boolean;
 }
 
+export type FontCssDiagnostic =
+  | CssDiagnostic
+  /** A source of `src` that CSS cannot parse, left out of `src`. */
+  | { code: 'invalid-font-src'; offset: number };
+
 export interface FontCss {
   imports: FontCssImport[];
   /** Top-level `@font-face` rules in source order. */
   faces: FontFaceRule[];
-  diagnostics: CssDiagnostic[];
+  diagnostics: FontCssDiagnostic[];
 }
 
 export type FontCssEditErrorCode =
@@ -135,7 +140,58 @@ function readArgument(args: string): string {
     : tokens.map(unescapeCss).join(' ');
 }
 
-function readSrc(value: string): FontSrcEntry[] {
+// CSS Fonts 4 `<font-tech>`
+const FONT_TECHS = new Map(
+  [
+    'features-opentype',
+    'features-aat',
+    'features-graphite',
+    'color-COLRv0',
+    'color-COLRv1',
+    'color-SVG',
+    'color-sbix',
+    'color-CBDT',
+    'variations',
+    'palettes',
+    'incremental',
+  ].map((tech) => [tech.toLowerCase(), tech]),
+);
+
+function readFontTech(args: string): string | undefined {
+  const tokens = new CssScanner(args).scanValue();
+  const techs: string[] = [];
+  for (const [i, token] of tokens.entries()) {
+    if (i % 2 === 1) {
+      if (token !== ',') {
+        return undefined;
+      }
+      continue;
+    }
+    const tech = IDENT.test(token)
+      ? FONT_TECHS.get(unescapeCss(token).toLowerCase())
+      : undefined;
+    if (!tech) {
+      return undefined;
+    }
+    techs.push(tech);
+  }
+  return tokens.length % 2 === 1 ? techs.join(', ') : undefined;
+}
+
+function readFontFormat(args: string): string | undefined {
+  const tokens = new CssScanner(args).scanValue();
+  if (tokens.length !== 1) {
+    return undefined;
+  }
+  const [token] = tokens;
+  if (isQuoted(token)) {
+    return readQuoted(token);
+  }
+  return IDENT.test(token) ? unescapeCss(token) : undefined;
+}
+
+/** Sources CSS cannot parse are left out, as a browser skips them. */
+function readSrc(value: string): { entries: FontSrcEntry[]; invalid: number } {
   const groups: string[][] = [[]];
   for (const token of new CssScanner(value).scanValue()) {
     if (token === ',') {
@@ -145,6 +201,7 @@ function readSrc(value: string): FontSrcEntry[] {
     }
   }
   const entries: FontSrcEntry[] = [];
+  let invalid = 0;
   for (const [first, ...rest] of groups) {
     const fn = first ? readFunction(first) : null;
     if (fn?.name === 'local') {
@@ -154,16 +211,25 @@ function readSrc(value: string): FontSrcEntry[] {
       const raw = fn.args.trim();
       const url = isQuoted(raw) ? readArgument(raw) : unescapeCss(raw);
       const entry: FontSrcEntry = { kind: 'url', url };
+      let valid = true;
       for (const token of rest) {
         const hint = readFunction(token);
-        if (hint?.name === 'format' || hint?.name === 'tech') {
-          entry[hint.name] = readArgument(hint.args);
+        if (hint?.name === 'format') {
+          entry.format = readFontFormat(hint.args);
+          valid &&= entry.format !== undefined;
+        } else if (hint?.name === 'tech') {
+          entry.tech = readFontTech(hint.args);
+          valid &&= entry.tech !== undefined;
         }
       }
-      entries.push(entry);
+      if (valid) {
+        entries.push(entry);
+      } else {
+        invalid++;
+      }
     }
   }
-  return entries;
+  return { entries, invalid };
 }
 
 function analyze(css: string): Analysis {
@@ -214,6 +280,7 @@ export function scanFontCss(css: string): FontCss {
     end,
     effective: start < firstOtherRule,
   }));
+  const diagnostics: FontCssDiagnostic[] = scanner.diagnostics;
   return {
     imports,
     faces: faces.map(({ rule, declarations }) => {
@@ -232,16 +299,22 @@ export function scanFontCss(css: string): FontCss {
         };
       }
       const family = descriptors['font-family'];
-      const src = descriptors.src;
+      const src = descriptors.src && readSrc(descriptors.src.value);
+      if (src?.invalid) {
+        diagnostics.push({
+          code: 'invalid-font-src',
+          offset: css.indexOf(':', descriptors.src.start) + 1,
+        });
+      }
       return {
         start: rule.start,
         end: rule.end,
         family: family ? readFamilyName(family.value) : undefined,
-        src: src ? readSrc(src.value) : [],
+        src: src?.entries ?? [],
         descriptors,
       };
     }),
-    diagnostics: scanner.diagnostics,
+    diagnostics,
   };
 }
 
@@ -259,8 +332,12 @@ export function serializeFontSrc(entries: readonly FontSrcEntry[]): string {
         return `local(${quoteCssString(entry.name)})`;
       }
       const format = entry.format && ` format(${quoteCssString(entry.format)})`;
-      const tech = entry.tech && ` tech(${entry.tech})`;
-      return `url(${quoteCssString(entry.url)})${format || ''}${tech || ''}`;
+      // Written as it is, unlike the other values, since CSS takes no string here
+      const tech = entry.tech && readFontTech(entry.tech);
+      if (entry.tech && !tech) {
+        throw new FontCssEditError('invalid-value');
+      }
+      return `url(${quoteCssString(entry.url)})${format || ''}${tech ? ` tech(${tech})` : ''}`;
     })
     .join(', ');
 }
