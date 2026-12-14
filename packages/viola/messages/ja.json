@@ -146,7 +146,7 @@
   "fonts_catalog_language_all": "すべての言語",
   "fonts_catalog_language_label": "言語",
   "fonts_catalog_load_failed": "フォントの一覧を読み込めませんでした。",
-  "fonts_catalog_no_results": "該当するフォントなし",
+  "fonts_catalog_no_results": "該当するフォントがありません。",
   "fonts_catalog_nothing_chosen": "スタイルを1つ以上選んでください。",
   "fonts_catalog_result_count": "フォント：{count}件",
   "fonts_catalog_retry": "再試行",
