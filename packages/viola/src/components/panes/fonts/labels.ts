@@ -45,3 +45,20 @@ export function faceLabel(descriptors: Readonly<Record<string, string>>) {
     ...(stretch ? [m.fonts_face_stretch({ stretch })] : []),
   ].join(' · ');
 }
+
+export function categoryLabel(category: string) {
+  switch (category) {
+    case 'serif':
+      return m.fonts_catalog_category_serif();
+    case 'sans-serif':
+      return m.fonts_catalog_category_sans_serif();
+    case 'display':
+      return m.fonts_catalog_category_display();
+    case 'handwriting':
+      return m.fonts_catalog_category_handwriting();
+    case 'monospace':
+      return m.fonts_catalog_category_monospace();
+    default:
+      return category;
+  }
+}

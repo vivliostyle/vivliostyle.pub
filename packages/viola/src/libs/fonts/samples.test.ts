@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseUnicodeRange, pickFaceSamples, pickFontSamples } from './samples';
+import {
+  parseUnicodeRange,
+  pickCatalogSample,
+  pickFaceSamples,
+  pickFontSamples,
+} from './samples';
 
 describe('pickFontSamples', () => {
   it('shows the samples the font has every character of', () => {
@@ -65,5 +70,15 @@ describe('pickFaceSamples', () => {
   it('shows both samples for a face without a range', () => {
     expect(pickFaceSamples(undefined)).toHaveLength(2);
     expect(pickFaceSamples('nonsense')).toHaveLength(2);
+  });
+});
+
+describe('pickCatalogSample', () => {
+  it('shows the text of the script the family is for', () => {
+    const sample = (subsets: string[]) =>
+      pickCatalogSample({ family: 'Example', subsets });
+    expect(sample(['japanese', 'latin'])).toMatch(/吾輩/);
+    expect(sample(['latin', 'latin-ext'])).toMatch(/quick brown fox/);
+    expect(sample(['tangut'])).toBe('Example');
   });
 });

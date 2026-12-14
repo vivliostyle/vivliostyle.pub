@@ -82,3 +82,20 @@ export function pickFaceSamples(unicodeRange: string | undefined): string[] {
     unicodeRange === undefined ? undefined : parseUnicodeRange(unicodeRange);
   return ranges ? pickFontSamples(ranges) : [LATIN_SAMPLE, JAPANESE_SAMPLES[0]];
 }
+
+/**
+ * The sample of a family of a catalog, which is known only by the subsets it
+ * lists.
+ */
+export function pickCatalogSample({
+  family,
+  subsets,
+}: {
+  family: string;
+  subsets: readonly string[];
+}): string {
+  if (subsets.includes('japanese')) {
+    return JAPANESE_SAMPLES[0];
+  }
+  return subsets.includes('latin') ? LATIN_SAMPLE : family;
+}

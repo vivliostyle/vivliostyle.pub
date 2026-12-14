@@ -1,5 +1,6 @@
 import { invariant } from 'outvariant';
 
+import type { Css2Family } from '../../libs/fonts/css2';
 import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import { fontFaceFromMetadata } from '../../libs/fonts/face-from-metadata';
 import type { FontMetadata } from '../../libs/fonts/file/metadata';
@@ -8,6 +9,7 @@ import {
   type ProjectFontRemoval,
   removeProjectFont,
 } from '../../libs/fonts/project-fonts';
+import { setProviderFamily } from '../../libs/fonts/provider-imports';
 import {
   FONT_STYLESHEET_PATH,
   insertThemeStylesheetEntry,
@@ -105,4 +107,17 @@ export async function readProjectExternalStylesheetFonts() {
       loadStylesheet: loadFontStylesheet,
     },
   );
+}
+
+/**
+ * Makes the project's font stylesheet ask the provider for `family` as given,
+ * with the provider's other families in the same `@import`.
+ */
+export async function setProviderFontFamily(
+  providerId: FontProviderId,
+  family: Css2Family,
+) {
+  const provider = fontProviders.find((it) => it.id === providerId);
+  invariant(provider, 'Unknown font provider: %s', providerId);
+  await editFontStylesheet((css) => setProviderFamily(css, family, provider));
 }
