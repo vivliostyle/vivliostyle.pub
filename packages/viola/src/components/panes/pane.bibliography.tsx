@@ -102,6 +102,7 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
   const snap = useSnapshot($project).valueOrThrow();
   const [open, setOpen] = useState(false);
   const languageNames = getLanguageNames(getLocale());
+  const languageName = languageNames.nameOf(snap.bibliography.language);
 
   const handleSelect = useCallback((value: string) => {
     setOpen(false);
@@ -127,7 +128,9 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
             tabIndex={-1}
             className="sr-only inset-0 size-auto pointer-events-none"
           />
-          {languageNames.nameOf(snap.bibliography.language) || (
+          {languageName ? (
+            <span className="truncate">{languageName}</span>
+          ) : (
             <span className="text-muted-foreground">
               {m.bibliography_language_placeholder()}
             </span>
@@ -149,9 +152,14 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
                     keywords={[name]}
                     onSelect={handleSelect}
                   >
-                    {name}
-                    <span aria-hidden="true" className="text-muted-foreground">
-                      ({code})
+                    <span>
+                      {name}{' '}
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground whitespace-nowrap"
+                      >
+                        ({code})
+                      </span>
                     </span>
                   </CommandItem>
                 ))}
