@@ -105,6 +105,15 @@ describe('formatFileSize', () => {
   it('switches to megabytes where kilobytes would round up to 1,000', () => {
     expect(formatFileSize(999_949, 'en')).toBe('999.9 kB');
     expect(formatFileSize(999_950, 'en')).toBe('1 MB');
-    expect(formatFileSize(999, 'en')).toBe('999 byte');
+  });
+
+  it('writes bytes in full, in the plural where it takes one', () => {
+    expect(formatFileSize(1, 'en')).toBe('1 byte');
+    expect(formatFileSize(999, 'en')).toBe('999 bytes');
+  });
+
+  it('puts no space before a unit written in full-width characters', () => {
+    expect(formatFileSize(999, 'ja')).toBe('999バイト');
+    expect(formatFileSize(1_000, 'ja')).toBe('1 KB');
   });
 });
