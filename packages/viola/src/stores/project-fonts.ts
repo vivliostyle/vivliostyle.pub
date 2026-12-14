@@ -12,6 +12,7 @@ import {
   syncRules,
   type UnresolvedFontRule,
 } from '../libs/fonts/host-font-css';
+import { readBoundedText } from '../libs/fonts/stylesheet-url';
 import { $projects } from './accessors';
 import type { Project } from './proxies/project';
 
@@ -20,6 +21,8 @@ export const projectFontStyles = proxy({
   unresolved: [] as UnresolvedFontRule[],
   failures: [] as HostFontStylesheetFailure[],
   reserved: [] as HostFontReservedFace[],
+  /** The content of each external stylesheet fetched, by the URL the CSS names it by. */
+  fetched: {} as Record<string, string>,
   /** The document's font rules may not yet be those of the project's CSS. */
   pending: false,
 });
@@ -34,13 +37,18 @@ function appFontFamilies() {
   );
 }
 
+const STYLESHEET_TIMEOUT_MS = 20_000;
+
 export const loadFontStylesheet = createStylesheetLoader({
   fetchText: async (url) => {
-    const response = await fetch(url, { credentials: 'omit' });
+    const response = await fetch(url, {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(STYLESHEET_TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`${response.status} ${response.statusText}`);
     }
-    return await response.text();
+    return await readBoundedText(response);
   },
 });
 
@@ -138,9 +146,14 @@ function attachProjectFonts(project: Project): () => void {
       entryContext,
       assets: new Map(extracted.assets.map((it) => [it, sandbox.files[it]])),
     };
+    const fetched: Record<string, string> = {};
     const composed = await composeHostFontRules(
       extracted.parts,
-      loadFontStylesheet,
+      async (url) => {
+        const css = await loadFontStylesheet(url);
+        fetched[url] = css;
+        return css;
+      },
       { reservedFamilies },
     );
     if (disposed || run !== seq) {
@@ -154,6 +167,7 @@ function attachProjectFonts(project: Project): () => void {
     projectFontStyles.unresolved = extracted.unresolved;
     projectFontStyles.failures = composed.failures;
     projectFontStyles.reserved = composed.reserved;
+    projectFontStyles.fetched = fetched;
     projectFontStyles.pending = false;
   };
 
@@ -182,6 +196,7 @@ function attachProjectFonts(project: Project): () => void {
     projectFontStyles.unresolved = [];
     projectFontStyles.failures = [];
     projectFontStyles.reserved = [];
+    projectFontStyles.fetched = {};
     projectFontStyles.pending = false;
   };
 }

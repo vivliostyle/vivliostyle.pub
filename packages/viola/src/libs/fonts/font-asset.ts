@@ -1,9 +1,9 @@
 import { useLayoutEffect } from 'react';
 
-import { readFontFile } from '../../../libs/fonts/file/font-metadata';
-import type { FontMetadata } from '../../../libs/fonts/file/metadata';
-import { FontFileError } from '../../../libs/fonts/file/sfnt';
-import type { SandboxFile } from '../../../libs/sandbox/file';
+import type { SandboxFile } from '../sandbox/file';
+import { readFontFile } from './file/font-metadata';
+import type { FontMetadata } from './file/metadata';
+import { FontFileError } from './file/sfnt';
 
 export interface LoadedFontAsset {
   metadata: FontMetadata | FontFileError;
@@ -34,7 +34,15 @@ export function loadFontAsset(file: SandboxFile): Promise<LoadedFontAsset> {
 }
 
 async function load(file: SandboxFile): Promise<LoadedFontAsset> {
-  const bytes = await file.bytes;
+  let bytes: Uint8Array;
+  try {
+    bytes = await file.bytes;
+  } catch (error) {
+    return {
+      metadata: new FontFileError('malformed', String(error)),
+      face: null,
+    };
+  }
   // A family name of its own, so the sample never shows another font of the
   // same name, such as one installed on the device
   const face = new FontFace(
@@ -54,12 +62,25 @@ async function load(file: SandboxFile): Promise<LoadedFontAsset> {
   return { metadata, face: loadedFace };
 }
 
+// Several screens can show the same face at once; the last to go takes it out
+const documentFaceUsers = new Map<FontFace, number>();
+
 /** Puts the face in the document while the component is mounted. */
 export function useDocumentFontFace(face: FontFace | null) {
   useLayoutEffect(() => {
     if (!face) return;
-    document.fonts.add(face);
+    const users = documentFaceUsers.get(face) ?? 0;
+    documentFaceUsers.set(face, users + 1);
+    if (users === 0) {
+      document.fonts.add(face);
+    }
     return () => {
+      const left = (documentFaceUsers.get(face) ?? 1) - 1;
+      if (left > 0) {
+        documentFaceUsers.set(face, left);
+        return;
+      }
+      documentFaceUsers.delete(face);
       document.fonts.delete(face);
     };
   }, [face]);

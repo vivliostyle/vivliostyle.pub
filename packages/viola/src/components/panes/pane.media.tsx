@@ -42,7 +42,7 @@ function MediaPane(props: MediaPaneProperty) {
     setProblems([]);
     // Appended, so an upload that finishes first keeps its problems in view
     // when another is still running
-    const found = await uploadMediaFiles(files);
+    const { problems: found } = await uploadMediaFiles(files);
     setProblems((problems) => [...problems, ...found]);
   };
 
