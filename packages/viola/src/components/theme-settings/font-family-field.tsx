@@ -36,7 +36,7 @@ export interface FontFamilyPicker {
 
 interface DefinedFonts {
   project: ReadonlyMap<string, FontFamilyCandidate>;
-  theme: ReadonlySet<string>;
+  theme: ReadonlyMap<string, FontFamilyCandidate>;
 }
 
 interface FontFamilyPickerState extends FontFamilyPicker {
@@ -60,14 +60,14 @@ export function FontFamilyPickerProvider({
   const openFontsPane = picker?.openFontsPane;
   const state = useMemo<FontFamilyPickerState>(() => {
     const candidatesOf = (groupId: FontFamilyCandidateGroupId) =>
-      groups?.find(({ id }) => id === groupId)?.candidates ?? [];
+      new Map(
+        groups
+          ?.find(({ id }) => id === groupId)
+          ?.candidates.map((it) => [fontFamilyKey(it.entry.name), it]),
+      );
     const definedFonts = groups && {
-      project: new Map(
-        candidatesOf('project').map((it) => [fontFamilyKey(it.entry.name), it]),
-      ),
-      theme: new Set(
-        candidatesOf('theme').map((it) => fontFamilyKey(it.entry.name)),
-      ),
+      project: candidatesOf('project'),
+      theme: candidatesOf('theme'),
     };
     return { groups: groups ?? [], openFontsPane, definedFonts };
   }, [groups, openFontsPane]);
@@ -103,8 +103,13 @@ function viewEntry(
   }
   const key = fontFamilyKey(entry.name);
   const candidate = definedFonts?.project.get(key);
-  if (!definedFonts || (!candidate && definedFonts.theme.has(key))) {
-    return { kind: 'family', label: serializeFontFamily(entry.name) };
+  const themeCandidate = definedFonts?.theme.get(key);
+  if (!definedFonts || (!candidate && themeCandidate)) {
+    return {
+      kind: 'family',
+      label: serializeFontFamily(entry.name),
+      installed: themeCandidate?.installed,
+    };
   }
   const family = serializeFontFamilyEntry({ kind: 'family', name: entry.name });
   // Characters the font lacks fall back to the app's font, not the browser's

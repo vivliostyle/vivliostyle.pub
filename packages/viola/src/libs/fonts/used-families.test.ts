@@ -32,7 +32,7 @@ describe('collectUsedFontFamilies', () => {
     ).toEqual(['Yu Mincho', 'Hiragino Sans', 'Menlo']);
   });
 
-  it('leaves out the families that @font-face rules define', () => {
+  it('leaves out the family names of @font-face rules', () => {
     const css = `@font-face { font-family: "My Font"; src: url(my.woff2); }
 p { font-family: "My Font", "Other"; }`;
     expect(collectUsedFontFamilies([{ path: 'a.css', css }])).toEqual([
