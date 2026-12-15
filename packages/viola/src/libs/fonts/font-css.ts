@@ -770,13 +770,16 @@ export function swapFontFaces(css: string, a: number, b: number): string {
     return css;
   }
   const { faces, copies } = scanFontCss(css);
-  const copied = new Set(copies.flatMap((it) => it.faces));
-  const movable = [...faces.filter((_, i) => !copied.has(i)), ...copies];
+  const movable = [...faces, ...copies];
   const [first, second] = [a, b]
     .sort((x, y) => x - y)
     .map((at) => movable.find((it) => it.start === at));
   if (!first || !second) {
     throw new FontCssEditError('not-found');
+  }
+  // A copy and a rule of its own
+  if (second.start < first.end) {
+    throw new FontCssEditError('unsafe-edit');
   }
   return (
     css.slice(0, first.start) +

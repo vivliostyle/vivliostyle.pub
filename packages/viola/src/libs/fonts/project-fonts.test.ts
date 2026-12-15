@@ -523,5 +523,14 @@ describe("copies of a provider's family", () => {
     const [mix] = read(unknown).fonts;
     expect(mix.faces).toHaveLength(1 + faces.length);
     expect(mix.faces.every((it) => it.rule.kind === 'font-face')).toBe(true);
+    expect(mix.faces.every(isMovableFace)).toBe(true);
+    const [, first, second] = mix.faces;
+    const swapped = swapProjectFontFaces(unknown, first, second, {
+      path,
+      readFrom: unknown,
+    });
+    expect(read(swapped).fonts[0].faces[1].descriptors).toEqual(
+      second.descriptors,
+    );
   });
 });

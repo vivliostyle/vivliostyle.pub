@@ -224,6 +224,10 @@ interface OtherDraft {
   touched?: boolean;
 }
 
+/** A row added and left empty is not written. */
+const isBlankRow = (other: OtherDraft) =>
+  other.name.trim() === '' && other.value.trim() === '';
+
 function otherProblem(
   other: OtherDraft,
   others: readonly OtherDraft[],
@@ -293,13 +297,14 @@ function changesOf(
   }
   // Removals first: a row renamed to, or added as, a name another row had
   // must not have its value taken off by that row's removal
-  const kept = new Set(draft.others.map((it) => it.name.trim().toLowerCase()));
+  const others = draft.others.filter((it) => !isBlankRow(it));
+  const kept = new Set(others.map((it) => it.name.trim().toLowerCase()));
   for (const name of Object.keys(descriptors)) {
     if (!EDITED_APART.has(name) && !kept.has(name)) {
       changes[name] = null;
     }
   }
-  for (const other of draft.others) {
+  for (const other of others) {
     const name = other.name.trim().toLowerCase();
     if (descriptors[name] !== other.value) {
       changes[name] = other.value;
@@ -374,7 +379,9 @@ function FaceEditorForm({
     }) &&
     range.invalid.length === 0 &&
     range.ranges?.length !== 0 &&
-    draft.others.every((it) => !otherProblem(it, draft.others));
+    draft.others.every(
+      (it) => isBlankRow(it) || !otherProblem(it, draft.others),
+    );
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -424,9 +431,10 @@ function FaceEditorForm({
             ))}
           </datalist>
           {draft.others.map((other) => {
-            const problem = other.touched
-              ? otherProblem(other, draft.others)
-              : undefined;
+            const problem =
+              other.touched && !isBlankRow(other)
+                ? otherProblem(other, draft.others)
+                : undefined;
             const problemId = `${id}-other-${other.key}-problem`;
             const update = (patch: Partial<OtherDraft>) =>
               setOthers((others) =>

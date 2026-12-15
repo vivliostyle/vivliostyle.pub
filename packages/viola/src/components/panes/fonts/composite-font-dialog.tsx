@@ -244,15 +244,20 @@ function CompositeFontForm({
       : undefined;
   const sourceOf = (key: string | undefined) =>
     sources?.find((it) => it.key === key);
-  const group = groups.find((it) => it.key === groupKey);
+  // The faces may change while the dialog is open, and the one chosen go
+  const group =
+    groups.find((it) => it.key === groupKey) ??
+    (groups.length === 1 ? groups[0] : undefined);
   const firstSource = sourceOf(parts[0]?.source);
   const selecting = group
     ? selectingDescriptors(group.faces[0].descriptors)
-    : firstSource?.kind === 'file'
-      ? faceDescriptorsOfMetadata(firstSource.metadata)
-      : firstSource
-        ? selectingDescriptors(firstSource.face.descriptors)
-        : undefined;
+    : font
+      ? undefined
+      : firstSource?.kind === 'file'
+        ? faceDescriptorsOfMetadata(firstSource.metadata)
+        : firstSource
+          ? selectingDescriptors(firstSource.face.descriptors)
+          : undefined;
 
   const composed: CompositeFontPart[] | undefined = (() => {
     if (!family || exists || !selecting) {
@@ -357,7 +362,7 @@ function CompositeFontForm({
         {groups.length > 1 && (
           <div className="grid grid-cols-1 gap-1">
             <Label htmlFor={styleId}>{m.fonts_composite_style_label()}</Label>
-            <Select value={groupKey} onValueChange={setGroupKey}>
+            <Select value={group?.key ?? ''} onValueChange={setGroupKey}>
               <SelectTrigger id={styleId}>
                 <SelectValue />
               </SelectTrigger>

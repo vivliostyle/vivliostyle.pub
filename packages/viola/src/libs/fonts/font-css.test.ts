@@ -549,10 +549,9 @@ describe('copies', () => {
     expect(swapped.faces[1].src).toEqual([
       { kind: 'url', url: 'fonts/a.woff2' },
     ]);
-    // A rule of a copy moves only with the copy
     expectEditError(
-      () => swapFontFaces(copied, faces[0].start, faces[1].start),
-      'not-found',
+      () => swapFontFaces(copied, copies[0].start, faces[1].start),
+      'unsafe-edit',
     );
   });
 
