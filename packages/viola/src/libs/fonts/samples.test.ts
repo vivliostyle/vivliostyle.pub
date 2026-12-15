@@ -24,6 +24,23 @@ describe('pickFontSamples', () => {
     ]);
   });
 
+  it('shows the samples of the sets a font without either has', () => {
+    expect(
+      pickFontSamples([
+        [0x3400, 0x4dbf],
+        [0x4e00, 0x9fff],
+      ]),
+    ).toEqual(['春夏秋冬 花鳥風月']);
+    expect(
+      pickFontSamples([
+        [0x0030, 0x0039],
+        [0xff10, 0xff19],
+        [0xff21, 0xff3a],
+        [0xff41, 0xff5a],
+      ]),
+    ).toEqual(['0123456789 ＡＢＣａｂｃ１２３']);
+  });
+
   it('shows the first characters of a font that has neither, unassigned and invisible ones left out', () => {
     expect(
       pickFontSamples([
@@ -41,6 +58,9 @@ describe('pickFaceSamples', () => {
   it('shows what the range of a face has', () => {
     expect(pickFaceSamples('U+3041-30FF')).toEqual([
       'いろはにほへと ちりぬるを わかよたれそ',
+    ]);
+    expect(pickFaceSamples('U+2E80-2FDF, U+4E00-9FFF')).toEqual([
+      '春夏秋冬 花鳥風月',
     ]);
   });
 

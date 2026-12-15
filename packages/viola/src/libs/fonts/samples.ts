@@ -10,6 +10,19 @@ const JAPANESE_SAMPLES = [
 ];
 
 /**
+ * Shown together, of those a font has in full, when it has neither the Latin
+ * nor a Japanese sample: a part of a composite font often has only one set.
+ */
+const SET_SAMPLES = [
+  'The quick brown fox jumps over the lazy dog',
+  '0123456789',
+  '春夏秋冬 花鳥風月',
+  'いろはにほへと',
+  'ＡＢＣａｂｃ１２３',
+  '「」『』（）、。・',
+];
+
+/**
  * Text of every set a Japanese composite font is commonly split by, and some
  * punctuation that is in none of them.
  */
@@ -22,7 +35,8 @@ const INVISIBLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Cn}\p{Z}]/u;
 
 /**
  * The sample texts a font can show in full: a Latin and a Japanese one, or,
- * for a font that has neither, the first characters it has.
+ * for a font that has neither, those of the sets it has, or else the first
+ * characters it has.
  */
 export function pickFontSamples(codePoints: CodePointRanges): string[] {
   const samples: string[] = [];
@@ -37,6 +51,10 @@ export function pickFontSamples(codePoints: CodePointRanges): string[] {
   }
   if (samples.length > 0) {
     return samples;
+  }
+  const sets = SET_SAMPLES.filter((text) => coversText(codePoints, text));
+  if (sets.length > 0) {
+    return [sets.join(' ')];
   }
   let fallback = '';
   let count = 0;
