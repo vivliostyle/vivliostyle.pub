@@ -3,6 +3,7 @@ import { sep } from 'pathe';
 import { proxy, ref } from 'valtio';
 import { proxyMap } from 'valtio/utils';
 
+import type { OversizedMediaFile } from '../../libs/media';
 import type { Project } from './project';
 
 declare const contentIdBrand: unique symbol;
@@ -15,6 +16,8 @@ export interface FileContent {
   editor: Editor;
   /** The document cannot be saved as it is now; the file keeps its last save. */
   saveFailed?: boolean;
+  /** Files put into the document that were not taken, until dismissed. */
+  rejectedMedia?: OversizedMediaFile[];
 }
 
 export type HierarchicalReadingOrder = [

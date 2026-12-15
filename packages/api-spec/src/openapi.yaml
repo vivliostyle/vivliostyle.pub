@@ -58,6 +58,9 @@ tags:
       channel is a WebSocket; these HTTP endpoints provide the same data for
       clients that cannot keep a socket open. Updates use the Yjs CRDT binary
       format.
+  - name: account
+    description: Read what the server applies to the signed-in user's account, such
+      as the limits on what they write.
   - name: capabilities
     description: Discover the server name, version, and which optional features it supports.
 paths:
@@ -466,6 +469,34 @@ paths:
                     type: string
                 required:
                   - error
+  /account:
+    get:
+      operationId: getAccount
+      tags:
+        - account
+      summary: Account
+      description: Returns what the server applies to the authenticated user's
+        account, such as the limits on what they write. A limit left out is up
+        to the client.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  limits:
+                    type: object
+                    properties:
+                      mediaFileSize:
+                        type: integer
+                        minimum: 0
+                    required: []
+                required:
+                  - limits
   /projects:
     get:
       operationId: getProjects

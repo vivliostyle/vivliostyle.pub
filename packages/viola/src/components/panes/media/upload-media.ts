@@ -10,12 +10,18 @@ import { NAME_ID, resolveName } from '../../../libs/fonts/file/names';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import { rememberFontMetadata } from '../../../libs/fonts/font-asset';
 import { generateId } from '../../../libs/generate-id';
-import { availableAssetPath, categorizeAsset } from '../../../libs/media';
-import { $sandbox } from '../../../stores/accessors';
+import {
+  availableAssetPath,
+  categorizeAsset,
+  type OversizedMediaFile,
+  partitionByMediaFileSize,
+} from '../../../libs/media';
+import { $account, $sandbox } from '../../../stores/accessors';
 
 export type UploadProblem =
   | { filename: string; reason: FontFileError['reason'] }
-  | { filename: string; reason: 'unsupported' | 'unreadable' };
+  | { filename: string; reason: 'unsupported' | 'unreadable' }
+  | (OversizedMediaFile & { reason: 'too-large' });
 
 export interface UploadResult {
   /** Project paths of the files saved. */
@@ -44,9 +50,15 @@ export async function uploadMediaFiles(
       (candidate) => taken.has(candidate.toLowerCase()),
     );
   };
+  const limit = $account.limits.mediaFileSize;
   const saved: string[] = [];
   const problems: UploadProblem[] = [];
   for (const file of files) {
+    const [oversized] = partitionByMediaFileSize([file], limit).oversized;
+    if (oversized) {
+      problems.push({ ...oversized, reason: 'too-large' });
+      continue;
+    }
     if (file.type.startsWith('image/')) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());

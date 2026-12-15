@@ -2,6 +2,7 @@ import { invariant } from 'outvariant';
 import { proxy, subscribe } from 'valtio';
 
 import { type AwaiterOptions, awaiter } from '../libs/awaiter';
+import { account } from './proxies/account';
 import { extensions } from './proxies/extension';
 import { draftProjectId, projects } from './proxies/project';
 import { sandboxes } from './proxies/sandbox';
@@ -9,6 +10,7 @@ import { session } from './proxies/session';
 import { ui } from './proxies/ui';
 
 export {
+  account as $account,
   extensions as $extensions,
   projects as $projects,
   sandboxes as $sandboxes,

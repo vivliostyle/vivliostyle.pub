@@ -65,6 +65,11 @@ export function openApiDocumentation(): GenerateSpecOptions['documentation'] {
           'Exchange collaborative-editing updates for a project. The realtime channel is a WebSocket; these HTTP endpoints provide the same data for clients that cannot keep a socket open. Updates use the Yjs CRDT binary format.',
       },
       {
+        name: 'account',
+        description:
+          "Read what the server applies to the signed-in user's account, such as the limits on what they write.",
+      },
+      {
         name: 'capabilities',
         description:
           'Discover the server name, version, and which optional features it supports.',

@@ -12,6 +12,7 @@ import { generateId } from '../../libs/generate-id';
 import { SandboxFile } from '../../libs/sandbox/file';
 import { toConfigThemeEntries } from '../../libs/user-stylesheets/config';
 import { officialThemes } from '../catalog';
+import { account } from './account';
 import { Content, type ContentId } from './content';
 import { Sandbox } from './sandbox';
 import { session } from './session';
@@ -224,6 +225,13 @@ export class Project {
       },
       writeFile: (path, file) => {
         sandbox.files[path] = ref(file);
+      },
+      mediaFileSizeLimit: () => account.limits.mediaFileSize,
+      onMediaRejected: (rejected) => {
+        const file = this.content.files.get(contentId);
+        if (file) {
+          file.rejectedMedia = [...(file.rejectedMedia ?? []), rejected];
+        }
       },
     });
   }

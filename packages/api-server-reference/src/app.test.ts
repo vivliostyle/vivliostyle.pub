@@ -134,6 +134,23 @@ describe('capabilities', () => {
   });
 });
 
+describe('account', () => {
+  it('leaves every limit to the client', async () => {
+    const { app } = createApp();
+    await register(app);
+    const { accessToken } = await authenticate(app);
+    const res = await app.request('/account', { headers: bearer(accessToken) });
+    expect(res.status).toBe(200);
+    expect(await readJson(res)).toEqual({ limits: {} });
+  });
+
+  it('requires a bearer token', async () => {
+    const { app } = createApp();
+    const res = await app.request('/account');
+    expect(res.status).toBe(401);
+  });
+});
+
 describe('openapi document', () => {
   it('serves a generated OpenAPI 3.1 document', async () => {
     const { app } = createApp();
