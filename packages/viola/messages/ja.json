@@ -398,7 +398,7 @@
   "theme_settings_font_family_group_theme": "テーマのフォント",
   "theme_settings_font_family_input_aria": "{name}にフォントを追加",
   "theme_settings_font_family_input_placeholder": "フォントを追加…",
-  "theme_settings_font_family_installed": "インストール済みのフォント。インストールされていないほかの端末やサーバーでの処理、EPUBでは、ほかのフォントで表示されます。",
+  "theme_settings_font_family_installed": "インストール済みのフォント。サーバーでの処理やEPUBでは他のフォントが表示されます。",
   "theme_settings_font_family_kind_family": "フォント名",
   "theme_settings_font_family_kind_installed": "インストール済みのフォント",
   "theme_settings_font_family_kind_project": "プロジェクトのフォント",

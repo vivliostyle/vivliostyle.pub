@@ -398,7 +398,7 @@
   "theme_settings_font_family_group_theme": "Theme fonts",
   "theme_settings_font_family_input_aria": "Add a font to {name}",
   "theme_settings_font_family_input_placeholder": "Add a font…",
-  "theme_settings_font_family_installed": "Installed font. Other devices without it installed, processing on servers, and EPUB show another font instead.",
+  "theme_settings_font_family_installed": "Installed font. Processing on servers and EPUB show another font.",
   "theme_settings_font_family_kind_family": "Font name",
   "theme_settings_font_family_kind_installed": "Installed font",
   "theme_settings_font_family_kind_project": "Project font",
