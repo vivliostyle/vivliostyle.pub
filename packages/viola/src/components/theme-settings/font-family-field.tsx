@@ -7,7 +7,7 @@ import {
   TagInputTag,
   TagInputTags,
 } from '@v/ui/custom/tag-input';
-import { Plus } from '@v/ui/icon';
+import { HardDrive, Plus } from '@v/ui/icon';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../generated/paraglide/messages';
 import { serializeFontFamily } from '../../libs/fonts/font-css';
@@ -34,15 +34,18 @@ export interface FontFamilyPicker {
   openFontsPane?: () => void;
 }
 
-type ProjectFonts = ReadonlyMap<string, FontFamilyCandidate>;
+interface DefinedFonts {
+  project: ReadonlyMap<string, FontFamilyCandidate>;
+  theme: ReadonlyMap<string, FontFamilyCandidate>;
+}
 
 interface FontFamilyPickerState extends FontFamilyPicker {
-  projectFonts: ProjectFonts;
+  /** Absent where nothing tells which families the project and the theme define. */
+  definedFonts?: DefinedFonts;
 }
 
 const FontFamilyPickerContext = createContext<FontFamilyPickerState>({
   groups: [],
-  projectFonts: new Map(),
 });
 
 // Rows are memoized, so candidates reach the fields here instead of through their props
@@ -56,12 +59,17 @@ export function FontFamilyPickerProvider({
   const groups = picker?.groups;
   const openFontsPane = picker?.openFontsPane;
   const state = useMemo<FontFamilyPickerState>(() => {
-    const projectFonts = new Map(
-      groups
-        ?.find(({ id }) => id === 'project')
-        ?.candidates.map((it) => [fontFamilyKey(it.entry.name), it]),
-    );
-    return { groups: groups ?? [], openFontsPane, projectFonts };
+    const candidatesOf = (groupId: FontFamilyCandidateGroupId) =>
+      new Map(
+        groups
+          ?.find(({ id }) => id === groupId)
+          ?.candidates.map((it) => [fontFamilyKey(it.entry.name), it]),
+      );
+    const definedFonts = groups && {
+      project: candidatesOf('project'),
+      theme: candidatesOf('theme'),
+    };
+    return { groups: groups ?? [], openFontsPane, definedFonts };
   }, [groups, openFontsPane]);
   return (
     <FontFamilyPickerContext.Provider value={state}>
@@ -70,13 +78,17 @@ export function FontFamilyPickerProvider({
   );
 }
 
-type EntryKind = 'project' | 'family' | 'value';
+type EntryKind = 'project' | 'installed' | 'family' | 'value';
 
-/** The project's fonts show as fonts; anything else as the CSS it is written as. */
+/**
+ * The project's fonts and installed ones show as fonts; anything else as the
+ * CSS it is written as.
+ */
 interface EntryView {
   kind: EntryKind;
   label: string;
   style?: React.CSSProperties;
+  installed?: boolean;
 }
 
 const nameOf = (entry: FontFamilyEntry) =>
@@ -84,29 +96,39 @@ const nameOf = (entry: FontFamilyEntry) =>
 
 function viewEntry(
   entry: FontFamilyEntry,
-  projectFonts: ProjectFonts,
+  definedFonts: DefinedFonts | undefined,
 ): EntryView {
   if (entry.kind === 'value') {
     return { kind: 'value', label: entry.text };
   }
-  const candidate = projectFonts.get(fontFamilyKey(entry.name));
-  if (!candidate) {
-    return { kind: 'family', label: serializeFontFamily(entry.name) };
+  const key = fontFamilyKey(entry.name);
+  const candidate = definedFonts?.project.get(key);
+  const themeCandidate = definedFonts?.theme.get(key);
+  if (!definedFonts || (!candidate && themeCandidate)) {
+    return {
+      kind: 'family',
+      label: serializeFontFamily(entry.name),
+      installed: themeCandidate?.installed,
+    };
   }
   const family = serializeFontFamilyEntry({ kind: 'family', name: entry.name });
+  // Characters the font lacks fall back to the app's font, not the browser's
+  const style = { fontFamily: `${family}, var(--font-sans)` };
+  if (!candidate) {
+    return { kind: 'installed', label: entry.name, installed: true, style };
+  }
   return {
     kind: 'project',
     label: entry.name,
-    // Characters the font lacks fall back to the app's font, not the browser's
-    style: candidate.loaded
-      ? { fontFamily: `${family}, var(--font-sans)` }
-      : undefined,
+    installed: candidate.installed,
+    style: candidate.loaded ? style : undefined,
   };
 }
 
 const getKindLabel = (kind: EntryKind) =>
   ({
     project: m.theme_settings_font_family_kind_project,
+    installed: m.theme_settings_font_family_kind_installed,
     family: m.theme_settings_font_family_kind_family,
     value: m.theme_settings_font_family_kind_value,
   })[kind]();
@@ -115,6 +137,7 @@ const getGroupLabel = (id: FontFamilyCandidateGroupId) =>
   ({
     project: m.theme_settings_font_family_group_project,
     theme: m.theme_settings_font_family_group_theme,
+    installed: m.theme_settings_font_family_group_installed,
   })[id]();
 
 type ComboboxOption =
@@ -177,31 +200,47 @@ function buildSections(
   return sections;
 }
 
+function InstalledMark() {
+  const description = m.theme_settings_font_family_installed();
+  return (
+    <span className="inline-flex shrink-0 align-middle" title={description}>
+      <HardDrive className="size-3 text-muted-foreground" aria-hidden />
+      <span className="sr-only">{description}</span>
+    </span>
+  );
+}
+
+const showsAsFont = (kind: EntryKind) =>
+  kind === 'project' || kind === 'installed';
+
 function EntryLabel({ view }: { view: EntryView }) {
   return (
-    <span
-      className={cn('truncate', view.kind !== 'project' && 'font-mono')}
-      style={view.style}
-    >
-      {view.label}
-    </span>
+    <>
+      <span
+        className={cn('truncate', !showsAsFont(view.kind) && 'font-mono')}
+        style={view.style}
+      >
+        {view.label}
+      </span>
+      {view.installed && <InstalledMark />}
+    </>
   );
 }
 
 function OptionContent({
   option,
-  projectFonts,
+  definedFonts,
 }: {
   option: ComboboxOption;
-  projectFonts: ProjectFonts;
+  definedFonts: DefinedFonts | undefined;
 }) {
   if (option.type === 'candidate') {
     return (
-      <EntryLabel view={viewEntry(option.candidate.entry, projectFonts)} />
+      <EntryLabel view={viewEntry(option.candidate.entry, definedFonts)} />
     );
   }
   if (option.type === 'typed') {
-    const views = option.entries.map((entry) => viewEntry(entry, projectFonts));
+    const views = option.entries.map((entry) => viewEntry(entry, definedFonts));
     return (
       <>
         <Plus />
@@ -244,6 +283,7 @@ export function FontFamilyField({
   const inputRef = useRef<HTMLInputElement>(null);
   const kindIdPrefix = useId();
   const kindId = (kind: EntryKind) => `${kindIdPrefix}-${kind}`;
+  const installedId = `${kindIdPrefix}-installed`;
   const entries = useMemo(() => parseFontFamilyValue(value), [value]);
 
   const change = (next: FontFamilyEntry[], announcement: string) => {
@@ -305,7 +345,7 @@ export function FontFamilyField({
         onEmpty={() => inputRef.current?.focus()}
       >
         {entries.map((entry, index) => {
-          const view = viewEntry(entry, picker.projectFonts);
+          const view = viewEntry(entry, picker.definedFonts);
           return (
             <TagInputTag
               key={index}
@@ -313,14 +353,27 @@ export function FontFamilyField({
               removeLabel={m.theme_settings_font_family_remove_aria({
                 family: nameOf(entry),
               })}
-              aria-describedby={kindId(view.kind)}
+              aria-describedby={
+                // The description of an installed font starts by saying it is one
+                view.kind === 'installed'
+                  ? installedId
+                  : view.installed
+                    ? `${kindId(view.kind)} ${installedId}`
+                    : kindId(view.kind)
+              }
               className={cn(
-                view.kind !== 'project' &&
+                !showsAsFont(view.kind) &&
                   'border-dashed bg-background font-mono',
               )}
               style={view.style}
             >
               {view.label}
+              {view.installed && (
+                <HardDrive
+                  className="ms-1 inline size-3 align-middle text-muted-foreground"
+                  aria-hidden
+                />
+              )}
             </TagInputTag>
           );
         })}
@@ -330,6 +383,9 @@ export function FontFamilyField({
           {getKindLabel(kind)}
         </span>
       ))}
+      <span id={installedId} className="sr-only">
+        {m.theme_settings_font_family_installed()}
+      </span>
       <TagInputCombobox
         ref={inputRef}
         aria-label={m.theme_settings_font_family_input_aria({ name: label })}
@@ -345,7 +401,7 @@ export function FontFamilyField({
         }
         getSections={getSections}
         renderOption={(option) => (
-          <OptionContent option={option} projectFonts={picker.projectFonts} />
+          <OptionContent option={option} definedFonts={picker.definedFonts} />
         )}
         optionClassName={(option) =>
           option.type === 'fonts-pane'

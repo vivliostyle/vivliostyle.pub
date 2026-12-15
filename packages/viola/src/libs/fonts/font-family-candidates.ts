@@ -5,13 +5,19 @@ import {
 } from './font-family-value';
 import type { HostFontSheetRef } from './host-font-css';
 import type { ProjectFont, ProjectFontFace } from './project-fonts';
+import type { UsedFontFamily } from './used-families';
 
-export type FontFamilyCandidateGroupId = 'project' | 'theme';
+export type FontFamilyCandidateGroupId = 'project' | 'theme' | 'installed';
 
 export interface FontFamilyCandidate {
   entry: FontFamilyName;
-  /** Whether the app's document has a face of the family, to show its name in. */
+  /**
+   * Whether the app's document can draw the family, to show its name in; an
+   * installed font is drawn as the device has it, if at all.
+   */
   loaded: boolean;
+  /** Only fonts installed on the device back the family, which other devices may lack. */
+  installed: boolean;
 }
 
 export interface FontFamilyCandidateGroup {
@@ -33,19 +39,37 @@ export interface FontFamilyCandidateSources<ProviderId extends string> {
   unloadedRules?: readonly UnloadedFontRule[];
   /** External stylesheets the app's document failed to load. */
   failedStylesheets?: readonly string[];
+  /** Named in the project's `font-family` values. */
+  usedFamilies?: readonly UsedFontFamily[];
+}
+
+/**
+ * The families that the project's `font-family` values name and that
+ * neither the project nor the theme defines. Only the fonts installed on a
+ * device can draw them, and only there.
+ */
+export function findInstalledFontFamilies(
+  usedFamilies: readonly UsedFontFamily[],
+  definedFonts: readonly ProjectFont<string>[],
+): UsedFontFamily[] {
+  const defined = new Set(
+    definedFonts.map(({ family }) => fontFamilyKey(family)),
+  );
+  return usedFamilies.filter(({ name }) => !defined.has(fontFamilyKey(name)));
 }
 
 /**
  * The families a `font-family` value can pick from: those the project
- * defines, then those the theme package defines. A
- * family both define is offered as the project's, since its rules come later
- * in the cascade.
+ * defines, then those the theme package defines, then the installed ones the
+ * project names. A family both define is offered as the project's, since its
+ * rules come later in the cascade.
  */
 export function collectFontFamilyCandidates<ProviderId extends string>({
   projectFonts,
   themeFonts,
   unloadedRules = [],
   failedStylesheets = [],
+  usedFamilies = [],
 }: FontFamilyCandidateSources<ProviderId>): FontFamilyCandidateGroup[] {
   const unloaded = new Set(
     unloadedRules.map(({ sheet, start }) =>
@@ -80,6 +104,7 @@ export function collectFontFamilyCandidates<ProviderId extends string>({
       candidates.push({
         entry: familyEntry(family),
         loaded: faces.some(isLoaded(origin)),
+        installed: faces.every(({ source }) => source.kind === 'local'),
       });
     }
     return candidates;
@@ -88,5 +113,16 @@ export function collectFontFamilyCandidates<ProviderId extends string>({
   return [
     { id: 'project', candidates: familiesOf(projectFonts, 'project') },
     { id: 'theme', candidates: familiesOf(themeFonts, 'theme') },
+    {
+      id: 'installed',
+      candidates: findInstalledFontFamilies(usedFamilies, [
+        ...projectFonts,
+        ...themeFonts,
+      ]).map(({ name }) => ({
+        entry: familyEntry(name),
+        loaded: true,
+        installed: true,
+      })),
+    },
   ];
 }
