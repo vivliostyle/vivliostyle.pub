@@ -148,6 +148,8 @@ function DescriptorField({
   onChange: (draft: FieldDraft) => void;
 }) {
   const id = useId();
+  // A value read from the rule counts as one the user has already given
+  const [touched, setTouched] = useState(draft.value !== null);
   const options = fieldOptions(name);
   const selected =
     draft.value === null
@@ -157,6 +159,7 @@ function DescriptorField({
         : (optionOf(name, draft.value, options)?.value ?? CUSTOM);
   const invalid =
     draft.value !== null && !isAcceptableDescriptorValue(name, draft.value);
+  const shownInvalid = invalid && touched;
   return (
     <div className="grid grid-cols-1 gap-1">
       <Label htmlFor={id}>{FIELD_LABELS[name]()}</Label>
@@ -195,15 +198,17 @@ function DescriptorField({
             aria-label={m.fonts_face_editor_custom_value_aria({
               descriptor: name,
             })}
-            aria-invalid={invalid}
+            aria-invalid={shownInvalid}
+            aria-describedby={shownInvalid ? `${id}-invalid` : undefined}
             onChange={(event) =>
               onChange({ value: event.target.value, custom: true })
             }
+            onBlur={() => setTouched(true)}
           />
         )}
       </div>
-      {invalid && (
-        <p className="text-xs text-destructive">
+      {shownInvalid && (
+        <p id={`${id}-invalid`} className="text-xs text-destructive">
           {m.fonts_face_editor_invalid_value()}
         </p>
       )}
@@ -213,10 +218,10 @@ function DescriptorField({
 
 interface OtherDraft {
   key: number;
-  /** As read, so that the rule's declaration is found to change or remove. */
-  original?: string;
   name: string;
   value: string;
+  /** Whether the row has been left once, before which its problem is not shown. */
+  touched?: boolean;
 }
 
 function otherProblem(
@@ -255,7 +260,7 @@ function initialDraft(descriptors: Readonly<Record<string, string>>) {
   ) as Record<FieldName, FieldDraft>;
   const others: OtherDraft[] = Object.entries(descriptors)
     .filter(([name]) => !EDITED_APART.has(name))
-    .map(([name, value], key) => ({ key, original: name, name, value }));
+    .map(([name, value], key) => ({ key, name, value, touched: true }));
   return {
     fields,
     range: unicodeRangeDraftOf(descriptors['unicode-range']),
@@ -286,21 +291,18 @@ function changesOf(
   } else if (!current || !rangesEqual(current, ranges)) {
     changes['unicode-range'] = formatUnicodeRange(ranges);
   }
-  for (const other of draft.others) {
-    const name = other.name.trim().toLowerCase();
-    if (other.original && other.original !== name) {
-      changes[other.original] = null;
-    }
-    if (other.original !== name || descriptors[name] !== other.value) {
-      changes[name] = other.value;
+  // Removals first: a row renamed to, or added as, a name another row had
+  // must not have its value taken off by that row's removal
+  const kept = new Set(draft.others.map((it) => it.name.trim().toLowerCase()));
+  for (const name of Object.keys(descriptors)) {
+    if (!EDITED_APART.has(name) && !kept.has(name)) {
+      changes[name] = null;
     }
   }
-  for (const name of Object.keys(descriptors)) {
-    if (
-      !EDITED_APART.has(name) &&
-      !draft.others.some((it) => it.original === name)
-    ) {
-      changes[name] = null;
+  for (const other of draft.others) {
+    const name = other.name.trim().toLowerCase();
+    if (descriptors[name] !== other.value) {
+      changes[name] = other.value;
     }
   }
   return changes;
@@ -348,6 +350,7 @@ function FaceEditorForm({
   fontCss: string;
   onDone: () => void;
 }) {
+  const id = useId();
   const [draft, setDraft] = useState(() => initialDraft(face.descriptors));
   const [nextKey, setNextKey] = useState(draft.others.length);
   const [busy, setBusy] = useState(false);
@@ -415,13 +418,16 @@ function FaceEditorForm({
           <legend className="mb-1 text-sm font-medium">
             {m.fonts_face_editor_others_label()}
           </legend>
-          <datalist id="font-face-descriptor-names">
+          <datalist id={`${id}-names`}>
             {OTHER_DESCRIPTORS.map((name) => (
               <option key={name} value={name} />
             ))}
           </datalist>
           {draft.others.map((other) => {
-            const problem = otherProblem(other, draft.others);
+            const problem = other.touched
+              ? otherProblem(other, draft.others)
+              : undefined;
+            const problemId = `${id}-other-${other.key}-problem`;
             const update = (patch: Partial<OtherDraft>) =>
               setOthers((others) =>
                 others.map((it) =>
@@ -433,18 +439,22 @@ function FaceEditorForm({
                 <div className="flex gap-2">
                   <Input
                     value={other.name}
-                    list="font-face-descriptor-names"
+                    list={`${id}-names`}
                     className="w-2/5 font-mono"
                     aria-label={m.fonts_face_editor_other_name_aria()}
                     aria-invalid={problem !== undefined}
+                    aria-describedby={problem ? problemId : undefined}
                     onChange={(event) => update({ name: event.target.value })}
+                    onBlur={() => update({ touched: true })}
                   />
                   <Input
                     value={other.value}
                     className="flex-1 font-mono"
                     aria-label={m.fonts_face_editor_other_value_aria()}
                     aria-invalid={problem !== undefined}
+                    aria-describedby={problem ? problemId : undefined}
                     onChange={(event) => update({ value: event.target.value })}
+                    onBlur={() => update({ touched: true })}
                   />
                   <Button
                     type="button"
@@ -461,7 +471,9 @@ function FaceEditorForm({
                   </Button>
                 </div>
                 {problem && (
-                  <p className="text-xs text-destructive">{problem}</p>
+                  <p id={problemId} className="text-xs text-destructive">
+                    {problem}
+                  </p>
                 )}
               </div>
             );

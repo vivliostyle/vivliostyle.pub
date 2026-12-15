@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { Checkbox } from '@v/ui/checkbox';
 import { Input } from '@v/ui/input';
@@ -84,9 +84,12 @@ export function UnicodeRangeField({
   onChange: (draft: UnicodeRangeDraft) => void;
 }) {
   const id = useId();
+  // Ranges read from the rule count as ones the user has already given
+  const [touched, setTouched] = useState(draft.rest !== '');
   const { ranges, invalid } = readUnicodeRangeDraft(draft);
   const typed = readUnicodeRangeInput(draft.rest).ranges;
   const empty = ranges !== undefined && ranges.length === 0;
+  const problem = touched && (invalid.length > 0 || empty);
 
   const togglePreset = (presetId: UnicodeRangePresetId, on: boolean) => {
     const preset = UNICODE_RANGE_PRESETS.find((it) => it.id === presetId);
@@ -99,6 +102,7 @@ export function UnicodeRangeField({
       on && preset && invalid.length === 0
         ? formatUnicodeRange(describeRanges(typed, [preset]).rest)
         : draft.rest;
+    setTouched(true);
     onChange({ ...draft, presets, rest });
   };
 
@@ -154,23 +158,24 @@ export function UnicodeRangeField({
               value={draft.rest}
               placeholder="U+2026, U+2014-2015"
               className="font-mono"
-              aria-invalid={invalid.length > 0 || empty}
+              aria-invalid={problem}
               aria-describedby={`${id}-rest-note`}
               onChange={(event) =>
                 onChange({ ...draft, rest: event.target.value })
               }
+              onBlur={() => setTouched(true)}
             />
             <p
               id={`${id}-rest-note`}
               className={
-                invalid.length > 0 || empty
+                problem
                   ? 'text-xs text-destructive'
                   : 'text-xs text-muted-foreground'
               }
             >
-              {invalid.length > 0
+              {problem && invalid.length > 0
                 ? m.fonts_range_invalid({ tokens: invalid.join(', ') })
-                : empty
+                : problem
                   ? m.fonts_range_empty()
                   : m.fonts_range_rest_note()}
             </p>

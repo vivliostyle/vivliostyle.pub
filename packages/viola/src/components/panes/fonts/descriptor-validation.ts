@@ -29,6 +29,9 @@ function browserAccepts(name: string, value: string): boolean | undefined {
   const face = new FontFace('_', 'url(data:,)', {
     [attribute]: value,
   } as FontFaceDescriptors);
+  // The parse error also rejects `loaded`, which would surface as an
+  // unhandled rejection on every check
+  face.loaded.catch(() => {});
   return face.status !== 'error';
 }
 
