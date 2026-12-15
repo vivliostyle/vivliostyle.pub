@@ -16,7 +16,7 @@ import {
   type OversizedMediaFile,
   partitionByMediaFileSize,
 } from '../../../libs/media';
-import { $limits, $sandbox } from '../../../stores/accessors';
+import { $account, $sandbox } from '../../../stores/accessors';
 
 export type UploadProblem =
   | { filename: string; reason: FontFileError['reason'] }
@@ -50,7 +50,7 @@ export async function uploadMediaFiles(
       (candidate) => taken.has(candidate.toLowerCase()),
     );
   };
-  const limit = $limits.mediaFileSize;
+  const limit = $account.limits.mediaFileSize;
   const saved: string[] = [];
   const problems: UploadProblem[] = [];
   for (const file of files) {

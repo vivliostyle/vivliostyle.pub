@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient, Limits } from '@v/api-client';
 import { DEFAULT_MEDIA_FILE_SIZE_LIMIT } from '../../libs/media';
-import { $limits, $session } from '../accessors';
-import { startLimits } from './limits';
+import { $account, $session } from '../accessors';
+import { startAccount } from './account';
 
 function fakeApi(limits: () => Promise<Limits>) {
   return ref({
@@ -26,7 +26,7 @@ function signOut() {
 // valtio delivers changes to subscribers after a microtask
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
-describe('startLimits', () => {
+describe('startAccount', () => {
   const initialApi = $session.api;
   let stop: () => void = () => {};
 
@@ -34,46 +34,46 @@ describe('startLimits', () => {
     stop();
     signOut();
     $session.api = initialApi;
-    $limits.apply({});
+    $account.apply(undefined);
   });
 
   it('takes the limits the server gives the signed-in user', async () => {
-    stop = startLimits();
+    stop = startAccount();
     signIn(fakeApi(async () => ({ mediaFileSize: 1_000 })));
     await settle();
-    expect($limits.mediaFileSize).toBe(1_000);
+    expect($account.limits.mediaFileSize).toBe(1_000);
   });
 
   it('keeps the default for a limit the server leaves out', async () => {
-    stop = startLimits();
+    stop = startAccount();
     signIn(fakeApi(async () => ({})));
     await settle();
-    expect($limits.mediaFileSize).toBe(DEFAULT_MEDIA_FILE_SIZE_LIMIT);
+    expect($account.limits.mediaFileSize).toBe(DEFAULT_MEDIA_FILE_SIZE_LIMIT);
   });
 
   it('goes back to the default on signing out', async () => {
-    stop = startLimits();
+    stop = startAccount();
     signIn(fakeApi(async () => ({ mediaFileSize: 1_000 })));
     await settle();
     signOut();
     await settle();
-    expect($limits.mediaFileSize).toBe(DEFAULT_MEDIA_FILE_SIZE_LIMIT);
+    expect($account.limits.mediaFileSize).toBe(DEFAULT_MEDIA_FILE_SIZE_LIMIT);
   });
 
-  it('keeps the default when the limits cannot be read', async () => {
+  it('keeps the default when the account cannot be read', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    stop = startLimits();
+    stop = startAccount();
     signIn(
       fakeApi(async () => {
         throw new Error('offline');
       }),
     );
     await settle();
-    expect($limits.mediaFileSize).toBe(DEFAULT_MEDIA_FILE_SIZE_LIMIT);
+    expect($account.limits.mediaFileSize).toBe(DEFAULT_MEDIA_FILE_SIZE_LIMIT);
   });
 
   it('drops an answer that arrives after another user signed in', async () => {
-    stop = startLimits();
+    stop = startAccount();
     let answerAlice: (limits: Limits) => void = () => {};
     signIn(
       fakeApi(() => new Promise((resolve) => (answerAlice = resolve))),
@@ -87,12 +87,12 @@ describe('startLimits', () => {
     await settle();
     answerAlice({ mediaFileSize: 1_000 });
     await settle();
-    expect($limits.mediaFileSize).toBe(2_000);
+    expect($account.limits.mediaFileSize).toBe(2_000);
   });
 
-  it('reads the limits again only when who is signed in changes', async () => {
+  it('reads the account again only when who is signed in changes', async () => {
     const api = fakeApi(async () => ({ mediaFileSize: 1_000 }));
-    stop = startLimits();
+    stop = startAccount();
     signIn(api);
     await settle();
     $session.baseUrl = `${$session.baseUrl}/`;

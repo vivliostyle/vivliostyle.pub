@@ -1,9 +1,9 @@
 import { subscribe } from 'valtio';
 
-import { $limits, $session } from '../accessors';
+import { $account, $session } from '../accessors';
 
-/** Keeps the limits to those the API server gives the signed-in user. */
-export function startLimits(): () => void {
+/** Keeps the account to what the API server gives the signed-in user. */
+export function startAccount(): () => void {
   let signedIn: { api: unknown; userId: string | undefined } | undefined;
   // Bumped on every change of who is signed in, so an answer for an earlier
   // session never lands
@@ -15,7 +15,7 @@ export function startLimits(): () => void {
         signedIn = undefined;
         generation++;
       }
-      $limits.apply({});
+      $account.apply(undefined);
       return;
     }
     if (signedIn?.api === api && signedIn.userId === user?.id) {
@@ -23,15 +23,15 @@ export function startLimits(): () => void {
     }
     signedIn = { api, userId: user?.id };
     const current = ++generation;
-    $limits.apply({});
+    $account.apply(undefined);
     api.account().then(
-      (account) => {
+      (given) => {
         if (current === generation) {
-          $limits.apply(account.limits);
+          $account.apply(given);
         }
       },
       (error) => {
-        console.warn('Could not read the limits; using the defaults', error);
+        console.warn('Could not read the account; using the defaults', error);
       },
     );
   };
