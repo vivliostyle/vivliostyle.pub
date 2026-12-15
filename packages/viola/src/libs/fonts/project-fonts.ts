@@ -2,9 +2,12 @@ import { resolveStylesheetUrl } from '../user-stylesheets/url';
 import type { Css2AxisValue, Css2Request } from './css2';
 import { describeCss2Face } from './css2';
 import {
+  type FontCssCopy,
   FontCssEditError,
   type FontFaceChanges,
+  type FontFaceRule,
   type FontSrcEntry,
+  removeFontCopy,
   removeFontFace,
   removeStylesheetImport,
   scanFontCss,
@@ -13,6 +16,12 @@ import {
   updateFontFace,
 } from './font-css';
 import { type FontProvider, matchFontProvider } from './provider';
+import { type CopySelection, readCopySelection } from './provider-copy';
+import {
+  formatUnicodeRange,
+  parseUnicodeRange,
+  unionRanges,
+} from './unicode-range';
 
 /** `ProviderId` is the union of the ids of the providers the CSS was read with. */
 export type ProjectFontSource<ProviderId extends string> =
@@ -21,12 +30,22 @@ export type ProjectFontSource<ProviderId extends string> =
   /** Installed on the device; works only where it is. */
   | { kind: 'local'; name: string }
   /** A stylesheet or font file of no known provider. */
-  | { kind: 'external'; url: string };
+  | { kind: 'external'; url: string }
+  /** `@font-face` rules copied from a provider's stylesheet, which no longer depend on it. */
+  | {
+      kind: 'provider-copy';
+      providerId: ProviderId;
+      /** The stylesheet copied from. */
+      url: string;
+      /** The family copied, which the copy is renamed from. */
+      family: string;
+      selection: CopySelection;
+    };
 
 export interface FontRuleLocation {
   /** The project path of the stylesheet. */
   path: string;
-  kind: 'import' | 'font-face';
+  kind: 'import' | 'font-face' | 'copy';
   start: number;
   end: number;
 }
@@ -110,6 +129,53 @@ function descriptorsOf(
   return result;
 }
 
+/**
+ * A copy of a provider's family reads as one face, which covers what its
+ * rules cover together.
+ */
+function readCopy<ProviderId extends string>(
+  copy: FontCssCopy,
+  faces: readonly FontFaceRule[],
+  path: string,
+  providers: readonly FontProvider<ProviderId>[],
+): ProjectFontFace<ProviderId> | undefined {
+  const match = matchFontProvider(providers, copy.url);
+  const selection = readCopySelection(copy.selection);
+  const copiedFamily =
+    match?.request.families.length === 1
+      ? match.request.families[0].family
+      : undefined;
+  const rules = copy.faces.map((index) => faces[index]);
+  const family = rules[0]?.family;
+  if (!match || !selection || !copiedFamily || !family) {
+    return;
+  }
+  const { 'unicode-range': _, ...descriptors } = descriptorsOf(
+    rules[0].descriptors,
+  );
+  const ranges = rules.map((rule) => {
+    const written = rule.descriptors['unicode-range']?.value;
+    return written === undefined ? undefined : parseUnicodeRange(written);
+  });
+  return {
+    family,
+    source: {
+      kind: 'provider-copy',
+      providerId: match.provider.id,
+      url: copy.url,
+      family: copiedFamily,
+      selection,
+    },
+    rule: { path, kind: 'copy', start: copy.start, end: copy.end },
+    descriptors: ranges.every((it) => it !== undefined)
+      ? {
+          ...descriptors,
+          'unicode-range': formatUnicodeRange(unionRanges(...ranges)),
+        }
+      : descriptors,
+  };
+}
+
 const isExternalStylesheet = (url: string) =>
   /^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(url);
 
@@ -190,14 +256,30 @@ export function readProjectFonts<ProviderId extends string>(
       }
     }
 
-    for (const face of scanned.faces) {
+    const copies = new Map<number, ProjectFontFace<ProviderId>>();
+    const copied = new Set<number>();
+    for (const copy of scanned.copies) {
+      const face = readCopy(copy, scanned.faces, path, providers);
+      if (face) {
+        copies.set(copy.faces[0], face);
+        for (const index of copy.faces) {
+          copied.add(index);
+        }
+      }
+    }
+    scanned.faces.forEach((face, index) => {
+      const copy = copies.get(index);
+      if (copy) {
+        addFace(copy);
+        return;
+      }
       // A face lists what its rule names, so that it can be removed though no browser loads it
       const source = sourceOfSrc(
         [...face.src, ...face.ignoredSrc],
         path,
         entryContext,
       );
-      if (face.family && source) {
+      if (face.family && source && !copied.has(index)) {
         addFace({
           family: face.family,
           source,
@@ -205,7 +287,7 @@ export function readProjectFonts<ProviderId extends string>(
           descriptors: descriptorsOf(face.descriptors),
         });
       }
-    }
+    });
   }
   return { fonts: [...fonts.values()], stylesheets: imported };
 }
@@ -228,7 +310,7 @@ export interface RemoveProjectFontOptions<ProviderId extends string> {
  * of the stylesheet, which only go along with the whole `@import`.
  */
 export const isRemovableFace = (face: ProjectFontFace<string>) =>
-  face.rule.kind === 'font-face' || face.source.kind === 'provider';
+  face.rule.kind !== 'import' || face.source.kind === 'provider';
 
 interface RuleRemoval {
   rule: FontRuleLocation;
@@ -323,6 +405,10 @@ export function removeProjectFont<ProviderId extends string>(
       out = removeFontFace(out, start);
       continue;
     }
+    if (rule.kind === 'copy') {
+      out = removeFontCopy(out, start);
+      continue;
+    }
     if (!requested) {
       out = removeStylesheetImport(out, start);
       continue;
@@ -346,6 +432,10 @@ export function removeProjectFont<ProviderId extends string>(
 export const isEditableFace = (face: ProjectFontFace<string>) =>
   face.rule.kind === 'font-face';
 
+/** Faces whose rules stand in the stylesheet in the order they are tried. */
+export const isMovableFace = (face: ProjectFontFace<string>) =>
+  face.rule.kind !== 'import';
+
 export interface EditProjectFontOptions {
   /** The project path of the stylesheet being edited. */
   path: string;
@@ -356,11 +446,12 @@ export interface EditProjectFontOptions {
 function assertReadRule(
   css: string,
   rule: FontRuleLocation,
+  kinds: readonly FontRuleLocation['kind'][],
   { path, readFrom }: EditProjectFontOptions,
 ) {
   const { start, end } = rule;
   if (
-    rule.kind !== 'font-face' ||
+    !kinds.includes(rule.kind) ||
     rule.path !== path ||
     css.slice(start, end) !== readFrom.slice(start, end)
   ) {
@@ -379,13 +470,13 @@ export function updateProjectFontFace(
   changes: FontFaceChanges,
   options: EditProjectFontOptions,
 ): string {
-  assertReadRule(css, face.rule, options);
+  assertReadRule(css, face.rule, ['font-face'], options);
   return updateFontFace(css, face.rule.start, changes);
 }
 
 /**
- * Swaps the `@font-face` rules of two faces, which changes which of them
- * wins where their ranges overlap.
+ * Swaps the rules of two faces, `@font-face` rules or copies, which changes
+ * which of them wins where their ranges overlap.
  */
 export function swapProjectFontFaces(
   css: string,
@@ -393,7 +484,7 @@ export function swapProjectFontFaces(
   b: ProjectFontFace<string>,
   options: EditProjectFontOptions,
 ): string {
-  assertReadRule(css, a.rule, options);
-  assertReadRule(css, b.rule, options);
+  assertReadRule(css, a.rule, ['font-face', 'copy'], options);
+  assertReadRule(css, b.rule, ['font-face', 'copy'], options);
   return swapFontFaces(css, a.rule.start, b.rule.start);
 }

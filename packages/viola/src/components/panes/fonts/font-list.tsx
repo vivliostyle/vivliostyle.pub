@@ -8,6 +8,7 @@ import { m } from '../../../generated/paraglide/messages';
 import {
   type CompositeFaceCoverage,
   compositeCoverage,
+  faceCodePoints,
   groupCompositeFaces,
 } from '../../../libs/fonts/font-composition';
 import {
@@ -16,6 +17,7 @@ import {
 } from '../../../libs/fonts/font-css';
 import {
   isEditableFace,
+  isMovableFace,
   isRemovableFace,
   type ProjectFont,
   type ProjectFontFace,
@@ -23,7 +25,11 @@ import {
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
-import { parseUnicodeRange } from '../../../libs/fonts/unicode-range';
+import {
+  ALL_CODE_POINTS,
+  intersectRanges,
+  parseUnicodeRange,
+} from '../../../libs/fonts/unicode-range';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $theme } from '../../../stores/accessors';
 import {
@@ -43,7 +49,7 @@ import { FaceEditorDialog } from './face-editor-dialog';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceLabel } from './labels';
-import { rangesLabel } from './range-labels';
+import { rangesLabel, selectionLabel } from './range-labels';
 import { useProjectFonts } from './use-project-fonts';
 
 type Face = ProjectFontFace<FontProviderId>;
@@ -55,6 +61,9 @@ const isInFontStylesheet = (face: Face) =>
 const isEditableHere = (face: Face) =>
   isInFontStylesheet(face) && isEditableFace(face);
 
+const isMovableHere = (face: Face) =>
+  isInFontStylesheet(face) && isMovableFace(face);
+
 function faceProblems(face: Face, styles: FontStyles): string[] {
   const { rule, source } = face;
   const problems = styles.unresolved
@@ -62,7 +71,8 @@ function faceProblems(face: Face, styles: FontStyles): string[] {
       (it) =>
         it.sheet.kind === 'project' &&
         it.sheet.path === rule.path &&
-        it.start === rule.start,
+        it.start >= rule.start &&
+        it.start < rule.end,
     )
     .map((it) => {
       switch (it.reason) {
@@ -252,10 +262,12 @@ function FamilyCard({
   const numbered = font.faces.length > 1;
   const composites = compositesOf(font);
   // Reordered within the font stylesheet only, where the order is the source's
-  const movable = font.faces.filter(isEditableHere);
-  // Parts come from the project's files, which other sources would mix with
+  const movable = font.faces.filter(isMovableHere);
+  // A composite is made of the project's files and copies, which other sources would mix with
   const composable = font.faces.every(
-    (face) => isEditableHere(face) && face.source.kind === 'asset',
+    (face) =>
+      isMovableHere(face) &&
+      (face.source.kind === 'asset' || face.source.kind === 'provider-copy'),
   );
   const [composing, setComposing] = useState(false);
   return (
@@ -322,9 +334,15 @@ function FamilyCard({
 
 interface CompositePlace {
   coverage: CompositeFaceCoverage;
-  /** The numbers of the faces that take characters from it, as `takenBy`. */
-  takenBy: number[];
+  /** The faces that take characters from it, as `takenBy`, by number. */
+  takenBy: { number: number; label: string }[];
 }
+
+/** A copy has only the characters its provider does of those it was cut to. */
+const offeredBy = (face: Face) =>
+  face.source.kind === 'provider-copy'
+    ? faceCodePoints(face.descriptors)
+    : ALL_CODE_POINTS;
 
 function compositesOf(font: ProjectFont<FontProviderId>) {
   const places = new Map<Face, CompositePlace>();
@@ -336,9 +354,16 @@ function compositesOf(font: ProjectFont<FontProviderId>) {
     group.faces.forEach((face, i) => {
       places.set(face, {
         coverage: coverage[i],
-        takenBy: coverage[i].takenBy.map(
-          (it) => font.faces.indexOf(group.faces[it.index]) + 1,
-        ),
+        takenBy: coverage[i].takenBy.map(({ index, ranges }) => {
+          const taker = group.faces[index];
+          return {
+            number: font.faces.indexOf(taker) + 1,
+            label: rangesLabel(
+              ranges,
+              intersectRanges(offeredBy(face), offeredBy(taker)),
+            ),
+          };
+        }),
       });
     });
   }
@@ -374,18 +399,15 @@ function CompositeNotes({ place }: { place: CompositePlace }) {
       </p>
     );
   }
-  return coverage.takenBy.map((it, i) => {
-    const label = rangesLabel(it.ranges);
-    return (
-      <p
-        key={takenBy[i]}
-        className="truncate text-xs text-muted-foreground"
-        title={label}
-      >
-        {m.fonts_overlap_taken({ number: takenBy[i], ranges: label })}
-      </p>
-    );
-  });
+  return takenBy.map(({ number, label }) => (
+    <p
+      key={number}
+      className="truncate text-xs text-muted-foreground"
+      title={label}
+    >
+      {m.fonts_overlap_taken({ number, ranges: label })}
+    </p>
+  ));
 }
 
 function FaceRow({
@@ -472,41 +494,45 @@ function FaceRow({
           </span>
         )}
         <span>{label}</span>
-        {descriptors['unicode-range'] !== undefined && (
-          <RangeLabel value={descriptors['unicode-range']} />
+        {face.source.kind === 'provider-copy' ? (
+          <span>{selectionLabel(face.source.selection)}</span>
+        ) : (
+          descriptors['unicode-range'] !== undefined && (
+            <RangeLabel value={descriptors['unicode-range']} />
+          )
         )}
         <span>{sourceLabel(face.source)}</span>
         <span className="ms-auto flex items-center gap-1">
+          {isMovableHere(face) && (onMoveUp || onMoveDown) && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5"
+                disabled={!onMoveUp}
+                onClick={onMoveUp}
+                aria-label={m.fonts_move_up_aria()}
+                title={m.fonts_move_up_aria()}
+              >
+                <ArrowUp />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5"
+                disabled={!onMoveDown}
+                onClick={onMoveDown}
+                aria-label={m.fonts_move_down_aria()}
+                title={m.fonts_move_down_aria()}
+              >
+                <ArrowDown />
+              </Button>
+            </>
+          )}
           {isEditableHere(face) && (
             <>
-              {(onMoveUp || onMoveDown) && (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5"
-                    disabled={!onMoveUp}
-                    onClick={onMoveUp}
-                    aria-label={m.fonts_move_up_aria()}
-                    title={m.fonts_move_up_aria()}
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5"
-                    disabled={!onMoveDown}
-                    onClick={onMoveDown}
-                    aria-label={m.fonts_move_down_aria()}
-                    title={m.fonts_move_down_aria()}
-                  >
-                    <ArrowDown />
-                  </Button>
-                </>
-              )}
               <Button
                 type="button"
                 variant="ghost"

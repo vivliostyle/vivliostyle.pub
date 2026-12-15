@@ -15,7 +15,9 @@ export interface FamilyConflict<ProviderId extends string> {
  */
 function originOf(source: ProjectFontSource<string>): string {
   switch (source.kind) {
+    // Copies are made to be parts of a font with the project's own files
     case 'asset':
+    case 'provider-copy':
       return 'asset';
     case 'provider':
       return `provider:${source.providerId}`;

@@ -60,10 +60,28 @@ export type FontCssDiagnostic =
   /** A source of `src` that CSS cannot parse, left out of `src`. */
   | { code: 'invalid-font-src'; offset: number };
 
+/**
+ * `@font-face` rules copied from a stylesheet, kept together by a comment
+ * before and after them, which say where they came from.
+ */
+export interface FontCssCopy {
+  /** The stylesheet the rules were copied from. */
+  url: string;
+  /** What of it was copied, as the opening comment words it. */
+  selection: string[];
+  /** From the opening comment to the end of the closing one. */
+  start: number;
+  end: number;
+  /** Indices into `faces`; rules of one family, with nothing else between them. */
+  faces: number[];
+}
+
 export interface FontCss {
   imports: FontCssImport[];
   /** Top-level `@font-face` rules in source order. */
   faces: FontFaceRule[];
+  /** Runs of `faces` that are copies, in source order. */
+  copies: FontCssCopy[];
   diagnostics: FontCssDiagnostic[];
 }
 
@@ -291,6 +309,75 @@ function importPrologueEnd(rules: readonly CssRule[]): number {
   return end;
 }
 
+const COPY_START = /^\/\*\s*Copied from (\S+) for ([a-z][a-z, -]*?)\s*\*\/$/;
+const COPY_END = /^\/\*\s*End of copy from (\S+)\s*\*\/$/;
+const COPY_SELECTION_TOKEN = /^[a-z][a-z-]*$/;
+
+const copyStartComment = (url: string, selection: readonly string[]) =>
+  `/* Copied from ${url} for ${selection.join(', ')} */`;
+const copyEndComment = (url: string) => `/* End of copy from ${url} */`;
+
+/**
+ * Finds the copies by the comments between the top-level rules. A copy is
+ * recognized only while it is as written: its rules all `@font-face` of one
+ * family, between an opening and a closing comment for the same URL.
+ */
+function findCopies(
+  css: string,
+  rules: readonly CssRule[],
+  faces: readonly { rule: CssRule; family: string | undefined }[],
+): FontCssCopy[] {
+  const copies: FontCssCopy[] = [];
+  let open:
+    | { url: string; selection: string[]; start: number; faces: number[] }
+    | undefined;
+  const readGap = (from: number, to: number) => {
+    for (const match of css.slice(from, to).matchAll(/\/\*[\s\S]*?\*\//g)) {
+      const at = from + (match.index ?? 0);
+      const started = match[0].match(COPY_START);
+      if (started) {
+        const selection = started[2].split(/\s*,\s*/);
+        open = selection.every((it) => COPY_SELECTION_TOKEN.test(it))
+          ? { url: started[1], selection, start: at, faces: [] }
+          : undefined;
+        continue;
+      }
+      const ended = match[0].match(COPY_END);
+      if (ended && open) {
+        const families = new Set(open.faces.map((it) => faces[it].family));
+        if (
+          ended[1] === open.url &&
+          open.faces.length > 0 &&
+          families.size === 1 &&
+          !families.has(undefined)
+        ) {
+          copies.push({
+            url: open.url,
+            selection: open.selection,
+            start: open.start,
+            end: at + match[0].length,
+            faces: open.faces,
+          });
+        }
+        open = undefined;
+      }
+    }
+  };
+  let pos = 0;
+  for (const rule of rules) {
+    readGap(pos, rule.start);
+    const index = faces.findIndex((it) => it.rule === rule);
+    if (open && index !== -1) {
+      open.faces.push(index);
+    } else {
+      open = undefined;
+    }
+    pos = rule.end;
+  }
+  readGap(pos, css.length);
+  return copies;
+}
+
 /**
  * Reads the font rules of a stylesheet. Like the rest of the CSS handling it
  * is a tolerant scanner, since the CSS is often mid-edit; offsets refer to
@@ -307,42 +394,56 @@ export function scanFontCss(css: string): FontCss {
     effective: start < firstOtherRule,
   }));
   const diagnostics: FontCssDiagnostic[] = scanner.diagnostics;
+  const read = readFaces(css, faces, diagnostics);
   return {
     imports,
-    faces: faces.map(({ rule, declarations }) => {
-      const descriptors: Record<string, FontFaceDescriptor> = {};
-      for (const declaration of declarations) {
-        // `!important` voids a descriptor
-        if (declaration.important) {
-          continue;
-        }
-        const name = declaration.name.toLowerCase();
-        descriptors[name] = {
-          name,
-          value: css.slice(declaration.valueStart, declaration.valueEnd),
-          start: declaration.start,
-          end: declaration.end,
-        };
-      }
-      const family = descriptors['font-family'];
-      const src = descriptors.src && readSrc(descriptors.src.value);
-      if (src?.ignored.length) {
-        diagnostics.push({
-          code: 'invalid-font-src',
-          offset: css.indexOf(':', descriptors.src.start) + 1,
-        });
-      }
-      return {
-        start: rule.start,
-        end: rule.end,
-        family: family ? readFamilyName(family.value) : undefined,
-        src: src?.entries ?? [],
-        ignoredSrc: src?.ignored ?? [],
-        descriptors,
-      };
-    }),
+    faces: read,
+    copies: findCopies(
+      css,
+      rules,
+      faces.map((face, i) => ({ rule: face.rule, family: read[i].family })),
+    ),
     diagnostics,
   };
+}
+
+function readFaces(
+  css: string,
+  faces: readonly FaceRule[],
+  diagnostics: FontCssDiagnostic[],
+): FontFaceRule[] {
+  return faces.map(({ rule, declarations }) => {
+    const descriptors: Record<string, FontFaceDescriptor> = {};
+    for (const declaration of declarations) {
+      // `!important` voids a descriptor
+      if (declaration.important) {
+        continue;
+      }
+      const name = declaration.name.toLowerCase();
+      descriptors[name] = {
+        name,
+        value: css.slice(declaration.valueStart, declaration.valueEnd),
+        start: declaration.start,
+        end: declaration.end,
+      };
+    }
+    const family = descriptors['font-family'];
+    const src = descriptors.src && readSrc(descriptors.src.value);
+    if (src?.ignored.length) {
+      diagnostics.push({
+        code: 'invalid-font-src',
+        offset: css.indexOf(':', descriptors.src.start) + 1,
+      });
+    }
+    return {
+      start: rule.start,
+      end: rule.end,
+      family: family ? readFamilyName(family.value) : undefined,
+      src: src?.entries ?? [],
+      ignoredSrc: src?.ignored ?? [],
+      descriptors,
+    };
+  });
 }
 
 function quoteCssString(value: string): string {
@@ -399,8 +500,7 @@ export interface FontFaceInput {
   descriptors?: Readonly<Record<string, string>>;
 }
 
-/** Appends an `@font-face` rule after the last one, or at the end. */
-export function addFontFace(css: string, face: FontFaceInput): string {
+function formatFontFace(css: string, face: FontFaceInput): string {
   if (!face.family.trim() || face.src.length === 0) {
     throw new FontCssEditError('invalid-value');
   }
@@ -411,43 +511,106 @@ export function addFontFace(css: string, face: FontFaceInput): string {
       ([name]) => name !== 'font-family' && name !== 'src',
     ),
   ].map(([name, value]) => [name, assertDescriptor(name, value)]);
-
-  const eol = detectEol(css);
-  const minified = isMinified(css);
-  let text: string;
-  if (minified) {
-    text = `@font-face{${declarations.map(([n, v]) => `${n}:${v}`).join(';')}}`;
-  } else {
-    const unit = detectIndentUnit(css);
-    text = [
-      '@font-face {',
-      ...declarations.map(([name, value]) => `${unit}${name}: ${value};`),
-      '}',
-    ].join(eol);
+  if (isMinified(css)) {
+    return `@font-face{${declarations.map(([n, v]) => `${n}:${v}`).join(';')}}`;
   }
+  const unit = detectIndentUnit(css);
+  return [
+    '@font-face {',
+    ...declarations.map(([name, value]) => `${unit}${name}: ${value};`),
+    '}',
+  ].join(detectEol(css));
+}
 
-  const { faces } = analyze(css);
-  const last = faces.at(-1);
+/**
+ * Puts `text` after the last `@font-face` rule, or the copy it ends, or at
+ * the end; returns where it starts in the result.
+ */
+function appendAfterFontFaces(
+  css: string,
+  text: string,
+): { out: string; at: number } {
+  const { faces, copies } = scanFontCss(css);
+  const last = Math.max(faces.at(-1)?.end ?? -1, copies.at(-1)?.end ?? -1);
   const at = Math.max(
-    last ? last.rule.end : css.trimEnd().length,
+    last === -1 ? css.trimEnd().length : last,
     contentStartOf(css),
   );
+  const eol = detectEol(css);
+  const minified = isMinified(css);
   const head = css.slice(0, at);
   const tail = css.slice(at);
   let prefix = '';
   if (head.trim() !== '' && !minified) {
-    prefix = last ? eol : eol + eol;
+    prefix = last === -1 ? eol + eol : eol;
   }
   const suffix = tail === '' && !minified ? eol : '';
-  const out = head + prefix + text + suffix + tail;
+  return {
+    out: head + prefix + text + suffix + tail,
+    at: at + prefix.length,
+  };
+}
 
-  const added = scanFontCss(out).faces.find(
-    (it) => it.start === at + prefix.length,
-  );
+/** Appends an `@font-face` rule after the last one, or at the end. */
+export function addFontFace(css: string, face: FontFaceInput): string {
+  const { out, at } = appendAfterFontFaces(css, formatFontFace(css, face));
+  const added = scanFontCss(out).faces.find((it) => it.start === at);
   if (added?.family !== face.family.trim()) {
     throw new FontCssEditError('unsafe-edit');
   }
   return out;
+}
+
+export interface FontCopyInput {
+  /** The stylesheet the faces were copied from. */
+  url: string;
+  /** What of it was copied, in words of the reader of the copy. */
+  selection: readonly string[];
+  /** Faces of one family. */
+  faces: readonly FontFaceInput[];
+}
+
+/**
+ * Appends `@font-face` rules copied from a stylesheet after the last rule,
+ * between comments that keep them together as one copy.
+ */
+export function addFontCopy(css: string, copy: FontCopyInput): string {
+  const families = new Set(copy.faces.map((it) => it.family.trim()));
+  if (
+    copy.faces.length === 0 ||
+    families.size !== 1 ||
+    !/^[^\s]+$/.test(copy.url) ||
+    copy.url.includes('*/') ||
+    copy.selection.length === 0 ||
+    !copy.selection.every((it) => COPY_SELECTION_TOKEN.test(it))
+  ) {
+    throw new FontCssEditError('invalid-value');
+  }
+  const separator = isMinified(css) ? '' : detectEol(css);
+  const text = [
+    copyStartComment(copy.url, copy.selection),
+    ...copy.faces.map((face) => formatFontFace(css, face)),
+    copyEndComment(copy.url),
+  ].join(separator);
+  const { out, at } = appendAfterFontFaces(css, text);
+  const added = scanFontCss(out).copies.find((it) => it.start === at);
+  if (
+    added?.url !== copy.url ||
+    added.faces.length !== copy.faces.length ||
+    added.selection.join() !== copy.selection.join()
+  ) {
+    throw new FontCssEditError('unsafe-edit');
+  }
+  return out;
+}
+
+/** Removes the copy that starts at `at`, its comments and rules. */
+export function removeFontCopy(css: string, at: number): string {
+  const copy = scanFontCss(css).copies.find((it) => it.start === at);
+  if (!copy) {
+    throw new FontCssEditError('not-found');
+  }
+  return removeRule(css, copy.start, copy.end);
 }
 
 export interface FontFaceChanges {
@@ -598,17 +761,20 @@ export function removeStylesheetImport(css: string, at: number): string {
 }
 
 /**
- * Swaps the `@font-face` rules that start at `a` and `b`, which changes which
- * wins where their ranges overlap. Whatever is between and around them stays.
+ * Swaps the `@font-face` rules or copies that start at `a` and `b`, which
+ * changes which wins where their ranges overlap. Whatever is between and
+ * around them stays.
  */
 export function swapFontFaces(css: string, a: number, b: number): string {
   if (a === b) {
     return css;
   }
-  const { faces } = analyze(css);
+  const { faces, copies } = scanFontCss(css);
+  const copied = new Set(copies.flatMap((it) => it.faces));
+  const movable = [...faces.filter((_, i) => !copied.has(i)), ...copies];
   const [first, second] = [a, b]
     .sort((x, y) => x - y)
-    .map((at) => faces.find((it) => it.rule.start === at)?.rule);
+    .map((at) => movable.find((it) => it.start === at));
   if (!first || !second) {
     throw new FontCssEditError('not-found');
   }

@@ -17,7 +17,9 @@ import { Label } from '@v/ui/label';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@v/ui/select';
@@ -38,12 +40,25 @@ import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import { groupCompositeFaces } from '../../../libs/fonts/font-composition';
 import type { FontFaceInput } from '../../../libs/fonts/font-css';
 import { fontFamilyKey } from '../../../libs/fonts/font-family-value';
-import type { ProjectFont } from '../../../libs/fonts/project-fonts';
+import type {
+  ProjectFont,
+  ProjectFontFace,
+} from '../../../libs/fonts/project-fonts';
+import {
+  type CopySelection,
+  EmptyFontCopyError,
+} from '../../../libs/fonts/provider-copy';
 import { formatUnicodeRange } from '../../../libs/fonts/unicode-range';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $sandbox } from '../../../stores/accessors';
-import { addProjectFontFaces } from '../../../stores/actions/fonts';
-import type { FontProviderId } from '../../../stores/font-providers';
+import {
+  addCompositeFontParts,
+  type CompositeFontPart,
+} from '../../../stores/actions/fonts';
+import {
+  type FontProviderId,
+  fontProviders,
+} from '../../../stores/font-providers';
 import { useFontFiles } from './add-font-files';
 import { FamilyConflictNotice } from './family-conflict-notice';
 import { faceLabel } from './labels';
@@ -55,18 +70,35 @@ import {
 import { useProjectFonts, useThemeFonts } from './use-project-fonts';
 
 type Font = ProjectFont<FontProviderId>;
+type Face = ProjectFontFace<FontProviderId>;
 
-/** A font file of the project that a part can be made of. */
-interface PartSource {
+/**
+ * What a part can be made of: a font file of the project, or a face that a
+ * provider's stylesheet the project imports brings in, which is copied.
+ */
+type PartSource = FileSource | ProviderSource;
+interface FileSource {
+  kind: 'file';
+  key: string;
   path: string;
   metadata: FontMetadata;
+}
+interface ProviderSource {
+  kind: 'provider';
+  key: string;
+  providerId: FontProviderId;
+  face: Face;
 }
 
 interface PartDraft {
   key: number;
-  path: string | undefined;
+  /** The key of its source. */
+  source: string | undefined;
   range: UnicodeRangeDraft;
 }
+
+const providerName = (id: FontProviderId) =>
+  fontProviders.find((it) => it.id === id)?.name ?? id;
 
 const SELECTING_KEYS = ['font-weight', 'font-style', 'font-stretch'] as const;
 
@@ -77,18 +109,46 @@ const selectingDescriptors = (descriptors: Readonly<Record<string, string>>) =>
     ),
   );
 
-/** Each font file of the project that reads as a font. */
-function usePartSources(): PartSource[] | undefined {
+/**
+ * Each font file of the project that reads as a font, and each face of a
+ * provider's stylesheet that the project imports.
+ */
+function usePartSources(fonts: readonly Font[]): PartSource[] | undefined {
   const entries = useFontFiles();
   if (entries.some((entry) => !entry.loaded)) {
     return;
   }
-  return entries.flatMap(({ path, loaded }) => {
+  const files = entries.flatMap(({ path, loaded }): PartSource[] => {
     const metadata = loaded?.metadata;
     return metadata && !(metadata instanceof FontFileError)
-      ? [{ path, metadata }]
+      ? [{ kind: 'file', key: `file:${path}`, path, metadata }]
       : [];
   });
+  const faces = fonts.flatMap(({ faces }) =>
+    faces.flatMap((face): PartSource[] =>
+      face.source.kind === 'provider' && face.rule.kind === 'import'
+        ? [
+            {
+              kind: 'provider',
+              key: `provider:${JSON.stringify([face.source.url, face.family, face.tuple])}`,
+              providerId: face.source.providerId,
+              face,
+            },
+          ]
+        : [],
+    ),
+  );
+  return [...files, ...faces];
+}
+
+/** Only the presets can be copied, as the copy is cut down by them. */
+function copySelectionOf(range: UnicodeRangeDraft): CopySelection | undefined {
+  if (range.all) {
+    return 'all';
+  }
+  return range.rest.trim() === '' && range.presets.length > 0
+    ? range.presets
+    : undefined;
 }
 
 /**
@@ -138,7 +198,7 @@ function CompositeFontForm({
     useSnapshot($sandbox).valueOrThrow().vivliostyleConfig.entryContext || '';
   const projectFonts = useProjectFonts().fonts;
   const themeFonts = useThemeFonts();
-  const sources = usePartSources();
+  const sources = usePartSources(projectFonts);
   const groups = font ? groupCompositeFaces(font.faces) : [];
   const [name, setName] = useState('');
   const [groupKey, setGroupKey] = useState(groups[0]?.key);
@@ -147,26 +207,26 @@ function CompositeFontForm({
       ? [
           {
             key: 0,
-            path: undefined,
+            source: undefined,
             range: { all: false, presets: [], rest: '' },
           },
         ]
       : [
           {
             key: 0,
-            path: undefined,
+            source: undefined,
             range: { all: true, presets: [], rest: '' },
           },
           {
             key: 1,
-            path: undefined,
+            source: undefined,
             range: { all: false, presets: [], rest: '' },
           },
         ],
   );
   const [nextKey, setNextKey] = useState(parts.length);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string>();
 
   const family = font?.family ?? name.trim();
   const exists =
@@ -182,26 +242,42 @@ function CompositeFontForm({
           { projectFonts, themeFonts },
         )
       : undefined;
-  const sourceOf = (path: string | undefined) =>
-    sources?.find((it) => it.path === path);
+  const sourceOf = (key: string | undefined) =>
+    sources?.find((it) => it.key === key);
   const group = groups.find((it) => it.key === groupKey);
-  const firstSource = sourceOf(parts[0]?.path);
+  const firstSource = sourceOf(parts[0]?.source);
   const selecting = group
     ? selectingDescriptors(group.faces[0].descriptors)
-    : firstSource
+    : firstSource?.kind === 'file'
       ? faceDescriptorsOfMetadata(firstSource.metadata)
-      : undefined;
+      : firstSource
+        ? selectingDescriptors(firstSource.face.descriptors)
+        : undefined;
 
-  const faces: FontFaceInput[] | undefined = (() => {
+  const composed: CompositeFontPart[] | undefined = (() => {
     if (!family || exists || !selecting) {
       return;
     }
-    const out: FontFaceInput[] = [];
+    const out: CompositeFontPart[] = [];
     for (const part of parts) {
-      const source = sourceOf(part.path);
+      const source = sourceOf(part.source);
       const { ranges, invalid } = readUnicodeRangeDraft(part.range);
       if (!source || invalid.length > 0 || ranges?.length === 0) {
         return;
+      }
+      if (source.kind === 'provider') {
+        const selection = copySelectionOf(part.range);
+        if (!selection) {
+          return;
+        }
+        out.push({
+          kind: 'provider-copy',
+          face: source.face,
+          family,
+          descriptors: selecting,
+          selection,
+        });
+        continue;
       }
       let face: FontFaceInput;
       try {
@@ -216,10 +292,13 @@ function CompositeFontForm({
         throw error;
       }
       out.push({
-        ...face,
-        descriptors: {
-          ...selecting,
-          ...(ranges ? { 'unicode-range': formatUnicodeRange(ranges) } : {}),
+        kind: 'face',
+        face: {
+          ...face,
+          descriptors: {
+            ...selecting,
+            ...(ranges ? { 'unicode-range': formatUnicodeRange(ranges) } : {}),
+          },
         },
       });
     }
@@ -233,17 +312,21 @@ function CompositeFontForm({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!faces) {
+    if (!composed) {
       return;
     }
     setBusy(true);
-    setFailed(false);
+    setFailure(undefined);
     try {
-      await addProjectFontFaces(faces);
+      await addCompositeFontParts(composed);
       onDone();
     } catch (error) {
       console.error(error);
-      setFailed(true);
+      setFailure(
+        error instanceof EmptyFontCopyError
+          ? m.fonts_composite_copy_empty({ family: error.family })
+          : m.fonts_add_failed(),
+      );
     } finally {
       setBusy(false);
     }
@@ -297,7 +380,7 @@ function CompositeFontForm({
           <Skeleton className="h-32 w-full" />
         ) : sources.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {m.fonts_composite_no_files()}
+            {m.fonts_composite_no_sources()}
           </p>
         ) : (
           <ol className="grid grid-cols-1 gap-4">
@@ -327,7 +410,7 @@ function CompositeFontForm({
                   ...prev,
                   {
                     key: nextKey,
-                    path: undefined,
+                    source: undefined,
                     range: { all: false, presets: [], rest: '' },
                   },
                 ]);
@@ -340,16 +423,16 @@ function CompositeFontForm({
           </div>
         )}
       </div>
-      {failed && (
+      {failure && (
         <p role="alert" className="text-sm text-destructive">
-          {m.fonts_add_failed()}
+          {failure}
         </p>
       )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {m.common_cancel()}
         </Button>
-        <Button type="submit" disabled={!faces || busy}>
+        <Button type="submit" disabled={!composed || busy}>
           {m.fonts_composite_submit()}
         </Button>
       </DialogFooter>
@@ -373,6 +456,12 @@ function PartFields({
   onRemove: () => void;
 }) {
   const id = useId();
+  const source = sources.find((it) => it.key === part.source);
+  const files = sources.filter((it): it is FileSource => it.kind === 'file');
+  const faces = sources.filter(
+    (it): it is ProviderSource => it.kind === 'provider',
+  );
+  const providers = [...new Set(faces.map((it) => it.providerId))];
   return (
     <li className="grid grid-cols-1 gap-3 rounded-md border p-3">
       <div className="grid grid-cols-1 gap-1">
@@ -392,27 +481,63 @@ function PartFields({
           )}
         </div>
         <Select
-          value={part.path ?? ''}
-          onValueChange={(path) => onChange({ path })}
+          value={part.source ?? ''}
+          onValueChange={(key) => {
+            const next = sources.find((it) => it.key === key);
+            onChange({
+              source: key,
+              ...(next?.kind === 'provider' && {
+                range: { ...part.range, rest: '' },
+              }),
+            });
+          }}
         >
           <SelectTrigger id={id}>
-            <SelectValue placeholder={m.fonts_composite_pick_file()} />
+            <SelectValue placeholder={m.fonts_composite_pick_source()} />
           </SelectTrigger>
           <SelectContent>
-            {sources.map(({ path, metadata }) => (
-              <SelectItem key={path} value={path}>
-                {fontFamilyOfMetadata(metadata) ?? basename(path)}
-                <span className="text-xs text-muted-foreground">
-                  {faceLabel(faceDescriptorsOfMetadata(metadata))} ·{' '}
-                  {basename(path)}
-                </span>
-              </SelectItem>
+            {files.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>{m.fonts_composite_files_group()}</SelectLabel>
+                {files.map((it) => (
+                  <SelectItem key={it.key} value={it.key}>
+                    {fontFamilyOfMetadata(it.metadata) ?? basename(it.path)}
+                    <span className="text-xs text-muted-foreground">
+                      {faceLabel(faceDescriptorsOfMetadata(it.metadata))} ·{' '}
+                      {basename(it.path)}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+            {providers.map((providerId) => (
+              <SelectGroup key={providerId}>
+                <SelectLabel>{providerName(providerId)}</SelectLabel>
+                {faces
+                  .filter((it) => it.providerId === providerId)
+                  .map((it) => (
+                    <SelectItem key={it.key} value={it.key}>
+                      {it.face.family}
+                      <span className="text-xs text-muted-foreground">
+                        {faceLabel(it.face.descriptors)}
+                      </span>
+                    </SelectItem>
+                  ))}
+              </SelectGroup>
             ))}
           </SelectContent>
         </Select>
+        {source?.kind === 'provider' && (
+          <p className="text-xs text-muted-foreground">
+            {m.fonts_composite_copy_note({
+              provider: providerName(source.providerId),
+            })}
+          </p>
+        )}
       </div>
       <UnicodeRangeField
         draft={part.range}
+        typed={source?.kind !== 'provider'}
         onChange={(range) => onChange({ range })}
       />
     </li>

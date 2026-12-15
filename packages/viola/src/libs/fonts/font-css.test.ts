@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
+  addFontCopy,
   addFontFace,
   addStylesheetImport,
   FontCssEditError,
+  removeFontCopy,
   removeFontFace,
   removeStylesheetImport,
   scanFontCss,
@@ -455,5 +457,131 @@ describe('swapFontFaces', () => {
   it('reports a rule that is not there', () => {
     expectEditError(() => swapFontFaces(css, first, first + 1), 'not-found');
     expect(swapFontFaces(css, first, first)).toBe(css);
+  });
+});
+
+describe('copies', () => {
+  const url = 'https://fonts.example.test/css2?family=Noto+Sans+JP';
+  const kana = {
+    family: 'Mix',
+    src: [{ kind: 'url', url: 'https://files.example.test/119.woff2' }],
+    descriptors: { 'font-weight': '400', 'unicode-range': 'U+3041-307F' },
+  } as const;
+  const latin = {
+    family: 'Mix',
+    src: [{ kind: 'url', url: 'https://files.example.test/123.woff2' }],
+    descriptors: { 'font-weight': '400', 'unicode-range': 'U+20-7E' },
+  } as const;
+  const base = `@font-face {
+  font-family: "Mix";
+  src: url(fonts/a.woff2);
+}
+`;
+
+  it('writes the rules between comments that keep them together', () => {
+    const out = addFontCopy(base, {
+      url,
+      selection: ['kana', 'latin'],
+      faces: [kana, latin],
+    });
+    expect(out).toBe(`${base}/* Copied from ${url} for kana, latin */
+@font-face {
+  font-family: "Mix";
+  src: url("https://files.example.test/119.woff2");
+  font-weight: 400;
+  unicode-range: U+3041-307F;
+}
+@font-face {
+  font-family: "Mix";
+  src: url("https://files.example.test/123.woff2");
+  font-weight: 400;
+  unicode-range: U+20-7E;
+}
+/* End of copy from ${url} */
+`);
+    const { faces, copies } = scanFontCss(out);
+    expect(copies).toEqual([
+      {
+        url,
+        selection: ['kana', 'latin'],
+        start: base.length,
+        end: out.length - 1,
+        faces: [1, 2],
+      },
+    ]);
+    expect(faces).toHaveLength(3);
+  });
+
+  it('adds faces after a copy, not into it', () => {
+    const copied = addFontCopy(base, {
+      url,
+      selection: ['all'],
+      faces: [kana],
+    });
+    const out = addFontFace(copied, latin);
+    expect(out.startsWith(copied)).toBe(true);
+    expect(scanFontCss(out).copies[0].faces).toEqual([1]);
+    expect(scanFontCss(out).faces).toHaveLength(3);
+  });
+
+  it('removes a copy whole', () => {
+    const copied = addFontCopy(base, {
+      url,
+      selection: ['kana'],
+      faces: [kana, latin],
+    });
+    const at = scanFontCss(copied).copies[0].start;
+    expect(removeFontCopy(copied, at)).toBe(base);
+    expectEditError(() => removeFontCopy(copied, at + 1), 'not-found');
+  });
+
+  it('swaps a copy with a face', () => {
+    const copied = addFontCopy(base, {
+      url,
+      selection: ['kana'],
+      faces: [kana],
+    });
+    const { faces, copies } = scanFontCss(copied);
+    const out = swapFontFaces(copied, faces[0].start, copies[0].start);
+    const swapped = scanFontCss(out);
+    expect(swapped.copies[0].start).toBe(0);
+    expect(swapped.copies[0].faces).toEqual([0]);
+    expect(swapped.faces[1].src).toEqual([
+      { kind: 'url', url: 'fonts/a.woff2' },
+    ]);
+    // A rule of a copy moves only with the copy
+    expectEditError(
+      () => swapFontFaces(copied, faces[0].start, faces[1].start),
+      'not-found',
+    );
+  });
+
+  it('reads no copy where the CSS around the rules changed', () => {
+    const rule = '@font-face{font-family:"Mix";src:url(a.woff2)}';
+    const other = '@font-face{font-family:"Other";src:url(b.woff2)}';
+    const start = `/* Copied from ${url} for kana */`;
+    const end = `/* End of copy from ${url} */`;
+    const copiesOf = (css: string) => scanFontCss(css).copies.length;
+    expect(copiesOf(`${start}\n${rule}\n/* note */\n${rule}\n${end}`)).toBe(1);
+    expect(copiesOf(`${start}\n${rule}\n${end.replace(url, 'x')}`)).toBe(0);
+    expect(copiesOf(`${start}\n${rule}\n.a{}\n${rule}\n${end}`)).toBe(0);
+    expect(copiesOf(`${start}\n${rule}\n${other}\n${end}`)).toBe(0);
+    expect(copiesOf(`${start}\n${end}`)).toBe(0);
+    expect(copiesOf(`${start}\n${rule}`)).toBe(0);
+    expect(copiesOf(`${start.replace('kana', 'Kana!')}\n${rule}\n${end}`)).toBe(
+      0,
+    );
+  });
+
+  it('refuses what the comments could not hold', () => {
+    for (const copy of [
+      { url: 'https://a.test/x y', selection: ['all'], faces: [kana] },
+      { url: 'https://a.test/*/', selection: ['all'], faces: [kana] },
+      { url, selection: [], faces: [kana] },
+      { url, selection: ['all'], faces: [] },
+      { url, selection: ['all'], faces: [kana, { ...latin, family: 'Other' }] },
+    ]) {
+      expectEditError(() => addFontCopy(base, copy), 'invalid-value');
+    }
   });
 });

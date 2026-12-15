@@ -79,15 +79,18 @@ export const presetLabel = (id: UnicodeRangePresetId) => PRESET_LABELS[id]();
 export function UnicodeRangeField({
   draft,
   onChange,
+  typed = true,
 }: {
   draft: UnicodeRangeDraft;
   onChange: (draft: UnicodeRangeDraft) => void;
+  /** Whether ranges can be typed besides the presets. */
+  typed?: boolean;
 }) {
   const id = useId();
   // Ranges read from the rule count as ones the user has already given
   const [touched, setTouched] = useState(draft.rest !== '');
   const { ranges, invalid } = readUnicodeRangeDraft(draft);
-  const typed = readUnicodeRangeInput(draft.rest).ranges;
+  const typedRanges = readUnicodeRangeInput(draft.rest).ranges;
   const empty = ranges !== undefined && ranges.length === 0;
   const problem = touched && (invalid.length > 0 || empty);
 
@@ -100,14 +103,17 @@ export function UnicodeRangeField({
     // field shows what the checkboxes do not
     const rest =
       on && preset && invalid.length === 0
-        ? formatUnicodeRange(describeRanges(typed, [preset]).rest)
+        ? formatUnicodeRange(describeRanges(typedRanges, [preset]).rest)
         : draft.rest;
     setTouched(true);
     onChange({ ...draft, presets, rest });
   };
 
   return (
-    <fieldset className="grid grid-cols-1 gap-3">
+    <fieldset
+      className="grid grid-cols-1 gap-3"
+      aria-describedby={!typed && problem ? `${id}-presets-note` : undefined}
+    >
       <legend className="mb-2 text-sm font-medium">
         {m.fonts_range_label()}
       </legend>
@@ -131,7 +137,8 @@ export function UnicodeRangeField({
             {UNICODE_RANGE_PRESETS.map((preset) => {
               const checked = draft.presets.includes(preset.id);
               const partly =
-                !checked && intersectRanges(typed, preset.ranges).length > 0;
+                !checked &&
+                intersectRanges(typedRanges, preset.ranges).length > 0;
               return (
                 <div key={preset.id} className="flex items-center gap-2">
                   <Checkbox
@@ -151,35 +158,42 @@ export function UnicodeRangeField({
               );
             })}
           </div>
-          <div className="grid grid-cols-1 gap-1">
-            <Label htmlFor={`${id}-rest`}>{m.fonts_range_rest_label()}</Label>
-            <Input
-              id={`${id}-rest`}
-              value={draft.rest}
-              placeholder="U+2026, U+2014-2015"
-              className="font-mono"
-              aria-invalid={problem}
-              aria-describedby={`${id}-rest-note`}
-              onChange={(event) =>
-                onChange({ ...draft, rest: event.target.value })
-              }
-              onBlur={() => setTouched(true)}
-            />
-            <p
-              id={`${id}-rest-note`}
-              className={
-                problem
-                  ? 'text-xs text-destructive'
-                  : 'text-xs text-muted-foreground'
-              }
-            >
-              {problem && invalid.length > 0
-                ? m.fonts_range_invalid({ tokens: invalid.join(', ') })
-                : problem
-                  ? m.fonts_range_empty()
-                  : m.fonts_range_rest_note()}
+          {!typed && problem && (
+            <p id={`${id}-presets-note`} className="text-xs text-destructive">
+              {m.fonts_range_empty_presets()}
             </p>
-          </div>
+          )}
+          {typed && (
+            <div className="grid grid-cols-1 gap-1">
+              <Label htmlFor={`${id}-rest`}>{m.fonts_range_rest_label()}</Label>
+              <Input
+                id={`${id}-rest`}
+                value={draft.rest}
+                placeholder="U+2026, U+2014-2015"
+                className="font-mono"
+                aria-invalid={problem}
+                aria-describedby={`${id}-rest-note`}
+                onChange={(event) =>
+                  onChange({ ...draft, rest: event.target.value })
+                }
+                onBlur={() => setTouched(true)}
+              />
+              <p
+                id={`${id}-rest-note`}
+                className={
+                  problem
+                    ? 'text-xs text-destructive'
+                    : 'text-xs text-muted-foreground'
+                }
+              >
+                {problem && invalid.length > 0
+                  ? m.fonts_range_invalid({ tokens: invalid.join(', ') })
+                  : problem
+                    ? m.fonts_range_empty()
+                    : m.fonts_range_rest_note()}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </fieldset>
