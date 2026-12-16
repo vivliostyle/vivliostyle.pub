@@ -202,28 +202,13 @@ function CompositeFontForm({
   const groups = font ? groupCompositeFaces(font.faces) : [];
   const [name, setName] = useState('');
   const [groupKey, setGroupKey] = useState(groups[0]?.key);
-  const [parts, setParts] = useState<PartDraft[]>(() =>
-    font
-      ? [
-          {
-            key: 0,
-            source: undefined,
-            range: { all: false, presets: [], rest: '' },
-          },
-        ]
-      : [
-          {
-            key: 0,
-            source: undefined,
-            range: { all: true, presets: [], rest: '' },
-          },
-          {
-            key: 1,
-            source: undefined,
-            range: { all: false, presets: [], rest: '' },
-          },
-        ],
-  );
+  const [parts, setParts] = useState<PartDraft[]>(() => [
+    {
+      key: 0,
+      source: undefined,
+      range: { all: !font, presets: [], rest: '' },
+    },
+  ]);
   const [nextKey, setNextKey] = useState(parts.length);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -540,11 +525,13 @@ function PartFields({
           </p>
         )}
       </div>
-      <UnicodeRangeField
-        draft={part.range}
-        typed={source?.kind !== 'provider'}
-        onChange={(range) => onChange({ range })}
-      />
+      {source && (
+        <UnicodeRangeField
+          draft={part.range}
+          typed={source.kind !== 'provider'}
+          onChange={(range) => onChange({ range })}
+        />
+      )}
     </li>
   );
 }
