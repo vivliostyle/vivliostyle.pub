@@ -6,6 +6,7 @@ import {
   type DriverName,
   type DriverTarget,
   type EditorDriver,
+  type Platform,
   UnsupportedStep,
 } from './driver';
 import { loadMarkdown, serializeDoc } from './editor-io';
@@ -56,6 +57,11 @@ export interface EditorCase {
   fails?: string | Partial<Record<DriverName | BrowserEngine, string>>;
   /** Limits the case to one environment. */
   only?: DriverName;
+  /**
+   * The OS whose key bindings the case needs. Such a case runs only in the
+   * test files that make the editor take the platform for that OS.
+   */
+  platform?: Platform;
 }
 
 /** Where the editor does not do what a case expects. */

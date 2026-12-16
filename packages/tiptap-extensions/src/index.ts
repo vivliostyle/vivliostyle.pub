@@ -11,6 +11,7 @@ import { FileMediaHandler } from './file-media-handler';
 import { PubGapcursor } from './gap-cursor';
 import { imageExtensions } from './images';
 import { InlineBoundaries } from './inline-boundaries';
+import { LineEdges } from './line-edges';
 import { PubMarkdown, type PubMarkdownOptions } from './markdown/extension';
 import type { NotationDefinition } from './markdown/notation';
 import { commonMarkNotations } from './markdown/notations/commonmark';
@@ -182,6 +183,7 @@ export const PubExtensions = Extension.create<PubExtensionConfig>({
       ChainSafeClearNodes,
       BlockFormatting,
       InlineBoundaries,
+      LineEdges,
       SelectedAtoms,
       TypedMarks,
       FileMediaHandler.configure({

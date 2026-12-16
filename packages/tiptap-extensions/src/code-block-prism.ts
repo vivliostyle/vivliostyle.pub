@@ -2,7 +2,7 @@ import { type Attribute, Extension, mergeAttributes } from '@tiptap/core';
 import { CodeBlock } from '@tiptap/extension-code-block';
 import { DOMSerializer, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { AttrStep } from '@tiptap/pm/transform';
 import {
   Decoration,
@@ -449,6 +449,37 @@ const CodeFenceEnter = Extension.create({
   },
 });
 
+// Runs before the core keymap and the hard break's, which take these keys
+// anywhere, and before the list item's.
+const CodeBlockKeymap = Extension.create({
+  name: 'codeBlockKeymap',
+  priority: 1000,
+
+  addKeyboardShortcuts() {
+    return {
+      'Shift-Enter': () =>
+        findSelectedCodeBlock(this.editor.state) !== null &&
+        this.editor.commands.newlineInCode(),
+      'Mod-a': () =>
+        this.editor.commands.command(({ state, tr, dispatch }) => {
+          const block = findSelectedCodeBlock(state);
+          if (!block) {
+            return false;
+          }
+          const from = block.pos + 1;
+          const to = from + block.node.content.size;
+          if (state.selection.from === from && state.selection.to === to) {
+            return false;
+          }
+          if (dispatch) {
+            tr.setSelection(TextSelection.create(tr.doc, from, to));
+          }
+          return true;
+        }),
+    };
+  },
+});
+
 // A code block that does not change stays the same node object, in later
 // documents and in those Yjs builds anew, so its tokens are found once.
 const tokensOfBlock = new WeakMap<ProseMirrorNode, readonly HighlightToken[]>();
@@ -819,7 +850,7 @@ export const CodeBlockPrism = CodeBlock.extend({
   },
 
   addExtensions() {
-    return [CodeFenceEnter];
+    return [CodeFenceEnter, CodeBlockKeymap];
   },
 
   // The inherited rules convert on the first space after the fence, before
