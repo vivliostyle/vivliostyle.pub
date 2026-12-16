@@ -1,13 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { FontCssEditError } from './font-css';
+import { addFontCopy, addFontFace, FontCssEditError } from './font-css';
 import {
+  isEditableFace,
+  isMovableFace,
   isRemovableFace,
   readProjectFonts,
   removeProjectFont,
+  swapProjectFontFaces,
+  updateProjectFontFace,
 } from './project-fonts';
 import { defineCss2Provider } from './provider';
+import { copyFontFaces } from './provider-copy';
+import { intersectRanges, parseUnicodeRange } from './unicode-range';
 
 const notoSansJp = readFileSync(
   new URL('./testdata/noto-sans-jp-400.css', import.meta.url),
@@ -392,5 +398,139 @@ describe('removeProjectFont', () => {
         { path, readFrom: css, providers },
       ),
     ).toThrow(expect.objectContaining({ code: 'not-found' }));
+  });
+});
+
+describe('updateProjectFontFace and swapProjectFontFaces', () => {
+  const css = `@import url("${twoFamilies}");
+@font-face { font-family: A; src: url(a.woff2); }
+@font-face { font-family: A; src: url(kana.woff2); unicode-range: U+3041-30FF; }
+`;
+
+  it("edits the descriptors of a face's rule", () => {
+    const [, kana] = familyOf(css, 'A').faces;
+    const out = updateProjectFontFace(
+      css,
+      kana,
+      { descriptors: { 'unicode-range': 'U+3041-3096', 'font-weight': '700' } },
+      { path, readFrom: css },
+    );
+    expect(familyOf(out, 'A').faces[1].descriptors).toEqual({
+      'unicode-range': 'U+3041-3096',
+      'font-weight': '700',
+    });
+  });
+
+  it('swaps the rules of two faces', () => {
+    const [base, kana] = familyOf(css, 'A').faces;
+    const out = swapProjectFontFaces(css, base, kana, { path, readFrom: css });
+    expect(familyOf(out, 'A').faces.map((it) => it.source)).toEqual([
+      { kind: 'asset', path: 'kana.woff2' },
+      { kind: 'asset', path: 'a.woff2' },
+    ]);
+  });
+
+  it("refuses faces of a provider's stylesheet and rules that moved", () => {
+    const [notoRegular] = familyOf(css, 'Noto Sans JP').faces;
+    expect(isEditableFace(notoRegular)).toBe(false);
+    expect(() =>
+      updateProjectFontFace(
+        css,
+        notoRegular,
+        { descriptors: { 'font-display': 'swap' } },
+        { path, readFrom: css },
+      ),
+    ).toThrow(expect.objectContaining({ code: 'not-found' }));
+
+    const [base, kana] = familyOf(css, 'A').faces;
+    expect(isEditableFace(base)).toBe(true);
+    expect(() =>
+      swapProjectFontFaces(`/* moved */\n${css}`, base, kana, {
+        path,
+        readFrom: css,
+      }),
+    ).toThrow(expect.objectContaining({ code: 'not-found' }));
+  });
+});
+
+describe("copies of a provider's family", () => {
+  const url = provider.buildStylesheetUrl({
+    families: [{ family: 'Noto Sans JP', axes: ['wght'], tuples: [[400]] }],
+    display: 'swap',
+  });
+  const own = {
+    family: 'Mix',
+    src: [{ kind: 'url', url: 'fonts/latin.woff2' }],
+    descriptors: { 'font-weight': '400' },
+  } as const;
+  const faces = copyFontFaces(notoSansJp, {
+    baseUrl: url,
+    family: 'Mix',
+    descriptors: { 'font-weight': '400' },
+    selection: ['kana', 'kanji'],
+  });
+  const css = addFontCopy(addFontFace('', own), {
+    url,
+    selection: ['kana', 'kanji'],
+    faces,
+  });
+
+  it('reads a copy as one face, which covers what its rules do together', () => {
+    const [mix] = read(css).fonts;
+    expect(mix.faces).toHaveLength(2);
+    const copy = mix.faces[1];
+    expect(copy.source).toEqual({
+      kind: 'provider-copy',
+      providerId: 'example',
+      url,
+      family: 'Noto Sans JP',
+      selection: ['kana', 'kanji'],
+    });
+    expect(copy.rule.kind).toBe('copy');
+    expect(copy.descriptors['font-weight']).toBe('400');
+    expect(copy.descriptors['font-display']).toBe('swap');
+    const covered = parseUnicodeRange(copy.descriptors['unicode-range']) ?? [];
+    expect(intersectRanges(covered, [[0x3042, 0x3042]])).toEqual([
+      [0x3042, 0x3042],
+    ]);
+    expect(intersectRanges(covered, [[0x41, 0x41]])).toEqual([]);
+    expect([
+      isRemovableFace(copy),
+      isMovableFace(copy),
+      isEditableFace(copy),
+    ]).toEqual([true, true, false]);
+  });
+
+  it('removes and moves a copy whole', () => {
+    const [ownFace, copy] = read(css).fonts[0].faces;
+    const removed = removeProjectFont(
+      css,
+      { kind: 'faces', faces: [copy] },
+      { path, readFrom: css, providers },
+    );
+    expect(removed).toBe(addFontFace('', own));
+    const swapped = swapProjectFontFaces(css, ownFace, copy, {
+      path,
+      readFrom: css,
+    });
+    const moved = read(swapped).fonts[0].faces;
+    expect(moved.map((it) => it.rule.kind)).toEqual(['copy', 'font-face']);
+    expect(moved[0].descriptors).toEqual(copy.descriptors);
+  });
+
+  it('reads the rules one by one once the copy is not of a known provider', () => {
+    const unknown = css.replaceAll(url, 'https://elsewhere.test/css2?family=X');
+    const [mix] = read(unknown).fonts;
+    expect(mix.faces).toHaveLength(1 + faces.length);
+    expect(mix.faces.every((it) => it.rule.kind === 'font-face')).toBe(true);
+    expect(mix.faces.every(isMovableFace)).toBe(true);
+    const [, first, second] = mix.faces;
+    const swapped = swapProjectFontFaces(unknown, first, second, {
+      path,
+      readFrom: unknown,
+    });
+    expect(read(swapped).fonts[0].faces[1].descriptors).toEqual(
+      second.descriptors,
+    );
   });
 });

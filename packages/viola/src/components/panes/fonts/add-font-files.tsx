@@ -49,7 +49,7 @@ import {
   useThemeFonts,
 } from './use-project-fonts';
 
-interface FontFileEntry {
+export interface FontFileEntry {
   path: string;
   file: SandboxFile;
   loaded?: LoadedFontAsset;
@@ -69,7 +69,7 @@ interface FamilyGroup {
 }
 
 /** Every font file the project has, read as each finishes loading. */
-function useFontFiles(): FontFileEntry[] {
+export function useFontFiles(): FontFileEntry[] {
   const $$sandbox = $sandbox.valueOrThrow();
   const files = useSnapshot($$sandbox.files);
   const entries = useMemo(
