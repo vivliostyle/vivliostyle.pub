@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addCustomStylesheetEntry,
   DEFAULT_USER_STYLESHEET_PATH,
   FONT_STYLESHEET_PATH,
   findCustomStylesheet,
+  findThemePackage,
   insertThemeStylesheetEntry,
   resolveUserStylesheetPaths,
   toConfigThemeEntries,
+  updateThemeEntries,
 } from './config';
 
 const filesOf =
@@ -150,6 +153,11 @@ describe('toConfigThemeEntries', () => {
 });
 
 describe('findCustomStylesheet', () => {
+  it('prefers custom.css to the stylesheets a template lists before it', () => {
+    const sheets = [{ path: 'example.css' }, { path: 'custom.css' }];
+    expect(findCustomStylesheet(sheets)?.path).toBe('custom.css');
+  });
+
   it('takes the first stylesheet other than the font stylesheet', () => {
     const sheets = [
       { path: FONT_STYLESHEET_PATH },
@@ -160,5 +168,107 @@ describe('findCustomStylesheet', () => {
     expect(findCustomStylesheet([{ path: FONT_STYLESHEET_PATH }])).toBe(
       undefined,
     );
+  });
+});
+
+const gutenbergAlice = {
+  specifier: '@vivliostyle/theme-gutenberg',
+  import: 'alice.css',
+};
+
+describe('findThemePackage', () => {
+  it('reads the package and the stylesheets it is limited to', () => {
+    expect(findThemePackage('@vivliostyle/theme-base')).toEqual({
+      specifier: '@vivliostyle/theme-base',
+      packageName: '@vivliostyle/theme-base',
+      importPaths: [],
+    });
+    expect(findThemePackage([gutenbergAlice, './custom.css'])).toEqual({
+      specifier: '@vivliostyle/theme-gutenberg',
+      packageName: '@vivliostyle/theme-gutenberg',
+      importPaths: ['alice.css'],
+    });
+    expect(
+      findThemePackage({ specifier: 'my-theme@^1.0.0', import: ['a', 'b'] }),
+    ).toEqual({
+      specifier: 'my-theme@^1.0.0',
+      packageName: 'my-theme',
+      importPaths: ['a', 'b'],
+    });
+  });
+
+  it('skips stylesheets, URLs and local directories', () => {
+    expect(
+      findThemePackage([
+        'example.css',
+        './style.css',
+        'https://example.com/a.css',
+        './my-theme',
+        '/abs/my-theme',
+        'user/repo',
+      ]),
+    ).toBeUndefined();
+    expect(findThemePackage(undefined)).toBeUndefined();
+  });
+});
+
+describe('addCustomStylesheetEntry', () => {
+  it('keeps what a template wrote and adds custom.css last', () => {
+    expect(addCustomStylesheetEntry(gutenbergAlice)).toEqual([
+      gutenbergAlice,
+      './custom.css',
+    ]);
+    expect(addCustomStylesheetEntry(['my-theme', 'example.css'])).toEqual([
+      'my-theme',
+      'example.css',
+      './custom.css',
+    ]);
+    expect(addCustomStylesheetEntry(undefined)).toEqual(['./custom.css']);
+  });
+
+  it('does not list custom.css twice', () => {
+    expect(addCustomStylesheetEntry(['my-theme', 'custom.css'])).toEqual([
+      'my-theme',
+      'custom.css',
+    ]);
+  });
+});
+
+describe('updateThemeEntries', () => {
+  it('leaves the entries of the same package as written', () => {
+    const theme = [gutenbergAlice, 'example.css', './custom.css'];
+    expect(
+      updateThemeEntries(theme, '@vivliostyle/theme-gutenberg', [
+        'example.css',
+        'custom.css',
+      ]),
+    ).toEqual(theme);
+  });
+
+  it('replaces another package together with its import', () => {
+    expect(
+      updateThemeEntries(
+        [gutenbergAlice, './custom.css'],
+        '@vivliostyle/theme-techbook',
+        ['custom.css'],
+      ),
+    ).toEqual(['@vivliostyle/theme-techbook', './custom.css']);
+  });
+
+  it('puts a package missing from the config first', () => {
+    expect(updateThemeEntries(undefined, 'my-theme', ['style.css'])).toEqual([
+      'my-theme',
+      './style.css',
+    ]);
+  });
+
+  it('lists missing stylesheets in order and drops those that are gone', () => {
+    expect(
+      updateThemeEntries(['my-theme', './gone.css', './b.css'], 'my-theme', [
+        'fonts.css',
+        'b.css',
+        'c.css',
+      ]),
+    ).toEqual(['my-theme', './fonts.css', './b.css', './c.css']);
   });
 });

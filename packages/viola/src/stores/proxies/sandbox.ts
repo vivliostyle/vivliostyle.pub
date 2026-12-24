@@ -24,6 +24,8 @@ import {
 } from '../../libs/sandbox/persistence';
 import { listSnapshotFiles } from '../../libs/sandbox/snapshot';
 import {
+  addCustomStylesheetEntry,
+  CUSTOM_STYLESHEET_PATH,
   DEFAULT_USER_STYLESHEET_PATH,
   toConfigThemeEntries,
 } from '../../libs/user-stylesheets/config';
@@ -176,6 +178,7 @@ export class Sandbox {
 
   protected persistence: FilePersistence;
   protected unsubscribe = () => {};
+  protected initialStylesheet: SandboxFile | undefined;
   protected writableVivliostyleConfig = deepClone(initialVivliostyleConfig);
 
   get vivliostyleConfig() {
@@ -279,7 +282,26 @@ export class Sandbox {
         DEFAULT_USER_STYLESHEET_PATH,
       ]);
     });
-    this.files[DEFAULT_USER_STYLESHEET_PATH] = ref(
+    this.initialStylesheet = ref(new SandboxFile('text/css', defaultCss));
+    this.files[DEFAULT_USER_STYLESHEET_PATH] = ref(this.initialStylesheet);
+  }
+
+  /** Finishes the files a template left, keeping how it specified its theme. */
+  completeTemplateFiles(bibliography: {
+    title: string;
+    author: string;
+    language: string;
+  }) {
+    this.updateVivliostyleConfig((config) => {
+      // A template may fix these, or change the case of the title
+      Object.assign(config, bibliography);
+      config.theme = addCustomStylesheetEntry(config.theme);
+    });
+    // Left from before the template, unless the template has a file there
+    if (this.files[DEFAULT_USER_STYLESHEET_PATH] === this.initialStylesheet) {
+      delete this.files[DEFAULT_USER_STYLESHEET_PATH];
+    }
+    this.files[CUSTOM_STYLESHEET_PATH] ??= ref(
       new SandboxFile('text/css', defaultCss),
     );
   }
@@ -305,6 +327,11 @@ export class Sandbox {
   // Ordered, so that a later version of a file can never be overwritten by an
   // earlier one whose bytes took longer to resolve.
   protected syncQueue: Promise<void> = Promise.resolve();
+
+  /** Resolves once the worker has every change made to `files` so far. */
+  synced(): Promise<void> {
+    return this.syncQueue;
+  }
 
   protected async handleFileUpdate(ops: INTERNAL_Op[]) {
     const pendingUpdates = collectFileUpdates(ops);

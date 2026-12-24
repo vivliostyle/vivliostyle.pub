@@ -10,8 +10,10 @@ import {
 } from '../../libs/editor';
 import { generateId } from '../../libs/generate-id';
 import { SandboxFile } from '../../libs/sandbox/file';
-import { toConfigThemeEntries } from '../../libs/user-stylesheets/config';
-import { officialThemes } from '../catalog';
+import {
+  findThemePackage,
+  updateThemeEntries,
+} from '../../libs/user-stylesheets/config';
 import { account } from './account';
 import { Content, type ContentId } from './content';
 import { Sandbox } from './sandbox';
@@ -188,11 +190,9 @@ export class Project {
     }
     this.content.readingOrder = readingOrder;
     await this.theme.loadStylesheets(sandbox);
-    if (
-      Array.isArray(sandbox.vivliostyleConfig.theme) &&
-      sandbox.vivliostyleConfig.theme[0] in officialThemes
-    ) {
-      this.theme.install(sandbox.vivliostyleConfig.theme[0]);
+    const themePackage = findThemePackage(sandbox.vivliostyleConfig.theme);
+    if (themePackage) {
+      this.theme.install(themePackage.specifier);
     }
   }
 
@@ -320,7 +320,8 @@ export class Project {
     if (!installedTheme?.packageName || this.theme.stylesheets.length === 0) {
       return;
     }
-    const entries = toConfigThemeEntries(
+    const entries = updateThemeEntries(
+      sandbox.vivliostyleConfig.theme,
       installedTheme.packageName,
       this.theme.stylesheets.map((it) => it.path),
     );
@@ -332,7 +333,11 @@ export class Project {
       return;
     }
     sandbox.updateVivliostyleConfig((config) => {
-      config.theme = entries;
+      config.theme = updateThemeEntries(
+        config.theme,
+        installedTheme.packageName,
+        this.theme.stylesheets.map((it) => it.path),
+      );
     });
   }
 }

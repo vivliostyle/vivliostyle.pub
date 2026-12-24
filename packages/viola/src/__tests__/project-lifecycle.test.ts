@@ -23,6 +23,7 @@ vi.mock('@v/theme-registry', () => ({
   buildTreeFromRegistry: vi.fn().mockRejectedValue(new Error('offline')),
   fetchPackageContent: vi.fn(),
   bundleCss: vi.fn(),
+  fetchPackageDirectory: vi.fn(),
 }));
 
 // OPFS does not exist under Node. Drafts only need a directory-scoped
@@ -65,6 +66,11 @@ vi.mock('@v/storage-providers', async (importOriginal) => {
   };
 });
 
+import {
+  buildTreeFromRegistry,
+  bundleCss,
+  fetchPackageDirectory,
+} from '@v/theme-registry';
 import { SandboxFile } from '../libs/sandbox/file';
 import { $projects, $sandbox, $sandboxes } from '../stores/accessors';
 import { createCloudProject } from '../stores/actions/cloud-project';
@@ -258,12 +264,106 @@ describe('project disposal', () => {
     }
   });
 
+  it.each([
+    'local',
+    'remote',
+  ])('creates a %s project from a template of a theme', async (source) => {
+    if (source === 'remote') {
+      await register('alice', 'password123');
+    }
+    const draft = Project.createDraftProject();
+    await draft.setupPromise;
+    Object.assign(draft.bibliography, {
+      title: 'the title of mine',
+      author: 'Me',
+      language: 'fr',
+    });
+    const gutenberg = {
+      specifier: '@vivliostyle/theme-gutenberg',
+      import: 'alice.css',
+    };
+    const templateFiles = { 'vivliostyle.config.json': new Uint8Array() };
+    vi.mocked(fetchPackageDirectory).mockResolvedValue(templateFiles);
+    vi.mocked(buildTreeFromRegistry).mockResolvedValue({});
+    vi.mocked(bundleCss).mockResolvedValue({
+      code: new Uint8Array(),
+    } as Awaited<ReturnType<typeof bundleCss>>);
+    const saveMemory = vi
+      .spyOn(Sandbox.prototype, 'saveMemoryToFileSystem')
+      .mockImplementation(async function (this: Sandbox) {
+        this.updateVivliostyleConfig((config) => {
+          config.title = 'The Title of Mine';
+          config.language = 'en';
+          config.size = 'A5';
+          config.theme = gutenberg;
+          config.entry = [{ rel: 'contents' }];
+        });
+        await settle();
+      });
+    try {
+      const existing = new Set(Object.keys($sandboxes.value));
+      const creation = setupProjectFromDraft({
+        template: {
+          packageName: '@vivliostyle/theme-gutenberg',
+          version: '3.1.1',
+          path: './templates/alice',
+        },
+      });
+      const sandbox = await vi.waitFor(() => {
+        const created = Object.values($sandboxes.value).find(
+          ({ projectId }) => !existing.has(projectId),
+        );
+        if (!created) {
+          throw new Error('sandbox is not created yet');
+        }
+        return created;
+      });
+      const setupTemplate = vi.fn().mockResolvedValue(undefined);
+      const fromJSON = vi.fn().mockResolvedValue(undefined);
+      sandbox.cli.createRemoteResolver().resolve({
+        setupTemplate,
+        fromJSON,
+        rm: vi.fn().mockResolvedValue(undefined),
+        [releaseProxy]: vi.fn(),
+      } as unknown as RemoteCli);
+
+      await expect(creation).resolves.toMatchObject({ source });
+      await settle();
+
+      expect(fetchPackageDirectory).toHaveBeenLastCalledWith({
+        packageName: '@vivliostyle/theme-gutenberg',
+        version: '3.1.1',
+        directory: './templates/alice',
+      });
+      const { template, theme } = setupTemplate.mock.calls[0][0];
+      expect(theme).toBe('@vivliostyle/theme-gutenberg');
+      expect(fromJSON).toHaveBeenCalledWith(templateFiles, template);
+      expect(sandbox.vivliostyleConfig).toMatchObject({
+        title: 'the title of mine',
+        author: 'Me',
+        language: 'fr',
+        size: 'A5',
+        theme: [gutenberg, './custom.css'],
+        entry: [{ rel: 'contents' }],
+      });
+      expect(sandbox.files['custom.css']).toBeDefined();
+      expect(sandbox.files['style.css']).toBeUndefined();
+      expect(bundleCss).toHaveBeenLastCalledWith(
+        '@import "@vivliostyle/theme-gutenberg/alice.css";',
+      );
+      await $projects.value[sandbox.projectId].dispose();
+    } finally {
+      saveMemory.mockRestore();
+      vi.mocked(buildTreeFromRegistry).mockRejectedValue(new Error('offline'));
+    }
+  });
+
   it('removes a local project whose creation failed', async () => {
     const draft = Project.createDraftProject();
     await draft.setupPromise;
     const existing = new Set(Object.keys($sandboxes.value));
 
-    const creation = setupProjectFromDraft({ templateValue: 'blank' });
+    const creation = setupProjectFromDraft({ template: 'blank' });
     const sandbox = await vi.waitFor(() => {
       const created = Object.values($sandboxes.value).find(
         ({ projectId }) => !existing.has(projectId),

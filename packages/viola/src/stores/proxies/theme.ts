@@ -10,7 +10,10 @@ import {
   resetInlinedImports,
   type StylesheetBundleError,
 } from '../../libs/user-stylesheets/bundle';
-import { resolveUserStylesheetPaths } from '../../libs/user-stylesheets/config';
+import {
+  findThemePackage,
+  resolveUserStylesheetPaths,
+} from '../../libs/user-stylesheets/config';
 import type { Project } from './project';
 import type { Sandbox } from './sandbox';
 
@@ -259,7 +262,18 @@ export class Theme {
         const tree = await buildTreeFromRegistry(specifier);
         await fetchPackageContent(tree);
 
-        const { code } = await bundleCss(`@import "${packageName}"`);
+        const configured = findThemePackage(
+          this.project.sandbox?.vivliostyleConfig.theme,
+        );
+        const importPaths =
+          configured?.packageName === packageName ? configured.importPaths : [];
+        const { code } = await bundleCss(
+          importPaths.length > 0
+            ? importPaths
+                .map((path) => `@import "${packageName}/${path}";`)
+                .join('\n')
+            : `@import "${packageName}"`,
+        );
         const bundledCss = new TextDecoder().decode(code);
         return { packageName, bundledCss };
       } catch (error) {

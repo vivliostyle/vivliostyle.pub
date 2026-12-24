@@ -1,9 +1,9 @@
-import { untar } from '@andrewbranch/untar.js';
+import { type TarLocalFile, untar } from '@andrewbranch/untar.js';
 import { Gunzip } from 'fflate';
 import { invariant } from 'outvariant';
 import { satisfies as semverSatisfies } from 'semver';
 
-import { locateDefaultThemeFile } from './css-bundler';
+import { locateDefaultThemeFile, normalizePath } from './css-bundler';
 import { npa } from './npm-package-arg';
 import {
   contentCache,
@@ -53,6 +53,79 @@ export async function fetchPackageMetadata(packageName: string) {
   return metadata;
 }
 
+async function fetchTarball(
+  pkg: Pick<PackageJson, 'name'> & { dist: NonNullable<PackageJson['dist']> },
+): Promise<TarLocalFile[]> {
+  const tarballUrl = pkg.dist.tarball as RegistryUrl;
+  const cached = contentCache.get(tarballUrl);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(tarballUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch the tarball of package ${pkg.name}`);
+  }
+  const tarball = await response.arrayBuffer();
+  const hashBuffer = await crypto.subtle.digest('SHA-1', tarball);
+  const hash = Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  if (hash !== pkg.dist.shasum) {
+    throw new Error(`Incorrect shasum for package ${pkg.name}`);
+  }
+  // https://github.com/101arrowz/fflate/issues/207
+  let unzipped: Uint8Array | undefined;
+  new Gunzip((chunk) => {
+    unzipped = chunk;
+  }).push(new Uint8Array(tarball), true);
+  invariant(unzipped, `Failed to unzip tarball for package ${pkg.name}`);
+  const files = untar(unzipped as unknown as ArrayBuffer).map((file) => ({
+    ...file,
+    name: file.name.replace(/^package\//, ''),
+  }));
+  contentCache.set(tarballUrl, files);
+  return files;
+}
+
+/**
+ * The files under `directory` of one published version, by their paths in it.
+ * They are not mounted: the version asked for may differ from the one that is
+ * installed as a theme.
+ */
+export async function fetchPackageDirectory({
+  packageName,
+  version,
+  directory,
+}: {
+  packageName: string;
+  version: string;
+  directory: string;
+}): Promise<Record<string, Uint8Array>> {
+  const { versions } = await fetchPackageMetadata(packageName);
+  const pkg = versions[version];
+  if (!pkg?.dist) {
+    throw new Error(`Cannot find package ${packageName}@${version}`);
+  }
+  const root = normalizePath(directory);
+  if (root === undefined) {
+    throw new Error(
+      `The path ${directory} escapes the package directory: ${packageName}`,
+    );
+  }
+  const prefix = root && `${root}/`;
+  const files = Object.fromEntries(
+    (await fetchTarball({ name: pkg.name, dist: pkg.dist }))
+      .filter(({ name }) => name.startsWith(prefix))
+      .map(({ name, fileData }) => [name.slice(prefix.length), fileData]),
+  );
+  if (Object.keys(files).length === 0) {
+    throw new Error(
+      `The package ${packageName}@${version} has no files in ${directory}`,
+    );
+  }
+  return files;
+}
+
 export async function fetchPackageContent(
   idealTree: IdealTree,
 ): Promise<Map<string, Uint8Array>> {
@@ -71,32 +144,7 @@ export async function fetchPackageContent(
           return [];
         }
         const tarballUrl = pkg.dist.tarball as RegistryUrl;
-        let data = contentCache.get(tarballUrl);
-        if (!data) {
-          const tarball = await fetch(tarballUrl).then((res) =>
-            res.arrayBuffer(),
-          );
-          const hashBuffer = await crypto.subtle.digest('SHA-1', tarball);
-          const hash = Array.from(new Uint8Array(hashBuffer))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-          if (hash !== pkg.dist.shasum) {
-            throw new Error(`Incorrect shasum for package ${pkg.name}`);
-          }
-          // https://github.com/101arrowz/fflate/issues/207
-          let unzipped: Uint8Array | undefined;
-          new Gunzip((chunk) => {
-            unzipped = chunk;
-          }).push(new Uint8Array(tarball), true);
-          invariant(
-            unzipped,
-            `Failed to unzip tarball for package ${pkg.name}`,
-          );
-          data = untar(unzipped as unknown as ArrayBuffer).map((file) => ({
-            ...file,
-            name: file.name.replace(/^package\//, ''),
-          }));
-        }
+        const data = await fetchTarball({ name: pkg.name, dist: pkg.dist });
 
         // A cached tarball may have been mounted at another path, or another
         // version may occupy this one, so the mount is refreshed every time.
