@@ -1,7 +1,20 @@
-@layer vs-theme;
+@layer editor-writing-mode, vs-theme;
 
 @import "@vivliostyle/theme-base/define" layer(vs-theme);
 @import "@vivliostyle/theme-base/basic" layer(vs-theme);
+
+/* Vertical text is hard to edit, so the editor stays horizontal whatever the
+   book is set in. Among important declarations the earliest layer wins, even
+   over unlayered ones, so no theme or custom CSS can override this. */
+@layer editor-writing-mode {
+  :host,
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over the CSS of themes and users */
+    writing-mode: horizontal-tb !important;
+  }
+}
 
 .editor-root {
   /* A size container sized by a chain of percentage heights makes Chrome lay

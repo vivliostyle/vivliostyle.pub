@@ -35,7 +35,6 @@
   text-underline-position: var(--vs-text-underline-position);
   orphans: var(--vs-orphans);
   widows: var(--vs-widows);
-  writing-mode: var(--vs-writing-mode);
   text-spacing: var(--vs-text-spacing);
   hanging-punctuation: var(--vs-hanging-punctuation);
   text-align: var(--vs-text-align);
