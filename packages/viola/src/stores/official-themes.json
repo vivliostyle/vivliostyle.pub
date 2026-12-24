@@ -99,22 +99,6 @@
     ],
     "thumbnail": "/_theme-thumbnails/slide.webp"
   },
-  "@vivliostyle/theme-epub3j": {
-    "version": "2.1.0",
-    "title": "EPUB3 (Japanese)",
-    "description": {
-      "en": "Theme for Japanese EPUB 3 publications, following the EBPAJ EPUB 3 File Creation Guide",
-      "ja": "日本語EPUB用テーマ（電書協EPUB3制作ガイド準拠）"
-    },
-    "templates": [
-      {
-        "id": "default",
-        "name": "EPUB3 (Japanese) sample",
-        "path": "templates/default"
-      }
-    ],
-    "thumbnail": "/_theme-thumbnails/epub3j.webp"
-  },
   "@vivliostyle/theme-centered-heading-line-graph": {
     "version": "1.0.0",
     "title": "Centered Heading Line Graph",

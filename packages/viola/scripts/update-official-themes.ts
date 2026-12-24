@@ -19,6 +19,7 @@ import {
 } from '../src/libs/official-themes.ts';
 
 const REGISTRY_URL = 'https://registry.npmjs.org';
+const EXCLUDED_PACKAGES = ['@vivliostyle/theme-epub3j'];
 // Cards show thumbnails up to about half this size, on 2x displays
 const THUMBNAIL_LONG_EDGE = 640;
 const THUMBNAIL_QUALITY = 80;
@@ -51,7 +52,11 @@ async function fetchPublishedThemes(): Promise<PublishedTheme[]> {
   ).json()) as { objects: { package: { name: string } }[] };
   const names = search.objects
     .map((it) => it.package.name)
-    .filter((name) => name.startsWith(OFFICIAL_THEME_PREFIX));
+    .filter(
+      (name) =>
+        name.startsWith(OFFICIAL_THEME_PREFIX) &&
+        !EXCLUDED_PACKAGES.includes(name),
+    );
   return Promise.all(
     names.map(async (name) => {
       const packageJson = (await (

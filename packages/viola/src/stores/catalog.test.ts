@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { officialThemes } from './catalog';
 
 describe('officialThemes', () => {
-  it('holds the published official themes', () => {
-    expect(Object.keys(officialThemes)).toHaveLength(11);
+  it('holds the official themes', () => {
+    expect(Object.keys(officialThemes)).toHaveLength(10);
   });
 
   it.each(
