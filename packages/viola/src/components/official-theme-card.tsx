@@ -2,11 +2,27 @@ import { cn } from '@v/ui/lib/utils';
 import { getLocale } from '../generated/paraglide/runtime';
 import type { OfficialTheme } from '../stores/official-themes';
 
-/**
- * What the card of an official theme shows. The caller wraps it in the control
- * that picks the theme, such as a button or the label of a radio button, so it
- * holds only elements that are allowed in both.
- */
+export function OfficialThemeThumbnail({
+  theme,
+  className,
+}: {
+  theme: OfficialTheme;
+  className?: string;
+}) {
+  return (
+    <img
+      loading="lazy"
+      src={theme.thumbnail}
+      alt=""
+      className={cn(
+        'aspect-[3/4] w-full rounded-sm bg-muted object-contain p-2',
+        className,
+      )}
+    />
+  );
+}
+
+/** Holds only elements that are allowed in the button the caller wraps it in. */
 export function OfficialThemeCardContent({
   theme,
   indicator,
@@ -19,12 +35,7 @@ export function OfficialThemeCardContent({
 }) {
   return (
     <span className={cn('flex flex-col gap-3 text-left', className)}>
-      <img
-        loading="lazy"
-        src={theme.thumbnail}
-        alt=""
-        className="aspect-[3/4] w-full rounded-sm bg-muted object-contain p-2"
-      />
+      <OfficialThemeThumbnail theme={theme} />
       <span className="grid gap-1">
         <span className="flex items-start gap-2">
           <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word">

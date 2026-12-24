@@ -14,12 +14,14 @@ import {
   CommandList,
 } from '@v/ui/command';
 import { LoadingUI } from '@v/ui/custom/loading-ui';
+import {
+  StackedRadioGroup,
+  StackedRadioGroupItem,
+} from '@v/ui/custom/stacked-radio';
 import { ChevronDownIcon } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
-import { Label } from '@v/ui/label';
 import { cn } from '@v/ui/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@v/ui/popover';
-import { RadioGroup, RadioGroupItem } from '@v/ui/radio';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
 import { useLiveInputField } from '../../../hooks/use-live-field';
@@ -28,7 +30,7 @@ import { getLanguageNames } from '../../../libs/language-names';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
 import { officialThemes } from '../../../stores/catalog';
-import { OfficialThemeCardContent } from '../../official-theme-card';
+import { OfficialThemeThumbnail } from '../../official-theme-card';
 import { TemplateStoreMolecule } from './store';
 
 function BookTitleInput({ children }: React.PropsWithChildren) {
@@ -161,24 +163,27 @@ function ThemeSelect({ children }: React.PropsWithChildren) {
   return (
     <div className="grid gap-2">
       {children}
-      <RadioGroup
-        className="gap-2 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]"
+      <StackedRadioGroup
+        className="grid-cols-2"
         value={currentPackageName}
         onValueChange={handleSelect}
       >
         {Object.entries(officialThemes).map(([value, theme]) => (
-          <Label
+          <StackedRadioGroupItem
             key={value}
-            className="relative cursor-pointer items-start rounded-md border border-input bg-background p-3 shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground has-checked:border-primary"
+            value={value}
+            required
+            media={
+              <OfficialThemeThumbnail theme={theme} className="aspect-square" />
+            }
           >
-            <OfficialThemeCardContent
-              className="w-full"
-              theme={theme}
-              indicator={<RadioGroupItem value={value} required />}
-            />
-          </Label>
+            {theme.title}
+            <p className="text-xs text-muted-foreground">
+              {theme.description[getLocale()]}
+            </p>
+          </StackedRadioGroupItem>
         ))}
-      </RadioGroup>
+      </StackedRadioGroup>
     </div>
   );
 }

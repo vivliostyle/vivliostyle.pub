@@ -25,17 +25,22 @@ export function StackedRadioGroupItem({
   className,
   children,
   isLoading,
+  media,
   ...props
 }: React.ComponentProps<typeof RadioGroupPrimitive.Item> & {
   isLoading?: boolean;
+  /** Shown above the radio button and its text, such as a thumbnail. */
+  media?: React.ReactNode;
 }) {
   return (
     <Label
       className={cn(
         'cursor-pointer rounded-md transition-colors px-4 py-3 border border-input bg-background text-sm hover:bg-accent hover:text-accent-foreground has-checked:border-accent-foreground',
+        media && 'flex-wrap content-start gap-y-3',
         className,
       )}
     >
+      {media && <div className="w-full">{media}</div>}
       {isLoading && (
         <span className="size-4 shrink-0 *:size-full">
           <Loader2
@@ -46,7 +51,9 @@ export function StackedRadioGroupItem({
         </span>
       )}
       <RadioGroupItem className={cn(isLoading && 'hidden')} {...props} />
-      <div className="grid gap-1">{children}</div>
+      <div className={cn('grid gap-1', media && 'min-w-0 flex-1')}>
+        {children}
+      </div>
     </Label>
   );
 }
