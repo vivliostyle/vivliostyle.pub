@@ -10,6 +10,7 @@ import { m } from '../../../generated/paraglide/messages';
 import type { OfficialTemplateId } from '../../../stores/catalog';
 import { TemplateStoreMolecule } from './store';
 import { listTemplateOptions } from './template-options';
+import { ThemeSelect } from './theme-select';
 import { useSelectedTheme } from './use-selected-theme';
 
 const officialTemplateMessages: Record<
@@ -71,6 +72,11 @@ export function TemplateSelectForm() {
             );
           })}
         </StackedRadioGroup>
+        <ThemeSelect>
+          <span className="text-l font-bold">
+            {m.new_project_theme_label()}
+          </span>
+        </ThemeSelect>
       </div>
     </form>
   );

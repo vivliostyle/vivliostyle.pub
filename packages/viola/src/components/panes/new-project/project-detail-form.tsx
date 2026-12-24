@@ -14,10 +14,6 @@ import {
   CommandList,
 } from '@v/ui/command';
 import { LoadingUI } from '@v/ui/custom/loading-ui';
-import {
-  StackedRadioGroup,
-  StackedRadioGroupItem,
-} from '@v/ui/custom/stacked-radio';
 import { ChevronDownIcon } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
 import { cn } from '@v/ui/lib/utils';
@@ -28,11 +24,8 @@ import { useLiveInputField } from '../../../hooks/use-live-field';
 import { getLanguageNames } from '../../../libs/language-names';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
-import { officialThemes } from '../../../stores/catalog';
-import { OfficialThemeThumbnail } from '../../official-theme-card';
 import { TemplateStoreMolecule } from './store';
 import { findTemplate } from './template-options';
-import { useSelectedTheme } from './use-selected-theme';
 
 function BookTitleInput({ children }: React.PropsWithChildren) {
   const inputProps = useLiveInputField(
@@ -152,38 +145,6 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
   );
 }
 
-function ThemeSelect({ children }: React.PropsWithChildren) {
-  const { templateStoreProxy } = useMolecule(TemplateStoreMolecule);
-  const selectedTheme = useSelectedTheme();
-  const [, startTransition] = useTransition();
-
-  return (
-    <div className="grid gap-2">
-      {children}
-      <StackedRadioGroup
-        className="grid-cols-2"
-        value={selectedTheme}
-        onValueChange={(value) => {
-          startTransition(() => templateStoreProxy.selectTheme(value));
-        }}
-      >
-        {Object.entries(officialThemes).map(([value, theme]) => (
-          <StackedRadioGroupItem
-            key={value}
-            value={value}
-            required
-            media={
-              <OfficialThemeThumbnail theme={theme} className="aspect-square" />
-            }
-          >
-            {theme.title}
-          </StackedRadioGroupItem>
-        ))}
-      </StackedRadioGroup>
-    </div>
-  );
-}
-
 export function ProjectDetailForm() {
   const { templateStoreProxy } = useMolecule(TemplateStoreMolecule);
   const [isPending, startTransition] = useTransition();
@@ -239,12 +200,6 @@ export function ProjectDetailForm() {
             {m.new_project_language_label()}
           </span>
         </LanguageSelect>
-
-        <ThemeSelect>
-          <span className="text-l font-bold">
-            {m.new_project_theme_label()}
-          </span>
-        </ThemeSelect>
       </section>
 
       <Button type="submit" loading={isPending}>
