@@ -7,11 +7,28 @@ import {
   type OfficialTemplateId,
   officialTemplates,
 } from '../../../stores/catalog';
+import type { Project } from '../../../stores/proxies/project';
 
 export const NewProjectPaneScope = createScope(undefined);
 
 export const TemplateStoreMolecule = molecule(() => {
   use(NewProjectPaneScope);
+
+  let replacedLanguage: { from: string | undefined; to: string } | undefined;
+
+  const applyTemplateLanguage = (
+    { bibliography }: Project,
+    language: string | undefined,
+  ) => {
+    if (replacedLanguage && bibliography.language === replacedLanguage.to) {
+      bibliography.language = replacedLanguage.from;
+    }
+    replacedLanguage = undefined;
+    if (language) {
+      replacedLanguage = { from: bibliography.language, to: language };
+      bibliography.language = language;
+    }
+  };
 
   const templateStoreProxy = proxy({
     selected: undefined as string | undefined,
@@ -23,6 +40,12 @@ export const TemplateStoreMolecule = molecule(() => {
       invariant(template, 'Template not found: %s', value);
       this.selected = value;
       this.installTemplatePromise = (async () => {
+        // Setup fills in the bibliography, so it would overwrite the language.
+        await project.setupPromise;
+        applyTemplateLanguage(
+          project,
+          'language' in template ? template.language : undefined,
+        );
         const sandbox = await project.sandboxPromise;
         const cli = await sandbox.cli.createRemotePromise();
         await cli.setupTemplate({

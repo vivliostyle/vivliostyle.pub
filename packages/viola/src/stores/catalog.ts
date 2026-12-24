@@ -11,6 +11,13 @@ export const officialTemplates = {
     description: 'A simple template with common sections for a book.',
     source: `${appOrigin()}/_templates/basic.tar.gz`,
   },
+  'basic-ja': {
+    title: 'Basic Book Template (Japanese)',
+    description:
+      'A simple template with common sections for a book, written in Japanese.',
+    source: `${appOrigin()}/_templates/basic-ja.tar.gz`,
+    language: 'ja',
+  },
 } as const;
 
 export type OfficialTemplateId = keyof typeof officialTemplates;
