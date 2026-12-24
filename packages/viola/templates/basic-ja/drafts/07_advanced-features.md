@@ -1,14 +1,14 @@
 # 高度な機能とテクニック
 
-## 複雑な文書を扱う
+## 複雑なドキュメントの作成
 
-この章では、Vivliostyle CLIで凝った出版物を作るための高度な機能を紹介します。
+この章では、Vivliostyle CLIを使って洗練された出版物を作成するための高度な機能を解説します。
 
-## 複数のファイルからなる出版物
+## マルチファイル出版物
 
-### 大きなプロジェクトの整理
+### 大規模プロジェクトの構成
 
-書籍や長い文書では、内容を複数のファイルに分けて整理します。
+書籍や長いドキュメントでは、コンテンツを複数のファイルに分けて管理します：
 
 ```
 my-book/
@@ -29,13 +29,13 @@ my-book/
     └── references.md
 ```
 
-### 設定ファイルの準備
+### 設定ファイルのセットアップ
 
-複数のファイルからなるプロジェクトを、`vivliostyle.config.js`で設定します。
+マルチファイルプロジェクトを`vivliostyle.config.js`で設定します：
 
 ```js
 export default {
-  title: '私の本',
+  title: '完全な書籍',
   author: '著者名',
   language: 'ja',
   size: 'A5',
@@ -46,7 +46,7 @@ export default {
     'front-matter/preface.md',
     'front-matter/acknowledgments.md',
     // 本文
-    { rel: 'contents' }, // 自動生成される目次
+    { rel: 'contents' }, // 自動生成の目次
     'chapters/01-introduction.md',
     'chapters/02-getting-started.md',
     'chapters/03-advanced-topics.md',
@@ -69,28 +69,28 @@ export default {
 };
 ```
 
-## 目次の高度な設定
+## 高度な目次
 
-### 目次の深さ
+### 目次の深さをカスタマイズ
 
-どのレベルの見出しまでを目次に載せるかを指定します。
+目次に表示する見出しレベルを制御します：
 
 ```js
 export default {
   toc: {
     title: '目次',
     htmlPath: 'toc.html',
-    sectionDepth: 2, // h1とh2だけを載せる
+    sectionDepth: 2, // h1とh2のみを含める
   },
 };
 ```
 
-### 目次のスタイル
+### 目次のスタイリング
 
-`custom.css`で見た目をカスタマイズします。
+`custom.css`で外観をカスタマイズします：
 
 ```css
-/* 目次全体のスタイル */
+/* 目次コンテナーのスタイル */
 nav[role='doc-toc'] {
   line-height: 1.8;
 }
@@ -110,15 +110,15 @@ nav[role='doc-toc'] li[data-section-level='2'] {
 }
 ```
 
-## 表紙のカスタマイズ
+## 表紙ページのカスタマイズ
 
-### 表紙の自動生成
+### 自動生成の表紙
 
-メタデータから表紙を作ります。
+メタデータから表紙を作成します：
 
 ```js
 export default {
-  title: '本格的な出版物',
+  title: 'プロフェッショナル出版物',
   author: '山田花子',
 
   cover: {
@@ -127,9 +127,9 @@ export default {
 };
 ```
 
-### 独自の表紙デザイン
+### カスタム表紙デザイン
 
-細部まで自分でデザインするには、フロントマターを使って独自の表紙を作ります。
+完全にコントロールするには、フロントマター付きのカスタム表紙を作成します：
 
 ```md
 ---
@@ -138,9 +138,9 @@ class: cover-page
 
 <div class="cover-container">
 
-# 本のタイトル
+# 書籍タイトル
 
-## 一からわかる完全ガイド
+## 包括的ガイド
 
 ### 著者名
 
@@ -149,7 +149,7 @@ class: cover-page
 </div>
 ```
 
-`custom.css`でスタイルを指定します。
+`custom.css`でスタイリングします：
 
 ```css
 .cover-page {
@@ -174,6 +174,7 @@ class: cover-page
 
 .cover-page h3 {
   font-size: 1.5rem;
+  font-style: italic;
   margin-bottom: 1rem;
 }
 ```
@@ -182,74 +183,74 @@ class: cover-page
 
 ### 図の参照
 
-図を自動の番号で参照します。
+図を自動的に参照できます：
 
 ```md
-詳しくは[](#chart-sales){data-ref="fig"}を参照してください。
+詳細は [](#chart-sales){data-ref="fig"} を参照してください。
 
-![年間売上の推移（2020–2024年）](./images/sales-chart.png){#chart-sales}
+![2020-2024年 年間売上成長](./images/sales-chart.png){#chart-sales}
 ```
 
-### 表の参照
+### テーブルの参照
 
-表も同じように参照できます。
+同様に、テーブルも参照できます：
 
 ```md
-[](#results-summary){data-ref="tbl"}のデータは、次のことを示しています。
+[](#results-summary){data-ref="tbl"} のデータが示すように…
 
 <figure id="results-summary">
 
-| 年   | 売上      | 成長率 |
-| ---- | --------- | ------ |
-| 2022 | 1.2億円   | 15%    |
-| 2023 | 1.5億円   | 25%    |
-| 2024 | 2.1億円   | 40%    |
+| 年度 | 売上    | 成長率 |
+| ---- | ------- | ------ |
+| 2022 | 120万円 | 15%    |
+| 2023 | 150万円 | 25%    |
+| 2024 | 210万円 | 40%    |
 
 </figure>
 ```
 
-### 節の相互参照
+### セクションの相互参照
 
-ほかの節を参照します。
+他のセクションを参照できます：
 
 ```md
-詳しくは[](#advanced-techniques){data-ref="sec"}を参照してください。
+詳しくは [](#advanced-techniques){data-ref="sec"} をご覧ください。
 
 ## 高度なテクニック {#advanced-techniques}
 ```
 
-## 画像を扱う
+## 画像の扱い
 
-### 画像の自動調整
+### レスポンシブ画像
 
-画像は、使える幅に合わせて表示されます。
+画像は利用可能なスペースに適応します：
 
 ```md
 ![風景写真](./images/landscape.jpg)
 ```
 
-### 画像のサイズ指定
+### 画像サイズの制御
 
-属性やインラインスタイルでサイズを指定します。
+インラインスタイルやクラスを使います：
 
 ```md
 ![小さなロゴ](./logo.png){width="100px"}
 
-![半分の幅の画像](./diagram.png){style="width: 50%;"}
+![半幅の画像](./diagram.png){style="width: 50%;"}
 ```
 
-### キャプション付きの図
+### キャプション付き図
 
 ```md
-![サービス間の通信とデータの流れを示す
-マイクロサービスの構成図](./architecture.png)
+![サービス間の通信とデータフローパターンを示す
+マイクロサービスアーキテクチャ](./architecture.png)
 ```
 
-## 高度な文字組み
+## 高度なタイポグラフィ
 
 ### ドロップキャップ
 
-段落の最初の文字を装飾します。
+装飾的な頭文字を作成します：
 
 ```css
 .chapter-start::first-letter {
@@ -265,13 +266,13 @@ class: cover-page
 
 ```md
 <p class="chapter-start">
-物語は、暗い嵐の夜に始まる。
+物語は暗く嵐の夜に始まる…
 </p>
 ```
 
-### スモールキャピタル
+### スモールキャップス
 
-欧文を強調するときに、スモールキャピタルを使います。
+強調にスモールキャップスを使います：
 
 ```css
 .smallcaps {
@@ -282,26 +283,28 @@ class: cover-page
 
 例：<span class="smallcaps">Chapter One</span>
 
-### Webフォントの読み込み
+### カスタムフォントの読み込み
 
-CSSでWebフォントを読み込みます。
+CSSでWebフォントを読み込みます：
 
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@300;400;700&display=swap');
 
 :root {
-  --vs-font-family: 'Noto Serif JP', serif;
+  --vs-font-family: 'Merriweather', Georgia, serif;
 }
 ```
 
-## コードの表示
+## コードドキュメント機能
 
-### シンタックスハイライトのテーマ
+### 多言語コードブロック
 
-`custom.css`で、シンタックスハイライトのテーマを変更します。
+### シンタックスハイライトテーマ
+
+`custom.css`でシンタックスハイライトテーマを変更します：
 
 ```css
-/* コードブロックにOkaidiaテーマを使う */
+/* コードブロックにOkaidiaテーマを使用 */
 @import '@vivliostyle/theme-base/prism/theme-okaidia';
 ```
 
@@ -309,9 +312,9 @@ CSSでWebフォントを読み込みます。
 
 ### 複雑な数式
 
-複雑な数式も表示できます。
+複雑な数式を表示します：
 
-**行列の演算：**
+**行列演算：**
 
 $$
 \begin{bmatrix}
@@ -339,17 +342,17 @@ $$
 \frac{d}{dx}\int_{a}^{x} f(t)\,dt = f(x)
 $$
 
-**統計：**
+**統計学：**
 
-正規分布の確率密度関数は次のとおりです。
+正規分布の確率密度関数：
 
 $$
 f(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}} e^{-\frac{(x-\mu)^2}{2\sigma^2}}
 $$
 
-### 位置を揃えた数式
+### 整列された数式
 
-式の変形を順に示します。
+ステップバイステップの導出を示します：
 
 $$
 \begin{aligned}
@@ -361,9 +364,9 @@ $$
 
 ## 国際化
 
-### 複数の言語
+### 多言語対応
 
-さまざまな文字体系に対応しています。
+さまざまな書記体系をサポートします：
 
 **日本語（横書き）：**
 
@@ -371,7 +374,7 @@ Vivliostyle CLIは、{日本語|にほんご}を含む{多言語|たげんご}�
 
 **日本語（縦書き）：**
 
-縦書きは、次のように設定します。
+縦書きの設定：
 
 ```js
 export default {
@@ -380,9 +383,9 @@ export default {
 };
 ```
 
-**右から左に書く言語：**
+**右から左の言語：**
 
-アラビア語やヘブライ語などでは、書字方向を指定します。
+アラビア語、ヘブライ語などの方向を設定します：
 
 ```css
 :root {
@@ -390,9 +393,9 @@ export default {
 }
 ```
 
-### 言語ごとのスタイル
+### 言語別のスタイリング
 
-言語に応じてスタイルを適用します。
+言語に基づいてスタイルを適用します：
 
 ```css
 :lang(ja) {
@@ -406,17 +409,17 @@ export default {
 }
 ```
 
-## 印刷向けの機能
+## 印刷製作機能
 
-### トンボと塗り足し
+### トンボと裁ち落とし
 
-商業印刷のために、トンボを付けます。
+商業印刷用にトンボを追加します：
 
 ```bash
 vivliostyle build book.md -m --bleed 3mm --crop-offset 10mm
 ```
 
-CSSでも設定できます。
+またはCSSで設定します：
 
 ```css
 @page {
@@ -426,23 +429,23 @@ CSSでも設定できます。
 }
 ```
 
-## 表示の高速化
+## パフォーマンスの最適化
 
-### クイックプレビュー
+### クイックプレビューモード
 
-大きな文書では、クイックプレビューを使います。
+大きなドキュメントにはクイックモードを使います：
 
 ```bash
 vivliostyle preview large-book.md --quick
 ```
 
-ページ数を概算することで、表示が速くなります。
+このモードはページ数を概算することでレンダリングを高速化します。
 
 ## 次のステップ
 
-これらの高度な機能を使えば、従来の方法で組版された書籍に匹敵する、本格的な出版物を作れます。いろいろな組み合わせを試して、自分に合った進め方を見つけてください。
+これらの高度な機能により、従来の組版による書籍にも匹敵するプロフェッショナルな出版物を作成できます。さまざまな組み合わせを試して、自分のニーズに最適なワークフローを見つけてください。
 
-そのほかの例やコミュニティの成果は、次のページで見られます。
+その他の例やコミュニティの貢献については、以下をご覧ください：
 
-- [Vivliostyleの作例](https://vivliostyle.org/ja/samples/)
+- [Vivliostyleサンプル](https://vivliostyle.org/samples/)
 - [Awesome Vivliostyle](https://github.com/vivliostyle/awesome-vivliostyle)

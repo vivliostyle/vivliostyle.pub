@@ -1,47 +1,47 @@
 # 出力形式と配布
 
-## 出力形式の選び方
+## はじめに
 
-Vivliostyle CLIは、配布の方法に合わせて複数の出力形式に対応しています。この章では、出版物をさまざまな形式で生成し、配布の準備をする方法を紹介します。
+Vivliostyle CLIは、さまざまな配布チャネルに対応する複数の出力形式をサポートしています。この章では、各形式でのビルド方法と配布の準備について解説します。
 
 ## 出力形式の概要
 
-Vivliostyle CLIは、主に3つの出力形式に対応しています。
+Vivliostyle CLIは主に3つの出力形式をサポートしています：
 
-| 形式       | 拡張子       | 用途                         |
-| ---------- | ------------ | ---------------------------- |
-| **PDF**    | `.pdf`       | 印刷、電子配布、長期保存     |
-| **EPUB**   | `.epub`      | 電子書籍リーダー、携帯端末   |
-| **WebPub** | ディレクトリ | ブラウザー、オンラインの閲覧 |
+| 形式       | 拡張子       | 用途                               |
+| ---------- | ------------ | ---------------------------------- |
+| **PDF**    | `.pdf`       | 印刷、デジタル配布、アーカイブ     |
+| **EPUB**   | `.epub`      | 電子書籍リーダー、モバイルデバイス |
+| **WebPub** | ディレクトリ | Webブラウザー、オンライン閲覧        |
 
-## PDF形式の出力
+## PDF出力のビルド
 
 ### 基本的なPDF出力
 
-標準的なPDFを生成します。
+標準的なPDFを生成します：
 
 ```bash
 vivliostyle build manuscript.md -o output.pdf
 ```
 
-設定ファイルがあれば、引数なしで実行できます。
+または設定ファイルを使います：
 
 ```bash
-vivliostyle build
+npm run build
 ```
 
-### ページサイズの指定
+### ページサイズ指定のPDF
 
-PDFのページサイズを指定します。
+PDFのページサイズを指定します：
 
 ```bash
 vivliostyle build manuscript.md -s A5 -o book.pdf
 vivliostyle build manuscript.md -s letter -o document.pdf
 ```
 
-### トンボ付きの印刷用PDF
+### トンボ付き印刷用PDF
 
-商業印刷のために、トンボと塗り足しを付けます。
+商業印刷には、トンボと裁ち落としを追加します：
 
 ```bash
 vivliostyle build manuscript.md \
@@ -54,25 +54,25 @@ vivliostyle build manuscript.md \
 
 **オプションの説明：**
 
-- `-m`または`--crop-marks`：トンボを付ける
-- `--bleed 3mm`：仕上がりサイズの外側に3mmの塗り足しを付ける
-- `--crop-offset 10mm`：トンボの周囲に余白を取る
+- `-m`または`--crop-marks`：トンボを追加
+- `--bleed 3mm`：コンテンツを仕上がり線から3mm伸ばす
+- `--crop-offset 10mm`：トンボ周辺の余白
 
-### 商業印刷向けのPDF/X-1a形式
+### 商業印刷向けPDF/X-1a形式
 
-PDF/X-1a形式での入稿が必要な場合は、プリフライトのオプションを使います。
+PDF/X-1a形式が必要な場合は、preflightオプションを使います：
 
 ```bash
 vivliostyle build manuscript.md --preflight press-ready -o print.pdf
 ```
 
-**前提条件**：Dockerがインストールされている必要があります。
+**前提条件**：Dockerがシステムにインストールされている必要があります。
 
 設定ファイルの例：
 
 ```js
 export default defineConfig({
-  title: '私の本',
+  title: 'My Book',
   entry: ['manuscript.md'],
   output: 'book.pdf',
   pdfPostprocess: {
@@ -81,41 +81,41 @@ export default defineConfig({
 });
 ```
 
-#### プリフライトのオプション
+#### Preflightオプション
 
-press-readyの処理にオプションを追加します。
+press-readyに処理オプションを追加します：
 
 ```bash
-# グレースケールに変換する
+# グレースケールに変換
 vivliostyle build manuscript.md \
   --preflight press-ready \
   --preflight-option gray-scale
 
-# フォントを強制的にアウトライン化する
+# フォントをアウトライン化（フォントをアウトラインとして埋め込み）
 vivliostyle build manuscript.md \
   --preflight press-ready \
   --preflight-option enforce-outline
 
-# 複数のオプションを組み合わせる
+# 複数のオプションを組み合わせ
 vivliostyle build manuscript.md \
   --preflight press-ready \
   --preflight-option gray-scale \
   --preflight-option enforce-outline
 ```
 
-**補足**：Dockerを使わずに手元で処理するには`--preflight press-ready-local`を使います。ただし、安定した結果を得るにはDockerをおすすめします。
+**注意**：Dockerを使わないローカル処理には`--preflight press-ready-local`を使用できますが、一貫性のためにDockerの使用を推奨します。
 
-### PDFのしおり
+### PDFブックマーク（目次）
 
-Vivliostyleは、目次からPDFのしおりを自動で生成します。Adobe AcrobatなどのPDFリーダーで、しおりを使って移動できます。
+Vivliostyleは目次から自動的にPDFブックマークを生成し、Adobe AcrobatなどのPDFリーダーでのナビゲーションを可能にします。
 
-しおりを付ける手順：
+ブックマークを有効にするには：
 
-1. `vivliostyle.config.js`で目次を設定します。
+1. `vivliostyle.config.js`で目次を設定します：
 
 ```js
 export default {
-  title: '私の本',
+  title: 'My Book',
   entry: ['chapter1.md', 'chapter2.md', 'chapter3.md'],
   toc: {
     title: '目次',
@@ -124,17 +124,17 @@ export default {
 };
 ```
 
-2. PDFを生成します。
+2. PDFをビルドします：
 
 ```bash
 vivliostyle build
 ```
 
-生成されたPDFに、目次の構造に基づいたしおりが付きます。
+生成されたPDFには、目次構造に基づいたブックマークが含まれます。
 
-### Dockerで安定した結果を得る
+### Dockerを使った一貫したビルド
 
-異なる環境で同じ結果を得るには、Dockerのレンダーモードを使います。
+異なる環境間で一貫した結果を得るには、Dockerレンダーモードを使います：
 
 ```bash
 vivliostyle build manuscript.md --render-mode docker -o output.pdf
@@ -144,24 +144,24 @@ vivliostyle build manuscript.md --render-mode docker -o output.pdf
 
 ```js
 export default {
-  title: '私の本',
+  title: 'My Book',
   entry: ['manuscript.md'],
   output: 'book.pdf',
   image: 'ghcr.io/vivliostyle/cli:latest',
 };
 ```
 
-**Dockerを使うときの注意点：**
+**Docker使用時の重要な注意点：**
 
-1. **フォント**：手元のコンピューターのフォントは、Dockerの中では使えません。次のいずれかの方法を使います。
+1. **フォント**：ホストのフォントはDocker内では利用できません。以下のいずれかの方法を使ってください：
 
-- フォントファイルをプロジェクトに置き、CSSから参照する
-- Webフォント（Google Fontsなど）を使う
-- Dockerコンテナーに入っているフォントを使う
+- プロジェクトにフォントファイルを配置してCSSで参照する
+- Webフォント（Google Fonts等）を使う
+- Dockerコンテナーで利用可能なフォントを使う
 
-2. **ファイルへのアクセス**：使えるのは、ワークスペースのディレクトリ（`vivliostyle.config.js`のある場所）の中にあるファイルだけです。画像などのファイルは、すべてこのディレクトリに置いてください。
+2. **ファイルアクセス**：ワークスペースディレクトリ（`vivliostyle.config.js`がある場所）内のファイルのみアクセスできます。すべての画像やリソースがこのディレクトリ内にあることを確認してください。
 
-独自のフォントを使うCSSの例：
+カスタムフォントのCSS例：
 
 ```css
 @font-face {
@@ -174,29 +174,29 @@ export default {
 }
 ```
 
-## EPUB形式の出力
+## EPUB出力のビルド
 
 ### 基本的なEPUB出力
 
-拡張子`.epub`を指定すると、EPUBファイルを生成します。
+`.epub`拡張子を指定してEPUBファイルを生成します：
 
 ```bash
 vivliostyle build manuscript.md -o output.epub
 ```
 
-形式を指定するオプションも使えます。
+フォーマットオプションを使うこともできます：
 
 ```bash
 vivliostyle build manuscript.md -f epub -o book.epub
 ```
 
-### 目次付きのEPUB
+### 目次付きEPUB
 
-EPUBの互換性を高めるために、目次を設定します。
+EPUBの互換性を高めるには、目次を設定します：
 
 ```js
 export default {
-  title: '私の本',
+  title: 'My Book',
   author: '著者名',
   language: 'ja',
   entry: ['chapter1.md', 'chapter2.md', 'chapter3.md'],
@@ -207,15 +207,15 @@ export default {
 };
 ```
 
-設定したら生成します。
+ビルドします：
 
 ```bash
 vivliostyle build
 ```
 
-### 日本語のEPUB
+### 日本語コンテンツのEPUB
 
-日本語のEPUBには、電書協（EBPAJ）のEPUB 3制作ガイドに準拠した専用のテーマを使います。
+日本語EPUBには、EBPAJ EPUB 3ガイドラインに準拠した専用テーマを使います：
 
 ```bash
 npm install @vivliostyle/theme-epub3j
@@ -234,54 +234,54 @@ export default {
 };
 ```
 
-### 複数の形式の同時出力
+### 複数の出力形式
 
-1つのコマンドで、PDFとEPUBの両方を生成します。
+1つのコマンドでPDFとEPUBの両方を生成します：
 
 ```bash
 vivliostyle build -o book.pdf -o book.epub
 ```
 
-設定ファイルに複数の出力を書くこともできます。
+または複数の出力を設定します：
 
 ```js
 export default {
-  title: '私の本',
+  title: 'My Book',
   entry: ['manuscript.md'],
   output: ['book.pdf', 'book.epub'],
 };
 ```
 
-### EPUBの互換性
+### EPUBの互換性に関する注意
 
-**重要**：Vivliostyle CLIはEPUB 3に準拠したファイルを生成しますが、CSSのスタイルはそのまま出力されます。電子書籍リーダーによって、表示が異なることがあります。
+**重要**：Vivliostyle CLIはEPUB 3準拠のファイルを生成しますが、CSSスタイルはそのまま出力されます。EPUBリーダーによってスタイルのレンダリングが異なる場合があります。
 
-より多くのリーダーに対応するには、次の点に注意します。
+EPUBリーダーの互換性を広げるには：
 
-- 複数のリーダー（Apple Books、Kindle、Kobo、Adobe Digital Editionsなど）で確認する
-- リーダーとの互換性を考えたテーマを使う
-- CSSをシンプルに保ち、標準に従う
-- 一部のリーダーで動かないような複雑なレイアウトを避ける
+- 複数のリーダーでテスト（Apple Books、Kindle、Kobo、Adobe Digital Editions）
+- リーダー互換のテーマを使用
+- CSSをシンプルに標準準拠に保つ
+- すべてのリーダーで動作しない可能性がある複雑なレイアウトを避ける
 
-## WebPub形式の出力
+## WebPub出力のビルド
 
 ### 基本的なWebPub出力
 
-Web出版物を生成します。
+Web出版物を生成します：
 
 ```bash
 vivliostyle build manuscript.md -f webpub -o ./webpub
 ```
 
-次のファイルを含むディレクトリが作られます。
+以下を含むディレクトリが作成されます：
 
-- 各原稿のHTMLファイル
-- `publication.json`：出版物マニフェスト（W3Cの標準）
-- 画像やCSSなどのファイル
+- 各エントリのHTMLファイル
+- `publication.json` - 出版物マニフェスト（W3C標準）
+- アセット（画像、CSS等）
 
 ### WebPubの構造
 
-生成されるディレクトリの構造は、次のようになります。
+生成されるディレクトリ構造：
 
 ```
 webpub/
@@ -293,12 +293,12 @@ webpub/
 
 ### 出版物マニフェスト
 
-`publication.json`は、出版物の構造を記述します。
+`publication.json`ファイルは出版物の構造を記述します：
 
 ```json
 {
   "@context": "https://www.w3.org/ns/pub-context",
-  "name": "私の本",
+  "name": "My Book",
   "author": "著者名",
   "readingOrder": [
     { "url": "chapter1.html", "title": "第1章" },
@@ -308,39 +308,39 @@ webpub/
 }
 ```
 
-この形式は、W3Cの[Publication Manifest](https://www.w3.org/TR/pub-manifest/)の仕様に従っています。
+これはW3C [Publication Manifest](https://www.w3.org/TR/pub-manifest/)仕様に準拠しています。
 
-### WebPubの使い方
+### WebPubの利用
 
-**Web出版物として公開する：**
+**Web出版物として：**
 
-1. Webサーバーに配置します。
+1. Webサーバーにデプロイ：
 
    ```bash
-   # Webサーバーにコピーする
+   # Webサーバーにコピー
    rsync -av webpub/ user@server:/var/www/book/
    ```
 
-2. 手元で確認する場合は、ローカルサーバーを起動します。
+2. またはローカルでテスト用にサーブ：
    ```bash
    cd webpub
    python -m http.server 8000
-   # http://localhost:8000 を開く
+   # http://localhost:8000を開く
    ```
 
-**WebPubをPDFに変換する：**
+**WebPubをPDFに変換：**
 
-WebPubからPDFを生成します。
+WebPubからPDFを生成します：
 
 ```bash
 vivliostyle build webpub/publication.json -o book.pdf
 ```
 
-次のような場合に便利です。
+これは以下のような場面で便利です：
 
-- Webと印刷の両方を、1つのWebPubから作りたい
-- 最終的なPDFを生成する前に、オンラインで確認したい
-- 1つのWebPubから、複数の版のPDFを作りたい
+- 単一のソース（WebPub）をWebと印刷の両方で使用
+- 最終PDFを生成する前にオンラインでプレビュー
+- 1つのWebPubから複数のPDFバージョンを作成
 
 ### WebPubの設定
 
@@ -348,77 +348,75 @@ vivliostyle build webpub/publication.json -o book.pdf
 
 ```js
 export default {
-  title: '私の本',
+  title: 'My Book',
   author: '著者名',
   entry: ['chapter1.md', 'chapter2.md', 'chapter3.md'],
   output: [
-    './webpub', // WebPubのディレクトリ
-    'book.pdf', // 同じ原稿から作るPDF
+    './webpub', // WebPubディレクトリ
+    'book.pdf', // 同じソースからのPDF
   ],
 };
 ```
 
-## 配布の方法
+## 配布戦略
 
 ### PDFの配布
 
-PDFは、次のような電子配布に向いています。
+デジタル配布にはPDFが適しています：
 
-- Webサイトからのダウンロード
-- メールでの配布
+- ウェブサイトからのダウンロード
+- メール配布
 - 学術リポジトリ
-- 文書の保管
+- ドキュメントアーカイブ
 
 ### EPUBの配布
 
-EPUBは、次のような環境に向いています。
+EPUBファイルは以下に最適です：
 
-- 電子書籍リーダー（Kindle、Kobo、Nookなど）
-- 携帯端末
-- 読書アプリ（Apple Books、Google Play ブックスなど）
+- 電子書籍リーダー（Kindle、Kobo、Nook）
+- モバイルデバイス
+- リーディングアプリ（Apple Books、Google Playブックス）
 
-**配布前の検証：**
+**配布前のバリデーション：**
 
 ```bash
-# epubcheckをインストールする
+# epubcheckのインストール
 npm install -g epubcheck
 
-# EPUBを検証する
+# EPUBのバリデーション
 epubcheck book.epub
 ```
 
-**配布先のプラットフォーム：**
+**配布プラットフォーム：**
 
-- Amazon Kindle ダイレクト・パブリッシング（KDP）
-- Apple Books
-- Google Play ブックス
-- 楽天Koboライティングライフ
-- 自分のサイトでのダウンロード
-
-受け付ける形式や条件は、各プラットフォームの最新の案内で確認してください。
+- Amazon Kindle Direct Publishing (KDP) - MOBI/KF8への変換が必要
+- Apple Books - EPUBを直接受け付け
+- Google Playブックス - EPUBを受け付け
+- Kobo Writing Life - EPUBを受け付け
+- セルフホスティングでのダウンロード
 
 ### WebPubの配布
 
-Web出版物は、次のような内容に向いています。
+Web出版物は以下に最適です：
 
 - オンラインドキュメント
-- 対話的な出版物
-- 頻繁に更新する文書
-- Web検索で見つけてもらいたい内容
+- インタラクティブな出版物
+- 頻繁に更新される生きたドキュメント
+- Web検索インデックスが必要なコンテンツ
 
-**公開の方法：**
+**デプロイオプション：**
 
-**1. 静的ホスティング（Netlify、Vercel、GitHub Pagesなど）：**
+**1. 静的ホスティング（Netlify、Vercel、GitHub Pages）：**
 
 ```bash
-# WebPubを生成する
+# WebPubのビルド
 vivliostyle build manuscript.md -f webpub -o ./dist
 
-# GitHub Pagesに公開する
+# GitHub Pagesにデプロイ
 cd dist
 git init
 git add .
-git commit -m "最初の公開"
+git commit -m "Initial publication"
 git branch -M gh-pages
 git remote add origin https://github.com/username/repo.git
 git push -u origin gh-pages
@@ -427,17 +425,17 @@ git push -u origin gh-pages
 **2. 従来のWebサーバー：**
 
 ```bash
-# SSHでWebサーバーにコピーする
+# SSH経由でWebサーバーにコピー
 rsync -av webpub/ user@server:/var/www/html/book/
 
-# FTPやSFTPのクライアントも使える
+# またはFTP/SFTPクライアントを使用
 ```
 
-**3. CDNへの配置：**
+**3. CDNデプロイ：**
 
-Cloudflare Pages、AWS S3とCloudFront、Azure Static Web Appsなどのサービスを使います。
+Cloudflare Pages、AWS S3 + CloudFront、Azure Static Web Appsなどのサービスを利用します。
 
-公開したら、URLを共有すれば読者がWebPubを読めます。Vivliostyle Viewerを使って、手元やオンラインのWebPubを読むこともできます。
+デプロイ後、読者がアクセスできるようURLを共有します。もちろん、Vivliostyle Viewerを使ってローカルまたはオンラインでWebPubを閲覧することもできます。
 
 ```bash
 vivliostyle preview webpub/publication.json
@@ -446,24 +444,24 @@ vivliostyle preview https://example.com/book/publication.json
 
 ## まとめ
 
-Vivliostyle CLIの柔軟な出力機能を使えば、さまざまな環境の読者に出版物を届けられます。
+Vivliostyle CLIの柔軟な出力オプションにより、複数のプラットフォームで読者に届けることができます：
 
-- **PDF**：印刷と電子配布
-- **EPUB**：電子書籍リーダーと携帯端末
-- **WebPub**：オンラインでの閲覧
+- **PDF**：印刷およびデジタル配布用
+- **EPUB**：電子書籍リーダーおよびモバイルデバイス用
+- **WebPub**：オンラインアクセス用
 
-内容と読者に合った形式を選んでください。3つの形式をすべて提供すれば、より多くの読者に届きます。
+コンテンツと読者に最適な形式を選択してください。多くの出版者は3つすべてを提供し、アクセシビリティとリーチを最大化しています。
 
-**この章の要点：**
+**重要なポイント：**
 
-- 商業印刷には`--preflight press-ready`を使う
-- EPUBはepubcheckと複数のリーダーで確認する
-- WebPubを静的ホスティングに置けば、手軽にWebで公開できる
-- 1つの原稿から複数の形式を生成できる
-- 配布する前に十分に検証する
+- 商業印刷には`--preflight press-ready`を使用
+- EPUBはepubcheckと複数のリーダーでテスト
+- WebPubは静的ホスティングにデプロイして簡単にWeb配布
+- 単一のソースから複数の形式を生成
+- 配布前に十分にバリデーションとテストを行う
 
-詳しくは、次の資料を参照してください。
+詳しくは以下をご覧ください：
 
-- [Vivliostyle CLIのドキュメント](https://github.com/vivliostyle/vivliostyle-cli#readme)
-- [EPUBの仕様](https://www.w3.org/publishing/epub3/)
+- [Vivliostyle CLIドキュメント](https://github.com/vivliostyle/vivliostyle-cli#readme)
+- [EPUB仕様](https://www.w3.org/publishing/epub3/)
 - [W3C Publication Manifest](https://www.w3.org/TR/pub-manifest/)

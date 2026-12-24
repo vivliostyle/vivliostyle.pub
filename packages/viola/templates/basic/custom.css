@@ -3,29 +3,11 @@
  *
  * This file demonstrates how to customize Vivliostyle themes using CSS custom properties.
  * You can override theme variables to adjust typography, colors, spacing, and layout.
+ * Changes in this file apply to both the cover and the body text.
  *
  * Learn more:
  * - https://github.com/vivliostyle/themes/tree/main/packages/%40vivliostyle/theme-base
  */
-
-/* Import theme-base modules as needed */
-/* @vivliostyle/theme-base alone loads only the basic styles. The page, footnote,
- * table of contents, section, and cross-reference examples below need these
- * modules, which most official themes (e.g., @vivliostyle/theme-techbook) already include. */
-/* @import '@vivliostyle/theme-base/page'; */
-/* @import '@vivliostyle/theme-base/footnote'; */
-/* @import '@vivliostyle/theme-base/toc'; */
-/* @import '@vivliostyle/theme-base/section'; */
-/* @import '@vivliostyle/theme-base/figure'; */
-/* @import '@vivliostyle/theme-base/table'; */
-/* @import '@vivliostyle/theme-base/citation'; */
-
-/* Turn external links into footnotes when printing */
-/* @import '@vivliostyle/theme-base/footnote/external-links'; */
-
-/* Import Prism.js CSS module for code syntax highlighting */
-/* @import '@vivliostyle/theme-base/prism'; */
-/* @import '@vivliostyle/theme-base/prism/theme-okaidia'; */
 
 :root {
   /* ===================================
@@ -33,10 +15,9 @@
    * =================================== */
 
   /* Base font family */
-  --vs-font-family:
-    system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+  /* --vs-font-family: system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif; */
 
-  /* Base font size (default: 100%) */
+  /* Base font size */
   /* --vs-font-size: 11pt; */
 
   /* Line height */
@@ -70,6 +51,9 @@
   /* Background colors */
   /* --vs-color-background: rgb(232, 220, 207); */
 
+  /* Border colors (rules of tables, blockquotes, etc.) */
+  /* --vs-color-border: #cccccc; */
+
   /* ===================================
    * Spacing
    * =================================== */
@@ -87,6 +71,9 @@
    * Page Layout (for PDF output)
    * =================================== */
 
+  /* Page size */
+  /* --vs-page--size: A4; */
+
   /* Page margins */
   /* --vs-page--margin-top: 20mm; */
   /* --vs-page--margin-bottom: 20mm; */
@@ -103,9 +90,12 @@
   /* Chapter title in top right */
   /* --vs-page--mbox-top-right-content: env(doc-title); */
 
+  /* Page numbers on the outer edge (bottom left on left pages, bottom right on right pages) */
+  /* --vs-page--mbox-bottom-outside-content: counter(page); */
+
   /* ===================================
    * Code Blocks (Prism.js)
-   * Note: You need to include the Prism.js CSS module additionally
+   * Note: You need to import the Prism.js CSS module additionally
    * or use the theme that includes it. (e.g., @vivliostyle/theme-techbook)
    * =================================== */
 
@@ -120,7 +110,7 @@
    * =================================== */
 
   /* Footnote reference marker */
-  /* --vs-footnote--call-content: "[" counter(footnote) "]"; */
+  /* --vs-footnote--call-content: "[" counter(vs-counter-footnote) "]"; */
 
   /* Footnote text size */
   /* --vs-footnote--call-font-size: 0.8em; */
@@ -133,11 +123,14 @@
    * =================================== */
 
   /* TOC indentation per level */
-  /* --vs-toc--ol-indent-size: 1em; */
+  /* --vs-toc--ol-indent-size: 1.5rem; */
 
   /* TOC page content style */
   /* --vs-toc--page-counter-style: roman; */
   /* --vs-toc--page-leader-content: leader(' ✻ ') ' '; */
+
+  /* TOC numbering */
+  /* --vs-toc--marker-display: inline; */
 
   /* ===================================
    * Section Numbering
@@ -146,26 +139,38 @@
   /* Show section numbers in headings */
   /* --vs-section--marker-display: inline; */
 
-  /* Show section numbers in h2 headings */
-  /* --vs-section--h2-marker-display: inline; */
-  /* --vs-section--h2-marker-content: counter(vs-counter-sec-h2) ". "; */
+  /* Section numbering style */
+  /* --vs-section--counter-style: upper-roman; */
+  /* --vs-section--counter-delimiter: '-'; */
 
-  /* Section reference format (for Japanese documents, set it on :root:lang(ja)) */
-  /* --vs-section--call-content: '†' target-counters(attr(href), vs-counter-sections,'.', decimal); */
+  /* Section numbering format (prefix the chapter number of each document) */
+  /* --vs-section--h1-marker-content: counter(vs-counter-doc); */
+  /* --vs-section--h2-marker-content: var(--vs-section--h1-marker-content) '.' counter(vs-counter-sec-h2); */
+  /* --vs-section--h3-marker-content: var(--vs-section--h2-marker-content) '.' counter(vs-counter-sec-h3); */
+  /* --vs-section--h4-marker-content: var(--vs-section--h3-marker-content) '.' counter(vs-counter-sec-h4); */
+  /* --vs-section--h5-marker-content: var(--vs-section--h4-marker-content) '.' counter(vs-counter-sec-h5); */
+  /* --vs-section--h6-marker-content: var(--vs-section--h5-marker-content) '.' counter(vs-counter-sec-h6); */
+
+  /* Section reference format */
+  /* --vs-section--call-content: '§' target-text(attr(href), before); */
 
   /* ===================================
    * Cross-References
    * =================================== */
 
-  /* Numbering style shared by figures, tables, and citations */
+  /* Numbering style of figures, tables, etc. */
   /* --vs-counter-style: decimal; */
 
-  /* Figure and table reference format */
-  /* --vs-figure--call-content: "Fig. " target-counter(attr(href), vs-counter-fig); */
-  /* --vs-table--call-content: "Table " target-counter(attr(href), vs-counter-tbl); */
+  /* Figure and table labels */
+  /* --vs-figure--label: 'Fig. '; */
+  /* --vs-table--label: 'Tbl. '; */
 
-  /* Citation reference format */
-  /* --vs-citation--call-content: "[" target-counter(attr(href), vs-counter-cite) "]"; */
+  /* Prefix the chapter number of each document (e.g., "Figure 2.3") */
+  /* --vs-crossref-marker-counter-prefix: counter(vs-counter-doc) '.'; */
+  /* --vs-crossref-call-counter-prefix: target-counter(attr(href), vs-counter-doc) '.'; */
+
+  /* Citation marker format */
+  /* --vs-citation--marker-content: counter(vs-counter-cite) '. '; */
 
   /* ===================================
    * Tables
@@ -197,9 +202,9 @@
   /* ===================================
    * Multi-Column Layout
    * =================================== */
-  /* column-count: 2; */
-  /* column-gap: 2em; */
-  /* column-rule: 1px solid var(--vs-color-border); */
+  /* --vs-columns: 2; */
+  /* --vs-column-gap: 2em; */
+  /* --vs-column-rule-width: 1px; */
 }
 
 /* ===================================
@@ -211,16 +216,6 @@
 /* @page :first {
   @top-left { content: none; }
   @top-right { content: none; }
-} */
-
-/* Left and right pages with different layouts */
-
-/* @page :left {
-  --vs-page--mbox-bottom-left-content: counter(page);
-}
-
-@page :right {
-  --vs-page--mbox-bottom-right-content: counter(page);
 } */
 
 /* ===================================

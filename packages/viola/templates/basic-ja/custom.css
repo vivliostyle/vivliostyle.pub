@@ -1,43 +1,23 @@
 /**
- * Vivliostyleのカスタムスタイル
+ * Vivliostyleカスタムスタイル
  *
- * このファイルは、CSSカスタムプロパティでVivliostyleのテーマをカスタマイズする例です。
- * テーマの変数を上書きして、文字、色、間隔、レイアウトを調整できます。
+ * このファイルでは、CSSカスタムプロパティを使ってVivliostyleテーマをカスタマイズできます。
+ * テーマ変数をオーバーライドすることで、フォント、色、余白、レイアウトを調整できます。
+ * このファイルの変更は表紙と本文の両方に適用されます。
  *
- * 詳しくは次のページを参照してください：
+ * 詳細：
  * - https://github.com/vivliostyle/themes/tree/main/packages/%40vivliostyle/theme-base
  */
 
-/* 必要に応じてtheme-baseのモジュールを読み込む */
-/* @vivliostyle/theme-baseだけでは、基本のスタイルしか読み込まれません。
- * 以下のページ、脚注、目次、節、相互参照の例には、次のモジュールが必要です。
- * ほとんどの公式テーマ（@vivliostyle/theme-techbookなど）には、すでに含まれています。 */
-/* @import '@vivliostyle/theme-base/page'; */
-/* @import '@vivliostyle/theme-base/footnote'; */
-/* @import '@vivliostyle/theme-base/toc'; */
-/* @import '@vivliostyle/theme-base/section'; */
-/* @import '@vivliostyle/theme-base/figure'; */
-/* @import '@vivliostyle/theme-base/table'; */
-/* @import '@vivliostyle/theme-base/citation'; */
-
-/* 印刷時に外部リンクを脚注にする */
-/* @import '@vivliostyle/theme-base/footnote/external-links'; */
-
-/* シンタックスハイライト用のPrism.jsのCSSモジュールを読み込む */
-/* @import '@vivliostyle/theme-base/prism'; */
-/* @import '@vivliostyle/theme-base/prism/theme-okaidia'; */
-
 :root {
   /* ===================================
-   * 文字
+   * フォント
    * =================================== */
 
-  /* 基本のフォント */
-  --vs-font-family:
-    system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", "Noto Sans JP",
-    sans-serif;
+  /* 基本フォントファミリー */
+  /* --vs-font-family: '游明朝', 'YuMincho', 'Hiragino Mincho ProN', 'Hiragino Mincho Pro', serif; */
 
-  /* 基本の文字サイズ（既定値：100%） */
+  /* 基本フォントサイズ */
   /* --vs-font-size: 11pt; */
 
   /* 行の高さ */
@@ -47,12 +27,12 @@
    * 見出し
    * =================================== */
 
-  /* すべての見出しのスタイルをまとめて指定 */
-  /* --vs--heading-font-family: "Yu Mincho", serif; */
+  /* すべての見出しスタイルを一括で制御 */
+  /* --vs--heading-font-family: "游ゴシック", "YuGothic", sans-serif; */
   /* --vs--heading-line-height: 1.4; */
   /* --vs--heading-font-weight: 700; */
 
-  /* 見出しごとのサイズ */
+  /* 個別の見出しサイズ */
   /* --vs--h1-font-size: 2.5rem; */
   /* --vs--h2-font-size: 2rem; */
   /* --vs--h3-font-size: 1.75rem; */
@@ -64,21 +44,24 @@
    * 色
    * =================================== */
 
-  /* 文字の色 */
+  /* テキスト色 */
   /* --vs-color-foreground: #5b4030; */
   /* --vs--anchor-text-color: #0066cc; */
 
   /* 背景色 */
   /* --vs-color-background: rgb(232, 220, 207); */
 
+  /* 罫線の色（表や引用ブロックなどの罫線） */
+  /* --vs-color-border: #cccccc; */
+
   /* ===================================
-   * 間隔
+   * 余白
    * =================================== */
 
-  /* 間隔の計算の基準になる行の高さ */
+  /* スペーシング計算用のルート行の高さ */
   /* --vs-spacing-rlh: 0.5rem; */
 
-  /* 段落などの間隔 */
+  /* 段落の余白 */
   /* --vs--heading-margin-block: 2rem 0; */
   /* --vs--p-margin-block: 0.5rem; */
   /* --vs--lists-margin-block: 0.5rem; */
@@ -88,26 +71,32 @@
    * ページレイアウト（PDF出力用）
    * =================================== */
 
-  /* ページの余白 */
+  /* ページサイズ */
+  /* --vs-page--size: A4; */
+
+  /* ページマージン */
   /* --vs-page--margin-top: 20mm; */
   /* --vs-page--margin-bottom: 20mm; */
   /* --vs-page--margin-inside: 25mm; */
   /* --vs-page--margin-outside: 25mm; */
 
   /* ヘッダーとフッター */
-  /* 下中央にページ番号 */
+  /* ページ番号をページ下部中央に表示 */
   /* --vs-page--mbox-bottom-center-content: counter(page); */
 
-  /* 左上に書名 */
+  /* ドキュメントタイトルを左上に表示 */
   /* --vs-page--mbox-top-left-content: env(pub-title); */
 
-  /* 右上に章のタイトル */
+  /* 章タイトルを右上に表示 */
   /* --vs-page--mbox-top-right-content: env(doc-title); */
+
+  /* ページ番号を小口側に表示（左ページでは左下、右ページでは右下） */
+  /* --vs-page--mbox-bottom-outside-content: counter(page); */
 
   /* ===================================
    * コードブロック（Prism.js）
-   * 補足：Prism.jsのCSSモジュールを追加で読み込むか、
-   * それを含むテーマ（@vivliostyle/theme-techbookなど）を使う必要があります
+   * 注：Prism.js CSSモジュールを追加でインポートするか、
+   * それを含むテーマを使用する必要があります（例：@vivliostyle/theme-techbook）
    * =================================== */
 
   /* コードブロックのスタイル */
@@ -120,53 +109,68 @@
    * 脚注
    * =================================== */
 
-  /* 脚注番号の表示形式 */
-  /* --vs-footnote--call-content: "[" counter(footnote) "]"; */
+  /* 脚注参照マーカー */
+  /* --vs-footnote--call-content: "[" counter(vs-counter-footnote) "]"; */
 
-  /* 脚注番号の文字サイズ */
+  /* 脚注テキストサイズ */
   /* --vs-footnote--call-font-size: 0.8em; */
 
-  /* 脚注領域の間隔 */
+  /* 脚注エリアの余白 */
   /* --vs-footnote--area-before-margin-inline: 2em; */
 
   /* ===================================
    * 目次
    * =================================== */
 
-  /* 目次の階層ごとの字下げ */
-  /* --vs-toc--ol-indent-size: 1em; */
+  /* 目次の階層ごとのインデント */
+  /* --vs-toc--ol-indent-size: 1.5rem; */
 
-  /* 目次のページ番号の形式 */
+  /* 目次ページ内容のスタイル */
   /* --vs-toc--page-counter-style: roman; */
   /* --vs-toc--page-leader-content: leader(' ✻ ') ' '; */
 
+  /* 目次の番号 */
+  /* --vs-toc--marker-display: inline; */
+
   /* ===================================
-   * 節番号
+   * セクション番号
    * =================================== */
 
-  /* 見出しに節番号を表示 */
+  /* 見出しにセクション番号を表示 */
   /* --vs-section--marker-display: inline; */
 
-  /* h2の見出しに節番号を表示 */
-  /* --vs-section--h2-marker-display: inline; */
-  /* --vs-section--h2-marker-content: counter(vs-counter-sec-h2) ". "; */
+  /* セクション番号のスタイル */
+  /* --vs-section--counter-style: upper-roman; */
+  /* --vs-section--counter-delimiter: '-'; */
 
-  /* 節の参照の形式（日本語の文書では:root:lang(ja)に指定） */
-  /* --vs-section--call-content: '†' target-counters(attr(href), vs-counter-sections,'.', decimal); */
+  /* セクション番号の形式（ドキュメントごとの章番号を先頭に付ける） */
+  /* --vs-section--h1-marker-content: counter(vs-counter-doc); */
+  /* --vs-section--h2-marker-content: var(--vs-section--h1-marker-content) '.' counter(vs-counter-sec-h2); */
+  /* --vs-section--h3-marker-content: var(--vs-section--h2-marker-content) '.' counter(vs-counter-sec-h3); */
+  /* --vs-section--h4-marker-content: var(--vs-section--h3-marker-content) '.' counter(vs-counter-sec-h4); */
+  /* --vs-section--h5-marker-content: var(--vs-section--h4-marker-content) '.' counter(vs-counter-sec-h5); */
+  /* --vs-section--h6-marker-content: var(--vs-section--h5-marker-content) '.' counter(vs-counter-sec-h6); */
+
+  /* セクション参照の形式 */
+  /* --vs-section--call-content: '§' target-text(attr(href), before); */
 
   /* ===================================
    * 相互参照
    * =================================== */
 
-  /* 図、表、文献の引用に共通の番号の形式 */
+  /* 図表などの番号のスタイル */
   /* --vs-counter-style: decimal; */
 
-  /* 図と表の参照の形式 */
-  /* --vs-figure--call-content: "図" target-counter(attr(href), vs-counter-fig); */
-  /* --vs-table--call-content: "表" target-counter(attr(href), vs-counter-tbl); */
+  /* 図表のラベル */
+  /* --vs-figure--label: '図 '; */
+  /* --vs-table--label: '表 '; */
 
-  /* 文献の引用の形式 */
-  /* --vs-citation--call-content: "[" target-counter(attr(href), vs-counter-cite) "]"; */
+  /* ドキュメントごとの章番号を先頭に付ける（例：「図2.3」） */
+  /* --vs-crossref-marker-counter-prefix: counter(vs-counter-doc) '.'; */
+  /* --vs-crossref-call-counter-prefix: target-counter(attr(href), vs-counter-doc) '.'; */
+
+  /* 参考文献マーカーの形式 */
+  /* --vs-citation--marker-content: counter(vs-counter-cite) '. '; */
 
   /* ===================================
    * 表
@@ -176,11 +180,11 @@
   /* --vs--table-border-width-column: 2px; */
   /* --vs--table-border-color: #cccccc; */
 
-  /* 表のセルの余白 */
+  /* 表セルのパディング */
   /* --vs--table-cell-padding-block: 1em; */
 
   /* ===================================
-   * 引用
+   * 引用ブロック
    * =================================== */
 
   /* --vs--blockquote-font-size: 0.95em; */
@@ -196,39 +200,29 @@
   /* --vs--ol-padding-inline-start: 2.5em; */
 
   /* ===================================
-   * 段組み
+   * 段組みレイアウト
    * =================================== */
-  /* column-count: 2; */
-  /* column-gap: 2em; */
-  /* column-rule: 1px solid var(--vs-color-border); */
+  /* --vs-columns: 2; */
+  /* --vs-column-gap: 2em; */
+  /* --vs-column-rule-width: 1px; */
 }
 
 /* ===================================
- * 独自のページレイアウト
+ * カスタムページレイアウト
  * =================================== */
 
-/* 最初のページのヘッダーを消す */
+/* 先頭ページのヘッダーを非表示 */
 
 /* @page :first {
   @top-left { content: none; }
   @top-right { content: none; }
 } */
 
-/* 左右のページで異なるレイアウト */
-
-/* @page :left {
-  --vs-page--mbox-bottom-left-content: counter(page);
-}
-
-@page :right {
-  --vs-page--mbox-bottom-right-content: counter(page);
-} */
-
 /* ===================================
- * 独自の要素のスタイル
+ * カスタム要素スタイル
  * =================================== */
 
-/* 例：最初の段落を強調する */
+/* 例：最初の段落を強調 */
 
 /* p:first-of-type {
   font-style: italic;
@@ -236,7 +230,7 @@
   font-weight: 500;
 } */
 
-/* 例：表紙のスタイル */
+/* 例：表紙ページのスタイル */
 /*
 .cover {
   text-align: center;
@@ -249,7 +243,7 @@
 }
 */
 
-/* 例：独自の囲みのスタイル */
+/* 例：カスタムコンテナーのスタイル */
 
 /* .note {
   padding: 1em;

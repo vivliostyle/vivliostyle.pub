@@ -95,9 +95,19 @@ Configure headers and footers using CSS custom properties for professional-looki
 
 Control page breaks for better layout:
 
-<div style="break-after: page;"></div>
+Define classes in `custom.css` to force a page break or to prevent breaking within an element:
 
-Set `break-after: page` on an element to force a page break, or `break-inside: avoid` to prevent breaking within an element. The page break above comes from `<div style="break-after: page;"></div>`.
+```css
+.break-after-page {
+  break-after: page;
+}
+
+.break-inside-avoid {
+  break-inside: avoid;
+}
+```
+
+<div class="break-after-page"></div>
 
 ## Color Schemes
 
@@ -195,7 +205,7 @@ Footnotes provide additional context without cluttering the main text<span class
 ```css
 :root {
   --vs-footnote--call-font-size: 0.75em;
-  --vs-footnote--call-content: '[' counter(footnote) ']';
+  --vs-footnote--call-content: '[' counter(vs-counter-footnote) ']';
 }
 ```
 
@@ -257,15 +267,11 @@ Style the first page differently:
 
 ### Left and Right Page Layouts
 
-Create asymmetric margins for two-sided printing:
+Place page numbers on the outer edge of left and right pages (`inside` / `outside` resolve to the physical side depending on the page):
 
 ```css
-@page :left {
-  --vs-page--mbox-bottom-left-content: counter(page);
-}
-
-@page :right {
-  --vs-page--mbox-bottom-right-content: counter(page);
+:root {
+  --vs-page--mbox-bottom-outside-content: counter(page);
 }
 ```
 
