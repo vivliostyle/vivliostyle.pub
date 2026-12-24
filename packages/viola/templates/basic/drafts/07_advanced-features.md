@@ -214,7 +214,7 @@ The data in [](#results-summary){data-ref="tbl"} shows...
 Reference other sections:
 
 ```md
-For more information, see [](#advanced-techniques){data-ref="sec"}.
+For more information, see Section [](#advanced-techniques){data-ref="sec"}.
 
 ## Advanced Techniques {#advanced-techniques}
 ```

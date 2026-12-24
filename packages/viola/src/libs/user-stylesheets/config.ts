@@ -156,6 +156,35 @@ export function updateThemeEntries<T extends ThemeEntry>(
   return entries;
 }
 
+/**
+ * Follows a change of the book's theme package in the entries that specify a
+ * theme of their own, as a cover does. An entry on another package keeps it.
+ */
+export function replaceEntryThemePackage<T>(
+  entry: T,
+  from: string,
+  to: string,
+): T {
+  if (Array.isArray(entry)) {
+    return entry.map((it) => replaceEntryThemePackage(it, from, to)) as T;
+  }
+  if (typeof entry !== 'object' || entry === null || !('theme' in entry)) {
+    return entry;
+  }
+  const replace = (theme: ThemeEntry) =>
+    packageNameOf(theme) === from ? to : theme;
+  const theme = entry.theme as ConfigTheme;
+  if (theme === undefined) {
+    return entry;
+  }
+  return {
+    ...entry,
+    theme: Array.isArray(theme)
+      ? theme.map(replace)
+      : replace(theme as ThemeEntry),
+  };
+}
+
 /** Adds the stylesheet for hand-written CSS last, so that it wins over the template's own. */
 export function addCustomStylesheetEntry<T extends ThemeEntry>(
   theme: T | readonly T[] | undefined,

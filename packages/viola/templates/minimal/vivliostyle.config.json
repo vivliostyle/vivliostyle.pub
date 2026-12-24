@@ -1,11 +1,11 @@
 {
-  "title": "{{proper title}}",
-  "author": "{{author}}",
+  "title": {{json (proper title)}},
+  "author": {{json author}},
   {{#if language}}
-  "language": "{{language}}",
+  "language": {{json language}},
   {{/if}}
   {{#if size}}
-  "size": "{{size}}",
+  "size": {{json size}},
   {{/if}}
   {{#if theme}}
   "theme": {{json theme}},
@@ -13,7 +13,7 @@
   {{#if browser}}
   "browser": "{{browser.type}}{{#if browser.tag}}@{{browser.tag}}{{/if}}",
   {{/if}}
-  "image": "${CONTAINER_URL}:{{cliVersion}}",
+  "image": "ghcr.io/vivliostyle/cli:{{cliVersion}}",
   "entryContext": "drafts",
   "entry": ["manuscript.md"]
 }

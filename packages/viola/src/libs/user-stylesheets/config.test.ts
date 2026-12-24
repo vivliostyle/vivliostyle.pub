@@ -7,6 +7,7 @@ import {
   findCustomStylesheet,
   findThemePackage,
   insertThemeStylesheetEntry,
+  replaceEntryThemePackage,
   resolveUserStylesheetPaths,
   toConfigThemeEntries,
   updateThemeEntries,
@@ -279,5 +280,43 @@ describe('updateThemeEntries', () => {
         'c.css',
       ]),
     ).toEqual(['my-theme', './fonts.css', './b.css', './c.css']);
+  });
+});
+
+describe('replaceEntryThemePackage', () => {
+  const replace = <T>(entry: T) =>
+    replaceEntryThemePackage(entry, '@vivliostyle/theme-gutenberg', 'my-theme');
+
+  it('replaces the package in the entries that are on it', () => {
+    expect(
+      replace([
+        {
+          rel: 'cover',
+          path: 'cover.md',
+          theme: [gutenbergAlice, './styles/cover.css', './custom.css'],
+        },
+        { path: 'a.md', theme: '@vivliostyle/theme-gutenberg@^2.0.0' },
+      ]),
+    ).toEqual([
+      {
+        rel: 'cover',
+        path: 'cover.md',
+        theme: ['my-theme', './styles/cover.css', './custom.css'],
+      },
+      { path: 'a.md', theme: 'my-theme' },
+    ]);
+  });
+
+  it('leaves the other entries as written', () => {
+    const entry = [
+      'a.md',
+      { rel: 'contents' },
+      { path: 'b.md', theme: undefined },
+      { path: 'c.md', theme: './c.css' },
+      { path: 'd.md', theme: ['@vivliostyle/theme-techbook', './d.css'] },
+    ];
+    expect(replace(entry)).toEqual(entry);
+    expect(replace('a.md')).toBe('a.md');
+    expect(replace(undefined)).toBeUndefined();
   });
 });

@@ -25,6 +25,10 @@ const officialTemplateMessages: Record<
     title: m.new_project_template_basic_title,
     description: m.new_project_template_basic_description,
   },
+  'basic-ja': {
+    title: m.new_project_template_basic_ja_title,
+    description: m.new_project_template_basic_ja_description,
+  },
 };
 
 export function TemplateSelectForm() {
