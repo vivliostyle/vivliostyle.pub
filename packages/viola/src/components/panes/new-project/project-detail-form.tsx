@@ -25,13 +25,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@v/ui/popover';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
 import { useLiveInputField } from '../../../hooks/use-live-field';
-import { usePromiseState } from '../../../hooks/use-promise-state';
 import { getLanguageNames } from '../../../libs/language-names';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
 import { officialThemes } from '../../../stores/catalog';
 import { OfficialThemeThumbnail } from '../../official-theme-card';
 import { TemplateStoreMolecule } from './store';
+import { findTemplate } from './template-options';
+import { useSelectedTheme } from './use-selected-theme';
 
 function BookTitleInput({ children }: React.PropsWithChildren) {
   const inputProps = useLiveInputField(
@@ -102,7 +103,8 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
           <input
             type="text"
             name="language"
-            value={snap.bibliography.language}
+            value={snap.bibliography.language ?? ''}
+            readOnly
             tabIndex={-1}
             className="sr-only inset-0 size-auto pointer-events-none"
           />
@@ -151,22 +153,19 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
 }
 
 function ThemeSelect({ children }: React.PropsWithChildren) {
-  const snap = useSnapshot($draftProject).valueOrThrow();
-  const { value: installedTheme } = usePromiseState(snap.theme.installPromise);
-  const currentPackageName =
-    snap.theme.installingPackageName || installedTheme?.packageName;
-
-  const handleSelect = useCallback((value: string) => {
-    $draftProject.valueOrThrow().theme.install(value);
-  }, []);
+  const { templateStoreProxy } = useMolecule(TemplateStoreMolecule);
+  const selectedTheme = useSelectedTheme();
+  const [, startTransition] = useTransition();
 
   return (
     <div className="grid gap-2">
       {children}
       <StackedRadioGroup
         className="grid-cols-2"
-        value={currentPackageName}
-        onValueChange={handleSelect}
+        value={selectedTheme}
+        onValueChange={(value) => {
+          startTransition(() => templateStoreProxy.selectTheme(value));
+        }}
       >
         {Object.entries(officialThemes).map(([value, theme]) => (
           <StackedRadioGroupItem
@@ -195,7 +194,7 @@ export function ProjectDetailForm() {
       className="contents"
       onSubmit={(e) => {
         e.preventDefault();
-        const template = templateStoreProxy.selected;
+        const template = findTemplate(templateStoreProxy.selected);
         if (!template) {
           return;
         }

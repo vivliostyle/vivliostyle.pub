@@ -2,7 +2,11 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { $ui } from '../../../stores/accessors';
 import { discoverProjects } from '../../../stores/actions/discover-projects';
-import type { OfficialTemplateId } from '../../../stores/catalog';
+import {
+  DEFAULT_TEMPLATE_ID,
+  isOfficialTemplateId,
+  type OfficialTemplateId,
+} from '../../../stores/catalog';
 import { Project } from '../../../stores/proxies/project';
 
 type NewProjectSearch = { template?: OfficialTemplateId };
@@ -10,9 +14,11 @@ type NewProjectSearch = { template?: OfficialTemplateId };
 export function validateNewProjectSearch(
   search: Record<string, unknown>,
 ): NewProjectSearch {
-  const template: OfficialTemplateId =
-    search.template === 'blank' ? 'blank' : 'basic';
-  return { template };
+  return {
+    template: isOfficialTemplateId(search.template)
+      ? search.template
+      : DEFAULT_TEMPLATE_ID,
+  };
 }
 
 export const Route = createFileRoute('/(main)/_layout/new-project')({

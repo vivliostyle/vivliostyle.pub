@@ -151,6 +151,21 @@ describe('project disposal', () => {
     expect(Object.keys(draft.sandbox?.files ?? {})).not.toContain('style.css');
   });
 
+  it('keeps what was entered before the draft was set up', async () => {
+    const draft = Project.createDraftProject();
+    draft.bibliography.title = 'Early title';
+    draft.bibliography.language = 'fr';
+    draft.theme.install('@vivliostyle/theme-bunko');
+    const { installPromise } = draft.theme;
+    await draft.setupPromise;
+
+    expect(draft.bibliography).toMatchObject({
+      title: 'Early title',
+      language: 'fr',
+    });
+    expect(draft.theme.installPromise).toBe(installPromise);
+  });
+
   it('disposes the previous draft when a new one is created', async () => {
     const first = Project.createDraftProject();
     await first.setupPromise;

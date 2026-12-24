@@ -1,9 +1,11 @@
 import { ScopeProvider, useMolecule } from 'bunshi/react';
 import { useEffect, useId, useRef, useTransition } from 'react';
-import { useSnapshot } from 'valtio';
 
 import { m } from '../../generated/paraglide/messages';
-import type { OfficialTemplateId } from '../../stores/catalog';
+import {
+  DEFAULT_TEMPLATE_ID,
+  type OfficialTemplateId,
+} from '../../stores/catalog';
 import { ProjectDetailForm } from './new-project/project-detail-form';
 import {
   NewProjectPaneScope,
@@ -35,9 +37,10 @@ export const Pane = createPane<NewProjectPaneProps>({
   ),
 });
 
-function Content({ initialTemplate = 'basic' }: NewProjectPaneProps) {
+function Content({
+  initialTemplate = DEFAULT_TEMPLATE_ID,
+}: NewProjectPaneProps) {
   const { templateStoreProxy } = useMolecule(TemplateStoreMolecule);
-  const snap = useSnapshot(templateStoreProxy);
   const [, startTransition] = useTransition();
   const initializedTemplate = useRef<OfficialTemplateId | undefined>(undefined);
 
@@ -52,7 +55,7 @@ function Content({ initialTemplate = 'basic' }: NewProjectPaneProps) {
   return (
     <div className="grid gap-8">
       <TemplateSelectForm />
-      {snap.selected && <ProjectDetailForm />}
+      <ProjectDetailForm />
     </div>
   );
 }
