@@ -30,6 +30,7 @@ import { getLanguageNames } from '../../../libs/language-names';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
 import { officialThemes } from '../../../stores/catalog';
+import { OfficialThemeThumbnail } from '../../official-theme-card';
 import { TemplateStoreMolecule } from './store';
 
 function BookTitleInput({ children }: React.PropsWithChildren) {
@@ -167,9 +168,16 @@ function ThemeSelect({ children }: React.PropsWithChildren) {
         value={currentPackageName}
         onValueChange={handleSelect}
       >
-        {Object.entries(officialThemes).map(([value, { title }]) => (
-          <StackedRadioGroupItem key={value} value={value} required>
-            {title}
+        {Object.entries(officialThemes).map(([value, theme]) => (
+          <StackedRadioGroupItem
+            key={value}
+            value={value}
+            required
+            media={
+              <OfficialThemeThumbnail theme={theme} className="aspect-square" />
+            }
+          >
+            {theme.title}
           </StackedRadioGroupItem>
         ))}
       </StackedRadioGroup>
