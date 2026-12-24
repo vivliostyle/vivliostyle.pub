@@ -10,6 +10,7 @@ import { m } from '../../generated/paraglide/messages';
 import { usePromiseState } from '../../hooks/use-promise-state';
 import { $project, $theme } from '../../stores/accessors';
 import { officialThemes } from '../../stores/catalog';
+import { OfficialThemeCardContent } from '../official-theme-card';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
 
 type ThemePaneProperty = object;
@@ -69,29 +70,34 @@ function ProjectThemeContent() {
     <div className="grid gap-4">
       <section className="grid gap-2">
         <h3 className="text-l font-bold">{m.theme_official_section_title()}</h3>
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
-          {Object.entries(officialThemes).map(([packageName, { title }]) => {
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+          {Object.entries(officialThemes).map(([packageName, theme]) => {
+            const isCurrent = packageName === currentPackageName;
             return (
               <li key={packageName}>
                 <Button
                   type="button"
                   variant="outline"
                   className={cn(
-                    'size-full text-left',
-                    packageName === currentPackageName && 'border-primary',
+                    'size-full items-start justify-start whitespace-normal p-3',
+                    isCurrent && 'border-primary',
                   )}
+                  aria-current={isCurrent || undefined}
                   onClick={() => $theme.valueOrThrow().install(packageName)}
                 >
-                  <span className="flex-1">{title}</span>
-                  {packageName === themeSnap.installingPackageName ? (
-                    <LoadingIcon />
-                  ) : (
-                    <InstalledIcon
-                      className={cn(
-                        packageName !== currentPackageName && 'invisible',
-                      )}
-                    />
-                  )}
+                  <OfficialThemeCardContent
+                    className="w-full"
+                    theme={theme}
+                    indicator={
+                      packageName === themeSnap.installingPackageName ? (
+                        <LoadingIcon />
+                      ) : (
+                        <InstalledIcon
+                          className={cn(!isCurrent && 'invisible')}
+                        />
+                      )
+                    }
+                  />
                 </Button>
               </li>
             );
