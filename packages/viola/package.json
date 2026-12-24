@@ -14,7 +14,7 @@
     "i18n:translate": "inlang machine translate --project project.inlang",
     "i18n:validate": "inlang validate --project project.inlang",
     "fonts:update-catalog": "node scripts/update-font-catalog.ts",
-    "themes:update-catalog": "node scripts/update-official-themes.ts",
+    "themes:generate-thumbnails": "node scripts/generate-theme-thumbnails.ts",
     "typecheck": "pnpm paraglide && tsc -b"
   },
   "devDependencies": {

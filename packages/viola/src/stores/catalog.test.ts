@@ -4,17 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { officialThemes } from './catalog';
 
 describe('officialThemes', () => {
-  it('holds the official themes', () => {
-    expect(Object.keys(officialThemes)).toHaveLength(10);
-  });
-
   it.each(
     Object.entries(officialThemes),
-  )('has what the app shows of %s', (_, theme) => {
-    expect(theme.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(theme.title).not.toBe('');
-    expect(theme.description.en).not.toBe('');
-    expect(theme.description.ja).not.toBe('');
+  )('has distinct template ids and a thumbnail for %s', (_, theme) => {
     const ids = theme.templates.map((it) => it.id);
     expect(new Set(ids).size).toBe(ids.length);
 

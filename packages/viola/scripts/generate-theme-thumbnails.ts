@@ -11,21 +11,16 @@ import * as mupdf from 'mupdf';
 import * as tar from 'tar';
 
 import {
-  mergeOfficialThemes,
-  normalizeOfficialTheme,
-  OFFICIAL_THEME_PREFIX,
   type OfficialTheme,
-  type OfficialThemeCatalog,
-} from '../src/libs/official-themes.ts';
+  officialThemes,
+} from '../src/stores/official-themes.ts';
 
 const REGISTRY_URL = 'https://registry.npmjs.org';
-const EXCLUDED_PACKAGES = ['@vivliostyle/theme-epub3j'];
 // Cards show thumbnails up to about half this size, on 2x displays
 const THUMBNAIL_LONG_EDGE = 640;
 const THUMBNAIL_QUALITY = 80;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const catalogPath = path.join(root, 'src/stores/official-themes.json');
 const publicDir = path.join(root, 'public');
 
 const run = promisify(execFile);
@@ -38,40 +33,15 @@ async function fetchOk(url: string): Promise<Response> {
   return response;
 }
 
-interface PublishedTheme {
-  packageName: string;
-  theme: OfficialTheme;
-  dist: { tarball: string; integrity: string };
-}
-
-async function fetchPublishedThemes(): Promise<PublishedTheme[]> {
-  const search = (await (
-    await fetchOk(
-      `${REGISTRY_URL}/-/v1/search?text=keywords:vivliostyle-theme&size=250`,
-    )
-  ).json()) as { objects: { package: { name: string } }[] };
-  const names = search.objects
-    .map((it) => it.package.name)
-    .filter(
-      (name) =>
-        name.startsWith(OFFICIAL_THEME_PREFIX) &&
-        !EXCLUDED_PACKAGES.includes(name),
-    );
-  return Promise.all(
-    names.map(async (name) => {
-      const packageJson = (await (
-        await fetchOk(`${REGISTRY_URL}/${name}/latest`)
-      ).json()) as { dist: PublishedTheme['dist'] };
-      const [packageName, theme] = normalizeOfficialTheme(packageJson);
-      return { packageName, theme, dist: packageJson.dist };
-    }),
-  );
-}
-
 async function extractPackage(
-  { tarball, integrity }: PublishedTheme['dist'],
+  packageName: string,
+  version: string,
   cwd: string,
 ) {
+  const { dist } = (await (
+    await fetchOk(`${REGISTRY_URL}/${packageName}/${version}`)
+  ).json()) as { dist: { tarball: string; integrity: string } };
+  const { tarball, integrity } = dist;
   const data = Buffer.from(await (await fetchOk(tarball)).arrayBuffer());
   const digest = createHash('sha512').update(data).digest('base64');
   if (integrity !== `sha512-${digest}`) {
@@ -104,12 +74,16 @@ async function renderFirstPage(pdf: Uint8Array): Promise<Buffer> {
   return canvas.encode('webp', THUMBNAIL_QUALITY);
 }
 
-async function renderThumbnail({ packageName, theme, dist }: PublishedTheme) {
+async function renderThumbnail(packageName: string, theme: OfficialTheme) {
   const workDir = await mkdtemp(path.join(tmpdir(), 'official-theme-'));
   try {
     const [template] = theme.templates;
     if (template) {
-      await extractPackage(dist, path.join(workDir, 'package'));
+      await extractPackage(
+        packageName,
+        theme.version,
+        path.join(workDir, 'package'),
+      );
     } else {
       await cp(
         path.join(root, 'templates/basic'),
@@ -149,28 +123,21 @@ async function renderThumbnail({ packageName, theme, dist }: PublishedTheme) {
   }
 }
 
-const previous: OfficialThemeCatalog = JSON.parse(
-  await readFile(catalogPath, 'utf8'),
-);
-const published = await fetchPublishedThemes();
-const catalog = mergeOfficialThemes(
-  previous,
-  published.map(({ packageName, theme }) => [packageName, theme]),
-);
-
-// Drawing depends on the browser and fonts of the machine, so a thumbnail is
-// only made anew for a new version. Delete the file to make it again.
-for (const it of published) {
-  const { version, thumbnail } = it.theme;
+// Drawing depends on the browser and fonts of the machine, so thumbnails that
+// exist are only drawn again for the packages named in the arguments
+const requested = process.argv.slice(2);
+const unknown = requested.filter((name) => !(name in officialThemes));
+if (unknown.length > 0) {
+  throw new Error(`Not in the catalog: ${unknown.join(', ')}`);
+}
+for (const [packageName, theme] of Object.entries(officialThemes)) {
   if (
-    previous[it.packageName]?.version === version &&
-    existsSync(path.join(publicDir, thumbnail))
+    requested.length > 0
+      ? !requested.includes(packageName)
+      : existsSync(path.join(publicDir, theme.thumbnail))
   ) {
     continue;
   }
-  console.log(`Drawing the thumbnail of ${it.packageName}@${version}`);
-  await renderThumbnail(it);
+  console.log(`Drawing the thumbnail of ${packageName}@${theme.version}`);
+  await renderThumbnail(packageName, theme);
 }
-
-await writeFile(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`);
-console.log(`Wrote ${Object.keys(catalog).length} themes to ${catalogPath}`);

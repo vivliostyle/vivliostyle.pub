@@ -1,6 +1,4 @@
-import type { OfficialThemeCatalog } from '../libs/official-themes';
 import { appOrigin } from '../libs/origins';
-import officialThemesJson from './official-themes.json';
 
 export const officialTemplates = {
   blank: {
@@ -17,4 +15,4 @@ export const officialTemplates = {
 
 export type OfficialTemplateId = keyof typeof officialTemplates;
 
-export const officialThemes: OfficialThemeCatalog = officialThemesJson;
+export { officialThemes } from './official-themes';
