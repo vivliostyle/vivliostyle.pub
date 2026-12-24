@@ -23,4 +23,10 @@ export const officialTemplates = {
 
 export type OfficialTemplateId = keyof typeof officialTemplates;
 
+export const DEFAULT_TEMPLATE_ID: OfficialTemplateId = 'basic';
+
+export function isOfficialTemplateId(id: unknown): id is OfficialTemplateId {
+  return typeof id === 'string' && Object.hasOwn(officialTemplates, id);
+}
+
 export { officialThemes } from './official-themes';

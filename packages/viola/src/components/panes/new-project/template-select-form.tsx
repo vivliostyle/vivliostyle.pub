@@ -7,11 +7,11 @@ import {
   StackedRadioGroupItem,
 } from '@v/ui/custom/stacked-radio';
 import { m } from '../../../generated/paraglide/messages';
-import {
-  type OfficialTemplateId,
-  officialTemplates,
-} from '../../../stores/catalog';
+import type { OfficialTemplateId } from '../../../stores/catalog';
 import { TemplateStoreMolecule } from './store';
+import { listTemplateOptions } from './template-options';
+import { ThemeSelect } from './theme-select';
+import { useSelectedTheme } from './use-selected-theme';
 
 const officialTemplateMessages: Record<
   OfficialTemplateId,
@@ -34,7 +34,8 @@ const officialTemplateMessages: Record<
 export function TemplateSelectForm() {
   const { templateStoreProxy } = useMolecule(TemplateStoreMolecule);
   const snap = useSnapshot(templateStoreProxy);
-  const [isPending, startTransition] = useTransition();
+  const selectedTheme = useSelectedTheme();
+  const [, startTransition] = useTransition();
 
   return (
     <form className="contents">
@@ -49,26 +50,33 @@ export function TemplateSelectForm() {
             startTransition(() => templateStoreProxy.selectTemplate(value));
           }}
         >
-          {Object.entries(officialTemplates).map(
-            ([value, { title, description }]) => {
-              const messages =
-                officialTemplateMessages[value as OfficialTemplateId];
-              return (
-                <StackedRadioGroupItem
-                  key={value}
-                  value={value}
-                  disabled={isPending}
-                  isLoading={isPending && snap.selected === value}
-                >
-                  {messages ? messages.title() : title}
-                  <p className="text-xs text-muted-foreground">
-                    {messages ? messages.description() : description}
-                  </p>
-                </StackedRadioGroupItem>
-              );
-            },
-          )}
+          {listTemplateOptions(selectedTheme).map((option) => {
+            const { title, description } =
+              'name' in option
+                ? {
+                    title: option.name,
+                    description: m.new_project_template_theme_description({
+                      theme: option.themeTitle,
+                    }),
+                  }
+                : {
+                    title: officialTemplateMessages[option.value].title(),
+                    description:
+                      officialTemplateMessages[option.value].description(),
+                  };
+            return (
+              <StackedRadioGroupItem key={option.value} value={option.value}>
+                {title}
+                <p className="text-xs text-muted-foreground">{description}</p>
+              </StackedRadioGroupItem>
+            );
+          })}
         </StackedRadioGroup>
+        <ThemeSelect>
+          <span className="text-l font-bold">
+            {m.new_project_theme_label()}
+          </span>
+        </ThemeSelect>
       </div>
     </form>
   );

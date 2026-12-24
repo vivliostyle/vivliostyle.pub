@@ -14,10 +14,6 @@ import {
   CommandList,
 } from '@v/ui/command';
 import { LoadingUI } from '@v/ui/custom/loading-ui';
-import {
-  StackedRadioGroup,
-  StackedRadioGroupItem,
-} from '@v/ui/custom/stacked-radio';
 import { ChevronDownIcon } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
 import { cn } from '@v/ui/lib/utils';
@@ -25,13 +21,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@v/ui/popover';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
 import { useLiveInputField } from '../../../hooks/use-live-field';
-import { usePromiseState } from '../../../hooks/use-promise-state';
 import { getLanguageNames } from '../../../libs/language-names';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
-import { officialThemes } from '../../../stores/catalog';
-import { OfficialThemeThumbnail } from '../../official-theme-card';
 import { TemplateStoreMolecule } from './store';
+import { findTemplate } from './template-options';
 
 function BookTitleInput({ children }: React.PropsWithChildren) {
   const inputProps = useLiveInputField(
@@ -102,7 +96,8 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
           <input
             type="text"
             name="language"
-            value={snap.bibliography.language}
+            value={snap.bibliography.language ?? ''}
+            readOnly
             tabIndex={-1}
             className="sr-only inset-0 size-auto pointer-events-none"
           />
@@ -150,41 +145,6 @@ function LanguageSelect({ children }: React.PropsWithChildren) {
   );
 }
 
-function ThemeSelect({ children }: React.PropsWithChildren) {
-  const snap = useSnapshot($draftProject).valueOrThrow();
-  const { value: installedTheme } = usePromiseState(snap.theme.installPromise);
-  const currentPackageName =
-    snap.theme.installingPackageName || installedTheme?.packageName;
-
-  const handleSelect = useCallback((value: string) => {
-    $draftProject.valueOrThrow().theme.install(value);
-  }, []);
-
-  return (
-    <div className="grid gap-2">
-      {children}
-      <StackedRadioGroup
-        className="grid-cols-2"
-        value={currentPackageName}
-        onValueChange={handleSelect}
-      >
-        {Object.entries(officialThemes).map(([value, theme]) => (
-          <StackedRadioGroupItem
-            key={value}
-            value={value}
-            required
-            media={
-              <OfficialThemeThumbnail theme={theme} className="aspect-square" />
-            }
-          >
-            {theme.title}
-          </StackedRadioGroupItem>
-        ))}
-      </StackedRadioGroup>
-    </div>
-  );
-}
-
 export function ProjectDetailForm() {
   const { templateStoreProxy } = useMolecule(TemplateStoreMolecule);
   const [isPending, startTransition] = useTransition();
@@ -195,7 +155,7 @@ export function ProjectDetailForm() {
       className="contents"
       onSubmit={(e) => {
         e.preventDefault();
-        const template = templateStoreProxy.selected;
+        const template = findTemplate(templateStoreProxy.selected);
         if (!template) {
           return;
         }
@@ -240,12 +200,6 @@ export function ProjectDetailForm() {
             {m.new_project_language_label()}
           </span>
         </LanguageSelect>
-
-        <ThemeSelect>
-          <span className="text-l font-bold">
-            {m.new_project_theme_label()}
-          </span>
-        </ThemeSelect>
       </section>
 
       <Button type="submit" loading={isPending}>

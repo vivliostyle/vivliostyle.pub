@@ -128,9 +128,10 @@ export class Project {
     const sandbox = await this.sandboxPromise;
     this.sandbox = sandbox;
     await this.restoreProjectFromFileSystem();
-    this.bibliography.title = sandbox.vivliostyleConfig.title || '';
-    this.bibliography.author = sandbox.vivliostyleConfig.author || '';
-    this.bibliography.language =
+    // The new project form takes input before the draft is set up.
+    this.bibliography.title ||= sandbox.vivliostyleConfig.title || '';
+    this.bibliography.author ||= sandbox.vivliostyleConfig.author || '';
+    this.bibliography.language ??=
       sandbox.vivliostyleConfig.language ?? detectBrowserLanguage();
     this.toc.enabled = Boolean(sandbox.vivliostyleConfig.toc);
     if (typeof sandbox.vivliostyleConfig.toc === 'object') {
@@ -192,7 +193,7 @@ export class Project {
     this.content.readingOrder = readingOrder;
     await this.theme.loadStylesheets(sandbox);
     const themePackage = findThemePackage(sandbox.vivliostyleConfig.theme);
-    if (themePackage) {
+    if (themePackage && !this.theme.installPromise) {
       this.theme.install(themePackage.specifier);
     }
   }

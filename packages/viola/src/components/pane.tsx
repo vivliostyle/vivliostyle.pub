@@ -7,7 +7,7 @@ import { PaneContext, type PaneDefinition } from './panes/util';
 
 export const panes = Object.fromEntries(
   Object.entries(
-    import.meta.glob('./panes/pane.*', {
+    import.meta.glob(['./panes/pane.*', '!./panes/*.test.*'], {
       eager: true,
       import: 'Pane',
     }),

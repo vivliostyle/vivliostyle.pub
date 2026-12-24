@@ -270,15 +270,6 @@ function resolve(
   ].join('/');
 }
 
-let initialized = false;
-async function initLightningCss() {
-  if (initialized) {
-    return;
-  }
-  initialized = true;
-  return await init(wasmUrl);
-}
-
 // LightningCSS hands a visitor the optional fields it leaves empty as `null`
 // but fails to read them back from a rule the visitor returns.
 function omitNulls<T>(value: T): T {
@@ -303,7 +294,8 @@ export async function bundleCss(
   source: string,
   virtualFiles?: ReadonlyMap<string, string>,
 ) {
-  await initLightningCss();
+  // Repeated calls wait for the same initialization
+  await init(wasmUrl);
 
   return await lightningCss.bundleAsync({
     filename: 'index.css',
