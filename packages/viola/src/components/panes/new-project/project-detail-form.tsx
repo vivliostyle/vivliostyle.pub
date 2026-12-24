@@ -178,9 +178,6 @@ function ThemeSelect({ children }: React.PropsWithChildren) {
             }
           >
             {theme.title}
-            <p className="text-xs text-muted-foreground">
-              {theme.description[getLocale()]}
-            </p>
           </StackedRadioGroupItem>
         ))}
       </StackedRadioGroup>

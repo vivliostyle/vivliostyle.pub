@@ -1,5 +1,4 @@
 import { cn } from '@v/ui/lib/utils';
-import { getLocale } from '../generated/paraglide/runtime';
 import type { OfficialTheme } from '../stores/official-themes';
 
 export function OfficialThemeThumbnail({
@@ -36,16 +35,11 @@ export function OfficialThemeCardContent({
   return (
     <span className={cn('flex flex-col gap-3 text-left', className)}>
       <OfficialThemeThumbnail theme={theme} />
-      <span className="grid gap-1">
-        <span className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word">
-            {theme.title}
-          </span>
-          {indicator}
+      <span className="flex items-start gap-2">
+        <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word">
+          {theme.title}
         </span>
-        <span className="text-xs font-normal text-gray-500">
-          {theme.description[getLocale()]}
-        </span>
+        {indicator}
       </span>
     </span>
   );
