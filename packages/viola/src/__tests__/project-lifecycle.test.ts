@@ -310,7 +310,14 @@ describe('project disposal', () => {
           config.language = 'en';
           config.size = 'A5';
           config.theme = gutenberg;
-          config.entry = [{ rel: 'contents' }];
+          config.entry = [
+            {
+              rel: 'cover',
+              path: 'cover.md',
+              theme: [gutenberg, './cover.css'],
+            },
+            { rel: 'contents' },
+          ];
         });
         await settle();
       });
@@ -358,7 +365,7 @@ describe('project disposal', () => {
         language: 'fr',
         size: 'A5',
         theme: [gutenberg, './custom.css'],
-        entry: [{ rel: 'contents' }],
+        entry: [{ theme: [gutenberg, './cover.css'] }, { rel: 'contents' }],
       });
       expect(sandbox.files['custom.css']).toBeDefined();
       const expandedAt = setupTemplate.mock.invocationCallOrder[0];
@@ -372,6 +379,19 @@ describe('project disposal', () => {
       ).toBe(true);
       expect(bundleCss).toHaveBeenLastCalledWith(
         '@import "@vivliostyle/theme-gutenberg/alice.css";',
+      );
+
+      $projects.value[sandbox.projectId].theme.install(
+        '@vivliostyle/theme-bunko',
+      );
+      await vi.waitFor(() =>
+        expect(sandbox.vivliostyleConfig).toMatchObject({
+          theme: ['@vivliostyle/theme-bunko', './custom.css'],
+          entry: [
+            { theme: ['@vivliostyle/theme-bunko', './cover.css'] },
+            { rel: 'contents' },
+          ],
+        }),
       );
       await $projects.value[sandbox.projectId].dispose();
     } finally {

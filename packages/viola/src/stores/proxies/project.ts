@@ -12,6 +12,7 @@ import { generateId } from '../../libs/generate-id';
 import { SandboxFile } from '../../libs/sandbox/file';
 import {
   findThemePackage,
+  replaceEntryThemePackage,
   updateThemeEntries,
 } from '../../libs/user-stylesheets/config';
 import { account } from './account';
@@ -333,6 +334,14 @@ export class Project {
       return;
     }
     sandbox.updateVivliostyleConfig((config) => {
+      const previous = findThemePackage(config.theme)?.packageName;
+      if (previous && previous !== installedTheme.packageName) {
+        config.entry = replaceEntryThemePackage(
+          config.entry,
+          previous,
+          installedTheme.packageName,
+        );
+      }
       config.theme = updateThemeEntries(
         config.theme,
         installedTheme.packageName,
