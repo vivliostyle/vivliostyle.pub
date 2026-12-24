@@ -187,12 +187,12 @@ export function ProjectDetailForm() {
       className="contents"
       onSubmit={(e) => {
         e.preventDefault();
-        const templateValue = templateStoreProxy.selected;
-        if (!templateValue) {
+        const template = templateStoreProxy.selected;
+        if (!template) {
           return;
         }
         startTransition(async () => {
-          const { projectId } = await setupProjectFromDraft({ templateValue });
+          const { projectId } = await setupProjectFromDraft({ template });
           const project = $project.valueOrThrow();
           const contentId = project.content.readingOrder[0];
           const file = project.content.files.get(contentId);

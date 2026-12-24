@@ -1,10 +1,18 @@
 import { normalize } from 'pathe';
 
-export const DEFAULT_USER_STYLESHEET_PATH = 'style.css';
+/** Where a new project keeps its hand-written CSS. The basic template ships one. */
+export const CUSTOM_STYLESHEET_PATH = 'custom.css';
+/** @deprecated Read only for projects made before `custom.css`; support for it will be removed. */
+const LEGACY_CUSTOM_STYLESHEET_PATH = 'style.css';
 /** Kept apart from the hand-written CSS: `@import` must come first, and a family can take a hundred rules. */
 export const FONT_STYLESHEET_PATH = 'fonts.css';
 
-type ThemeEntry = string | { readonly specifier: string };
+type ThemeEntry =
+  | string
+  | {
+      readonly specifier: string;
+      readonly import?: string | readonly string[];
+    };
 
 export type ConfigTheme = ThemeEntry | readonly ThemeEntry[] | undefined;
 
@@ -39,16 +47,125 @@ export function resolveUserStylesheetPaths(
     }
   }
   // The font stylesheet alone leaves nowhere to write CSS by hand
-  return paths.some((path) => path !== FONT_STYLESHEET_PATH)
-    ? paths
-    : [...paths, DEFAULT_USER_STYLESHEET_PATH];
+  if (paths.some((path) => path !== FONT_STYLESHEET_PATH)) {
+    return paths;
+  }
+  const useLegacy =
+    !isProjectFile(CUSTOM_STYLESHEET_PATH) &&
+    isProjectFile(LEGACY_CUSTOM_STYLESHEET_PATH);
+  return [
+    ...paths,
+    useLegacy ? LEGACY_CUSTOM_STYLESHEET_PATH : CUSTOM_STYLESHEET_PATH,
+  ];
 }
 
-/** The stylesheet written by hand, which the custom CSS pane edits. */
+/**
+ * The stylesheet written by hand, which the custom CSS pane edits. A template
+ * may list stylesheets of its own before it.
+ */
 export function findCustomStylesheet<T extends { readonly path: string }>(
   stylesheets: readonly T[],
 ): T | undefined {
-  return stylesheets.find((it) => it.path !== FONT_STYLESHEET_PATH);
+  return (
+    stylesheets.find((it) => it.path === CUSTOM_STYLESHEET_PATH) ??
+    stylesheets.find((it) => it.path !== FONT_STYLESHEET_PATH)
+  );
+}
+
+function listEntries<T extends ThemeEntry>(
+  theme: T | readonly T[] | undefined,
+): (T | string)[] {
+  return theme === undefined ? [] : ([] as T[]).concat(theme);
+}
+
+function specifierOf(entry: ThemeEntry): string {
+  return typeof entry === 'string' ? entry : entry.specifier;
+}
+
+function stylesheetPathOf(entry: ThemeEntry): string | undefined {
+  return toProjectPath(specifierOf(entry));
+}
+
+function packageNameOf(entry: ThemeEntry): string | undefined {
+  if (stylesheetPathOf(entry) !== undefined) {
+    return;
+  }
+  return specifierOf(entry).match(
+    /^((?:@[^/@:]+\/)?[^/@:.][^/@:]*)(?:@[^/:]+)?$/,
+  )?.[1];
+}
+
+export interface ThemePackageEntry {
+  specifier: string;
+  packageName: string;
+  /** The stylesheets of the package used in place of its default one. */
+  importPaths: string[];
+}
+
+/** The theme package of the config's `theme`: the first one it lists. */
+export function findThemePackage(
+  theme: ConfigTheme,
+): ThemePackageEntry | undefined {
+  for (const entry of listEntries<ThemeEntry>(theme)) {
+    const packageName = packageNameOf(entry);
+    if (packageName) {
+      return {
+        specifier: specifierOf(entry),
+        packageName,
+        importPaths:
+          typeof entry === 'string' || !entry.import
+            ? []
+            : [entry.import].flat(),
+      };
+    }
+  }
+}
+
+/**
+ * Makes `packageName` the theme package of the config's `theme` and lists the
+ * project stylesheets, in the order given where they are not listed yet. An
+ * entry of the same package stays as written, since it may pick stylesheets
+ * of the package with `import`.
+ */
+export function updateThemeEntries<T extends ThemeEntry>(
+  theme: T | readonly T[] | undefined,
+  packageName: string,
+  stylesheetPaths: readonly string[],
+): (T | string)[] {
+  const entries = listEntries(theme).filter((entry) => {
+    const path = stylesheetPathOf(entry);
+    return path === undefined || stylesheetPaths.includes(path);
+  });
+  const index = entries.findIndex((entry) => packageNameOf(entry));
+  if (index === -1) {
+    entries.unshift(packageName);
+  } else if (packageNameOf(entries[index]) !== packageName) {
+    entries[index] = packageName;
+  }
+  let insertAt = entries.length;
+  for (const path of stylesheetPaths.toReversed()) {
+    const listed = entries.findIndex(
+      (entry) => stylesheetPathOf(entry) === path,
+    );
+    if (listed === -1) {
+      entries.splice(insertAt, 0, `./${path}`);
+    } else {
+      insertAt = listed;
+    }
+  }
+  return entries;
+}
+
+/** Adds the stylesheet for hand-written CSS last, so that it wins over the template's own. */
+export function addCustomStylesheetEntry<T extends ThemeEntry>(
+  theme: T | readonly T[] | undefined,
+): (T | string)[] {
+  const entries = listEntries(theme);
+  return entries.some(
+    (entry) => stylesheetPathOf(entry) === CUSTOM_STYLESHEET_PATH,
+  )
+    ? entries
+    : [...entries, `./${CUSTOM_STYLESHEET_PATH}`];
 }
 
 /**
@@ -59,14 +176,13 @@ export function insertThemeStylesheetEntry<T extends ThemeEntry>(
   theme: T | readonly T[] | undefined,
   path: string,
 ): (T | string)[] {
-  const entries: (T | string)[] =
-    theme === undefined ? [] : ([] as T[]).concat(theme);
-  const pathOf = (entry: T | string) =>
-    toProjectPath(typeof entry === 'string' ? entry : entry.specifier);
-  if (entries.some((entry) => pathOf(entry) === path)) {
+  const entries = listEntries(theme);
+  if (entries.some((entry) => stylesheetPathOf(entry) === path)) {
     return entries;
   }
-  const index = entries.findIndex((entry) => pathOf(entry) !== undefined);
+  const index = entries.findIndex(
+    (entry) => stylesheetPathOf(entry) !== undefined,
+  );
   return entries.toSpliced(
     index === -1 ? entries.length : index,
     0,

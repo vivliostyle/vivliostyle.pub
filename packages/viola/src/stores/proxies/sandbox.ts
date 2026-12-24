@@ -24,7 +24,8 @@ import {
 } from '../../libs/sandbox/persistence';
 import { listSnapshotFiles } from '../../libs/sandbox/snapshot';
 import {
-  DEFAULT_USER_STYLESHEET_PATH,
+  addCustomStylesheetEntry,
+  CUSTOM_STYLESHEET_PATH,
   toConfigThemeEntries,
 } from '../../libs/user-stylesheets/config';
 import type { DeepReadonly } from '../../type-utils';
@@ -176,6 +177,7 @@ export class Sandbox {
 
   protected persistence: FilePersistence;
   protected unsubscribe = () => {};
+  protected initialStylesheet: SandboxFile | undefined;
   protected writableVivliostyleConfig = deepClone(initialVivliostyleConfig);
 
   get vivliostyleConfig() {
@@ -276,12 +278,31 @@ export class Sandbox {
     this.updateVivliostyleConfig((config) => {
       config.entry = entry;
       config.theme = toConfigThemeEntries(themePackageName, [
-        DEFAULT_USER_STYLESHEET_PATH,
+        CUSTOM_STYLESHEET_PATH,
       ]);
     });
-    this.files[DEFAULT_USER_STYLESHEET_PATH] = ref(
-      new SandboxFile('text/css', defaultCss),
-    );
+    this.initialStylesheet = ref(new SandboxFile('text/css', defaultCss));
+    this.files[CUSTOM_STYLESHEET_PATH] = ref(this.initialStylesheet);
+  }
+
+  /** Finishes the files a template left, keeping how it specified its theme. */
+  completeTemplateFiles(bibliography: {
+    title: string;
+    author: string;
+    language: string;
+  }) {
+    this.updateVivliostyleConfig((config) => {
+      // A template may fix these, or change the case of the title
+      Object.assign(config, bibliography);
+      config.theme = addCustomStylesheetEntry(config.theme);
+    });
+    // Expanding the template emptied the worker's directory. Unless the
+    // template has this file, it is set anew to be sent to the worker again.
+    if (this.files[CUSTOM_STYLESHEET_PATH] === this.initialStylesheet) {
+      this.files[CUSTOM_STYLESHEET_PATH] = ref(
+        new SandboxFile('text/css', defaultCss),
+      );
+    }
   }
 
   async saveMemoryToFileSystem() {
@@ -305,6 +326,11 @@ export class Sandbox {
   // Ordered, so that a later version of a file can never be overwritten by an
   // earlier one whose bytes took longer to resolve.
   protected syncQueue: Promise<void> = Promise.resolve();
+
+  /** Resolves once the worker has every change made to `files` so far. */
+  synced(): Promise<void> {
+    return this.syncQueue;
+  }
 
   protected async handleFileUpdate(ops: INTERNAL_Op[]) {
     const pendingUpdates = collectFileUpdates(ops);

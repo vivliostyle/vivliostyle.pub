@@ -40,7 +40,7 @@ export function locateDefaultThemeFile({
   return style;
 }
 
-function normalizePath(path: string): string | undefined {
+export function normalizePath(path: string): string | undefined {
   const segments: string[] = [];
   for (const segment of path.split('/')) {
     if (segment === '..') {
