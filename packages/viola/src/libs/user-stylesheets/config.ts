@@ -2,7 +2,7 @@ import { normalize } from 'pathe';
 
 /** Where a new project keeps its hand-written CSS. The basic template ships one. */
 export const CUSTOM_STYLESHEET_PATH = 'custom.css';
-/** Where projects kept it before. */
+/** @deprecated Read only for projects made before `custom.css`; support for it will be removed. */
 const LEGACY_CUSTOM_STYLESHEET_PATH = 'style.css';
 /** Kept apart from the hand-written CSS: `@import` must come first, and a family can take a hundred rules. */
 export const FONT_STYLESHEET_PATH = 'fonts.css';
