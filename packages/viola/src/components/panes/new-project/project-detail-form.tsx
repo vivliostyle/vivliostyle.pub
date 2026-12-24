@@ -27,7 +27,6 @@ import { getLocale } from '../../../generated/paraglide/runtime';
 import { useLiveInputField } from '../../../hooks/use-live-field';
 import { usePromiseState } from '../../../hooks/use-promise-state';
 import { getLanguageNames } from '../../../libs/language-names';
-import { getOfficialThemeTitle } from '../../../libs/official-theme-title';
 import { $draftProject, $project } from '../../../stores/accessors';
 import { setupProjectFromDraft } from '../../../stores/actions/setup-project-from-draft';
 import { officialThemes } from '../../../stores/catalog';
@@ -170,7 +169,7 @@ function ThemeSelect({ children }: React.PropsWithChildren) {
       >
         {Object.entries(officialThemes).map(([value, { title }]) => (
           <StackedRadioGroupItem key={value} value={value} required>
-            {getOfficialThemeTitle(value, title)}
+            {title}
           </StackedRadioGroupItem>
         ))}
       </StackedRadioGroup>

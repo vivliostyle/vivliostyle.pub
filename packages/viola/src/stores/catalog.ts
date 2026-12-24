@@ -15,13 +15,4 @@ export const officialTemplates = {
 
 export type OfficialTemplateId = keyof typeof officialTemplates;
 
-export const officialThemes = {
-  '@vivliostyle/theme-base': { title: 'Base Theme' },
-  '@vivliostyle/theme-techbook': { title: 'Techbook' },
-  '@vivliostyle/theme-academic': { title: 'Academic' },
-  '@vivliostyle/theme-bunko': { title: 'Bunko' },
-  '@vivliostyle/theme-gutenberg': { title: 'Gutenberg' },
-  '@vivliostyle/theme-slide': { title: 'Slide' },
-} as const;
-
-export type OfficialThemePackageName = keyof typeof officialThemes;
+export { officialThemes } from './official-themes';
