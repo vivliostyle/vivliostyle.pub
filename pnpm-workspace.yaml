@@ -34,6 +34,7 @@ catalog:
   '@jsonjoy.com/fs-print': 4.57.2
   '@jsonjoy.com/fs-snapshot': 4.57.2
   '@jsonjoy.com/json-pack': 18.23.0
+  '@napi-rs/canvas': 0.1.69
   '@platformatic/vfs': 0.4.0
   '@rolldown/browser': 1.1.8
   '@standard-community/standard-json': 0.3.5
@@ -99,6 +100,7 @@ catalog:
   lint-staged: 17.0.4
   magic-string: 0.30.21
   memfs: 4.57.2
+  mupdf: npm:@u1f992/mupdf@1.29.0-alpha.0
   nanoid: 5.1.11
   nanoid-dictionary: 5.0.0
   openapi-fetch: 0.17.0

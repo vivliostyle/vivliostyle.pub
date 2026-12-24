@@ -14,6 +14,7 @@
     "i18n:translate": "inlang machine translate --project project.inlang",
     "i18n:validate": "inlang validate --project project.inlang",
     "fonts:update-catalog": "node scripts/update-font-catalog.ts",
+    "themes:update-catalog": "node scripts/update-official-themes.ts",
     "typecheck": "pnpm paraglide && tsc -b"
   },
   "devDependencies": {
@@ -31,6 +32,7 @@
     "@inlang/cli": "catalog:",
     "@inlang/paraglide-js": "catalog:",
     "@jsonjoy.com/json-pack": "catalog:",
+    "@napi-rs/canvas": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/router-devtools": "catalog:",
@@ -71,6 +73,7 @@
     "hono": "catalog:",
     "html-react-parser": "catalog:",
     "lib0": "catalog:",
+    "mupdf": "catalog:",
     "nanoid": "catalog:",
     "nanoid-dictionary": "catalog:",
     "outvariant": "catalog:",

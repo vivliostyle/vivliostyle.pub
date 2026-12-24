@@ -8,7 +8,6 @@ import { Input } from '@v/ui/input';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../generated/paraglide/messages';
 import { usePromiseState } from '../../hooks/use-promise-state';
-import { getOfficialThemeTitle } from '../../libs/official-theme-title';
 import { $project, $theme } from '../../stores/accessors';
 import { officialThemes } from '../../stores/catalog';
 import { createPane, PaneContainer, ScrollOverflow } from './util';
@@ -83,9 +82,7 @@ function ProjectThemeContent() {
                   )}
                   onClick={() => $theme.valueOrThrow().install(packageName)}
                 >
-                  <span className="flex-1">
-                    {getOfficialThemeTitle(packageName, title)}
-                  </span>
+                  <span className="flex-1">{title}</span>
                   {packageName === themeSnap.installingPackageName ? (
                     <LoadingIcon />
                   ) : (
