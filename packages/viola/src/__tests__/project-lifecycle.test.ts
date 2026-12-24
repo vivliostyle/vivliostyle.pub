@@ -137,6 +137,20 @@ describe('project disposal', () => {
     expect(sandbox.vivliostyleConfig.title).toBeUndefined();
   });
 
+  it('keeps the hand-written CSS of an empty project in custom.css', async () => {
+    const draft = Project.createDraftProject();
+    await draft.setupPromise;
+
+    expect(draft.sandbox?.vivliostyleConfig.theme).toEqual([
+      '@vivliostyle/theme-base',
+      './custom.css',
+    ]);
+    expect(draft.theme.stylesheets.map(({ path }) => path)).toEqual([
+      'custom.css',
+    ]);
+    expect(Object.keys(draft.sandbox?.files ?? {})).not.toContain('style.css');
+  });
+
   it('disposes the previous draft when a new one is created', async () => {
     const first = Project.createDraftProject();
     await first.setupPromise;
@@ -347,7 +361,15 @@ describe('project disposal', () => {
         entry: [{ rel: 'contents' }],
       });
       expect(sandbox.files['custom.css']).toBeDefined();
-      expect(sandbox.files['style.css']).toBeUndefined();
+      const expandedAt = setupTemplate.mock.invocationCallOrder[0];
+      expect(
+        fromJSON.mock.calls.some(
+          ([files, dir], i) =>
+            dir === '/workdir' &&
+            'custom.css' in files &&
+            fromJSON.mock.invocationCallOrder[i] > expandedAt,
+        ),
+      ).toBe(true);
       expect(bundleCss).toHaveBeenLastCalledWith(
         '@import "@vivliostyle/theme-gutenberg/alice.css";',
       );

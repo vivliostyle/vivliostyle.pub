@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addCustomStylesheetEntry,
-  DEFAULT_USER_STYLESHEET_PATH,
+  CUSTOM_STYLESHEET_PATH,
   FONT_STYLESHEET_PATH,
   findCustomStylesheet,
   findThemePackage,
@@ -61,16 +61,25 @@ describe('resolveUserStylesheetPaths', () => {
         ['./missing.css', '../outside.css', '/abs.css'],
         filesOf('outside.css', 'abs.css'),
       ),
-    ).toEqual([DEFAULT_USER_STYLESHEET_PATH]);
+    ).toEqual([CUSTOM_STYLESHEET_PATH]);
   });
 
   it('falls back to the default stylesheet when none is configured', () => {
     expect(resolveUserStylesheetPaths(undefined, filesOf())).toEqual([
-      DEFAULT_USER_STYLESHEET_PATH,
+      CUSTOM_STYLESHEET_PATH,
     ]);
     expect(
       resolveUserStylesheetPaths('@vivliostyle/theme-base', filesOf()),
-    ).toEqual([DEFAULT_USER_STYLESHEET_PATH]);
+    ).toEqual([CUSTOM_STYLESHEET_PATH]);
+  });
+
+  it('falls back to a style.css that is there without custom.css', () => {
+    expect(resolveUserStylesheetPaths(undefined, filesOf('style.css'))).toEqual(
+      ['style.css'],
+    );
+    expect(
+      resolveUserStylesheetPaths(undefined, filesOf('style.css', 'custom.css')),
+    ).toEqual(['custom.css']);
   });
 
   it('keeps a place for hand-written CSS beside the font stylesheet', () => {
@@ -79,7 +88,7 @@ describe('resolveUserStylesheetPaths', () => {
         ['@vivliostyle/theme-base', './fonts.css'],
         filesOf('fonts.css'),
       ),
-    ).toEqual([FONT_STYLESHEET_PATH, DEFAULT_USER_STYLESHEET_PATH]);
+    ).toEqual([FONT_STYLESHEET_PATH, CUSTOM_STYLESHEET_PATH]);
     expect(
       resolveUserStylesheetPaths(
         ['@vivliostyle/theme-base', './fonts.css', './custom.css'],
@@ -124,7 +133,7 @@ describe('insertThemeStylesheetEntry', () => {
   });
 
   it('agrees with the entries the theme store writes', () => {
-    const paths = [FONT_STYLESHEET_PATH, DEFAULT_USER_STYLESHEET_PATH];
+    const paths = [FONT_STYLESHEET_PATH, CUSTOM_STYLESHEET_PATH];
     expect(
       insertThemeStylesheetEntry(
         toConfigThemeEntries('@vivliostyle/theme-base', paths.slice(1)),

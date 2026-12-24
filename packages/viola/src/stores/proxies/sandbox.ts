@@ -26,7 +26,6 @@ import { listSnapshotFiles } from '../../libs/sandbox/snapshot';
 import {
   addCustomStylesheetEntry,
   CUSTOM_STYLESHEET_PATH,
-  DEFAULT_USER_STYLESHEET_PATH,
   toConfigThemeEntries,
 } from '../../libs/user-stylesheets/config';
 import type { DeepReadonly } from '../../type-utils';
@@ -279,11 +278,11 @@ export class Sandbox {
     this.updateVivliostyleConfig((config) => {
       config.entry = entry;
       config.theme = toConfigThemeEntries(themePackageName, [
-        DEFAULT_USER_STYLESHEET_PATH,
+        CUSTOM_STYLESHEET_PATH,
       ]);
     });
     this.initialStylesheet = ref(new SandboxFile('text/css', defaultCss));
-    this.files[DEFAULT_USER_STYLESHEET_PATH] = ref(this.initialStylesheet);
+    this.files[CUSTOM_STYLESHEET_PATH] = ref(this.initialStylesheet);
   }
 
   /** Finishes the files a template left, keeping how it specified its theme. */
@@ -297,13 +296,13 @@ export class Sandbox {
       Object.assign(config, bibliography);
       config.theme = addCustomStylesheetEntry(config.theme);
     });
-    // Left from before the template, unless the template has a file there
-    if (this.files[DEFAULT_USER_STYLESHEET_PATH] === this.initialStylesheet) {
-      delete this.files[DEFAULT_USER_STYLESHEET_PATH];
+    // Expanding the template emptied the worker's directory. Unless the
+    // template has this file, it is set anew to be sent to the worker again.
+    if (this.files[CUSTOM_STYLESHEET_PATH] === this.initialStylesheet) {
+      this.files[CUSTOM_STYLESHEET_PATH] = ref(
+        new SandboxFile('text/css', defaultCss),
+      );
     }
-    this.files[CUSTOM_STYLESHEET_PATH] ??= ref(
-      new SandboxFile('text/css', defaultCss),
-    );
   }
 
   async saveMemoryToFileSystem() {

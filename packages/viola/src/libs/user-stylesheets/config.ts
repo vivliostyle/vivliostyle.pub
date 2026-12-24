@@ -1,11 +1,11 @@
 import { normalize } from 'pathe';
 
-export const DEFAULT_USER_STYLESHEET_PATH = 'style.css';
+/** Where a new project keeps its hand-written CSS. The basic template ships one. */
+export const CUSTOM_STYLESHEET_PATH = 'custom.css';
+/** Where projects kept it before. */
+const LEGACY_CUSTOM_STYLESHEET_PATH = 'style.css';
 /** Kept apart from the hand-written CSS: `@import` must come first, and a family can take a hundred rules. */
 export const FONT_STYLESHEET_PATH = 'fonts.css';
-
-/** Where a project made from a template keeps its hand-written CSS. The basic template ships one. */
-export const CUSTOM_STYLESHEET_PATH = 'custom.css';
 
 type ThemeEntry =
   | string
@@ -47,9 +47,16 @@ export function resolveUserStylesheetPaths(
     }
   }
   // The font stylesheet alone leaves nowhere to write CSS by hand
-  return paths.some((path) => path !== FONT_STYLESHEET_PATH)
-    ? paths
-    : [...paths, DEFAULT_USER_STYLESHEET_PATH];
+  if (paths.some((path) => path !== FONT_STYLESHEET_PATH)) {
+    return paths;
+  }
+  const useLegacy =
+    !isProjectFile(CUSTOM_STYLESHEET_PATH) &&
+    isProjectFile(LEGACY_CUSTOM_STYLESHEET_PATH);
+  return [
+    ...paths,
+    useLegacy ? LEGACY_CUSTOM_STYLESHEET_PATH : CUSTOM_STYLESHEET_PATH,
+  ];
 }
 
 /**
