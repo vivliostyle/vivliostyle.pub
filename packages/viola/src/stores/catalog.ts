@@ -7,8 +7,9 @@ export const officialTemplates = {
     source: `${appOrigin()}/_templates/minimal.tar.gz`,
   },
   basic: {
-    title: 'Basic Book Template',
-    description: 'A simple template with common sections for a book.',
+    title: 'Basic Book Template (English)',
+    description:
+      'A simple template with common sections for a book, written in English.',
     source: `${appOrigin()}/_templates/basic.tar.gz`,
   },
   'basic-ja': {
