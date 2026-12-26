@@ -4,11 +4,26 @@ import type { Css2Family } from '../../libs/fonts/css2';
 import { readExternalStylesheetFonts } from '../../libs/fonts/external-stylesheets';
 import { fontFaceFromMetadata } from '../../libs/fonts/face-from-metadata';
 import type { FontMetadata } from '../../libs/fonts/file/metadata';
-import { addFontFace, addStylesheetImport } from '../../libs/fonts/font-css';
 import {
+  addFontCopy,
+  addFontFace,
+  addStylesheetImport,
+  type FontFaceInput,
+} from '../../libs/fonts/font-css';
+import {
+  type ProjectFontFace,
   type ProjectFontRemoval,
   removeProjectFont,
+  swapProjectFontFaces,
+  updateProjectFontFace,
 } from '../../libs/fonts/project-fonts';
+import {
+  type CopySelection,
+  copyFontFaces,
+  copySelectionTokens,
+  EmptyFontCopyError,
+  providerFaceStylesheetUrl,
+} from '../../libs/fonts/provider-copy';
 import { setProviderFamily } from '../../libs/fonts/provider-imports';
 import {
   FONT_STYLESHEET_PATH,
@@ -70,6 +85,94 @@ export async function removeProjectFonts(
       readFrom,
       providers: fontProviders,
     }),
+  );
+}
+
+/**
+ * Changes descriptors of a face of the project's font stylesheet; `null`
+ * removes one. `readFrom` is the stylesheet the face was read from.
+ */
+export async function updateProjectFontFaceDescriptors(
+  face: ProjectFontFace<FontProviderId>,
+  readFrom: string,
+  descriptors: Readonly<Record<string, string | null>>,
+) {
+  await editFontStylesheet((css) =>
+    updateProjectFontFace(
+      css,
+      face,
+      { descriptors },
+      { path: FONT_STYLESHEET_PATH, readFrom },
+    ),
+  );
+}
+
+/** Swaps the places of two faces in the project's font stylesheet. */
+export async function swapProjectFontFaceOrder(
+  a: ProjectFontFace<FontProviderId>,
+  b: ProjectFontFace<FontProviderId>,
+  readFrom: string,
+) {
+  await editFontStylesheet((css) =>
+    swapProjectFontFaces(css, a, b, { path: FONT_STYLESHEET_PATH, readFrom }),
+  );
+}
+
+export type CompositeFontPart =
+  | { kind: 'face'; face: FontFaceInput }
+  | {
+      kind: 'provider-copy';
+      /** A face that a provider's stylesheet the project imports brings in. */
+      face: ProjectFontFace<FontProviderId>;
+      family: string;
+      /** The weight, style and width of the composite. */
+      descriptors: Readonly<Record<string, string>>;
+      selection: CopySelection;
+    };
+
+/**
+ * Adds the parts of a composite font to the project's font stylesheet, in
+ * order, in one edit. A provider's face is copied from its stylesheet,
+ * fetched once here; the copy then uses the URLs of the files as written.
+ */
+export async function addCompositeFontParts(
+  parts: readonly CompositeFontPart[],
+) {
+  const inputs = await Promise.all(
+    parts.map(async (part) => {
+      if (part.kind === 'face') {
+        return part;
+      }
+      const { face, family, descriptors, selection } = part;
+      const provider = fontProviders.find(
+        (it) =>
+          face.source.kind === 'provider' && it.id === face.source.providerId,
+      );
+      const url = provider && providerFaceStylesheetUrl(face, provider);
+      invariant(url, 'Not a face of a provider: %s', face.family);
+      const faces = copyFontFaces(await loadFontStylesheet(url), {
+        baseUrl: url,
+        family,
+        descriptors,
+        selection,
+      });
+      if (faces.length === 0) {
+        throw new EmptyFontCopyError(face.family);
+      }
+      return {
+        kind: 'copy' as const,
+        copy: { url, selection: copySelectionTokens(selection), faces },
+      };
+    }),
+  );
+  await editFontStylesheet((css) =>
+    inputs.reduce(
+      (out, input) =>
+        input.kind === 'face'
+          ? addFontFace(out, input.face)
+          : addFontCopy(out, input.copy),
+      css,
+    ),
   );
 }
 

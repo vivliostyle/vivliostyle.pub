@@ -14,6 +14,13 @@ export function sourceLabel(source: ProjectFontSource<FontProviderId>) {
         fontProviders.find((it) => it.id === source.providerId)?.name ??
         source.providerId
       );
+    case 'provider-copy':
+      return m.fonts_source_provider_copy({
+        family: source.family,
+        provider:
+          fontProviders.find((it) => it.id === source.providerId)?.name ??
+          source.providerId,
+      });
     case 'asset':
       return m.fonts_source_asset({ filename: basename(source.path) });
     case 'local':

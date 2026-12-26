@@ -1,15 +1,23 @@
-import { Suspense, useSyncExternalStore } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
 import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { Plus, Trash2 } from '@v/ui/icon';
+import { ArrowDown, ArrowUp, Combine, Pencil, Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
+import {
+  type CompositeFaceCoverage,
+  compositeCoverage,
+  faceCodePoints,
+  groupCompositeFaces,
+} from '../../../libs/fonts/font-composition';
 import {
   FontCssEditError,
   serializeFontFamily,
 } from '../../../libs/fonts/font-css';
 import {
+  isEditableFace,
+  isMovableFace,
   isRemovableFace,
   type ProjectFont,
   type ProjectFontFace,
@@ -17,19 +25,31 @@ import {
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
+import {
+  ALL_CODE_POINTS,
+  intersectRanges,
+  parseUnicodeRange,
+} from '../../../libs/fonts/unicode-range';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $theme } from '../../../stores/accessors';
-import { removeProjectFonts } from '../../../stores/actions/fonts';
+import {
+  removeProjectFonts,
+  swapProjectFontFaceOrder,
+} from '../../../stores/actions/fonts';
 import { openModalInUrl } from '../../../stores/actions/modal';
 import {
   type FontProviderId,
   fontProviders,
 } from '../../../stores/font-providers';
 import { projectFontStyles } from '../../../stores/project-fonts';
+import { CompositeFontDialog } from './composite-font-dialog';
+import { CompositeSample } from './composite-sample';
 import { CustomCssLink } from './custom-css-link';
+import { FaceEditorDialog } from './face-editor-dialog';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceLabel } from './labels';
+import { rangesLabel, selectionLabel } from './range-labels';
 import { useProjectFonts } from './use-project-fonts';
 
 type Face = ProjectFontFace<FontProviderId>;
@@ -38,6 +58,12 @@ type FontStyles = ReturnType<typeof useSnapshot<typeof projectFontStyles>>;
 const isInFontStylesheet = (face: Face) =>
   face.rule.path === FONT_STYLESHEET_PATH && isRemovableFace(face);
 
+const isEditableHere = (face: Face) =>
+  isInFontStylesheet(face) && isEditableFace(face);
+
+const isMovableHere = (face: Face) =>
+  isInFontStylesheet(face) && isMovableFace(face);
+
 function faceProblems(face: Face, styles: FontStyles): string[] {
   const { rule, source } = face;
   const problems = styles.unresolved
@@ -45,7 +71,8 @@ function faceProblems(face: Face, styles: FontStyles): string[] {
       (it) =>
         it.sheet.kind === 'project' &&
         it.sheet.path === rule.path &&
-        it.start === rule.start,
+        it.start >= rule.start &&
+        it.start < rule.end,
     )
     .map((it) => {
       switch (it.reason) {
@@ -106,6 +133,19 @@ async function remove(
   }
 }
 
+async function swap(a: Face, b: Face, readFrom: string) {
+  try {
+    await swapProjectFontFaceOrder(a, b, readFrom);
+  } catch (error) {
+    console.error(error);
+    window.alert(
+      error instanceof FontCssEditError && error.code === 'not-found'
+        ? m.fonts_reorder_error()
+        : m.fonts_reorder_failed(),
+    );
+  }
+}
+
 export function FontList() {
   const { stylesheets } = useSnapshot($theme).valueOrThrow();
   const styles = useSnapshot(projectFontStyles);
@@ -116,6 +156,7 @@ export function FontList() {
   );
   const fontCss =
     stylesheets.find((it) => it.path === FONT_STYLESHEET_PATH)?.css ?? '';
+  const [composing, setComposing] = useState(false);
 
   return (
     // The grids here have one column that may shrink (`grid-cols-1`): an
@@ -126,10 +167,21 @@ export function FontList() {
         <p className="text-sm text-muted-foreground">
           {m.fonts_add_description()}
         </p>
-        <Button type="button" onClick={() => void openModalInUrl('add-font')}>
-          <Plus />
-          {m.fonts_add_button()}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={() => void openModalInUrl('add-font')}>
+            <Plus />
+            {m.fonts_add_button()}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setComposing(true)}
+          >
+            <Combine />
+            {m.fonts_composite_new_button()}
+          </Button>
+        </div>
+        {composing && <CompositeFontDialog open onOpenChange={setComposing} />}
       </div>
       {fonts.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-8">
@@ -207,51 +259,175 @@ function FamilyCard({
   const removable =
     font.faces.length > 1 && font.faces.every(isInFontStylesheet);
   const keys = faceKeys(font.faces);
+  const numbered = font.faces.length > 1;
+  const composites = compositesOf(font);
+  // Reordered within the font stylesheet only, where the order is the source's
+  const movable = font.faces.filter(isMovableHere);
+  // A composite is made of the project's files and copies, which other sources would mix with
+  const composable = font.faces.every(
+    (face) =>
+      isMovableHere(face) &&
+      (face.source.kind === 'asset' || face.source.kind === 'provider-copy'),
+  );
+  const [composing, setComposing] = useState(false);
   return (
     <li className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <h4 className="truncate font-medium">{font.family}</h4>
-        {removable && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              remove(
-                { kind: 'faces', faces: font.faces },
-                fontCss,
-                m.fonts_delete_family_confirm({ family: font.family }),
-              )
-            }
-          >
-            <Trash2 />
-            {m.fonts_delete_family_button()}
-          </Button>
-        )}
+        <div className="flex flex-wrap justify-end gap-1">
+          {composable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setComposing(true)}
+            >
+              <Combine />
+              {m.fonts_composite_add_button()}
+            </Button>
+          )}
+          {removable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                remove(
+                  { kind: 'faces', faces: font.faces },
+                  fontCss,
+                  m.fonts_delete_family_confirm({ family: font.family }),
+                )
+              }
+            >
+              <Trash2 />
+              {m.fonts_delete_family_button()}
+            </Button>
+          )}
+        </div>
       </div>
+      {composing && (
+        <CompositeFontDialog font={font} open onOpenChange={setComposing} />
+      )}
       <ul className="divide-y">
-        {font.faces.map((face, i) => (
-          <FaceRow
-            key={keys[i]}
-            face={face}
-            fontCss={fontCss}
-            styles={styles}
-          />
-        ))}
+        {font.faces.map((face, i) => {
+          const at = movable.indexOf(face);
+          const before = at > 0 ? movable[at - 1] : undefined;
+          const after = at >= 0 ? movable[at + 1] : undefined;
+          return (
+            <FaceRow
+              key={keys[i]}
+              face={face}
+              fontCss={fontCss}
+              styles={styles}
+              number={numbered ? i + 1 : undefined}
+              composite={composites.get(face)}
+              onMoveUp={before && (() => swap(before, face, fontCss))}
+              onMoveDown={after && (() => swap(face, after, fontCss))}
+            />
+          );
+        })}
       </ul>
+      <CompositeSample font={font} />
     </li>
   );
+}
+
+interface CompositePlace {
+  coverage: CompositeFaceCoverage;
+  /** The faces that take characters from it, as `takenBy`, by number. */
+  takenBy: { number: number; label: string }[];
+}
+
+/** A copy has only the characters its provider does of those it was cut to. */
+const offeredBy = (face: Face) =>
+  face.source.kind === 'provider-copy'
+    ? faceCodePoints(face.descriptors)
+    : ALL_CODE_POINTS;
+
+function compositesOf(font: ProjectFont<FontProviderId>) {
+  const places = new Map<Face, CompositePlace>();
+  for (const group of groupCompositeFaces(font.faces)) {
+    if (group.faces.length < 2) {
+      continue;
+    }
+    const coverage = compositeCoverage(group.faces.map((it) => it.descriptors));
+    group.faces.forEach((face, i) => {
+      places.set(face, {
+        coverage: coverage[i],
+        takenBy: coverage[i].takenBy.map(({ index, ranges }) => {
+          const taker = group.faces[index];
+          return {
+            number: font.faces.indexOf(taker) + 1,
+            label: rangesLabel(
+              ranges,
+              intersectRanges(offeredBy(face), offeredBy(taker)),
+            ),
+          };
+        }),
+      });
+    });
+  }
+  return places;
+}
+
+function RangeLabel({ value }: { value: string }) {
+  const ranges = parseUnicodeRange(value);
+  if (!ranges) {
+    return (
+      <span
+        className="max-w-48 truncate font-mono text-destructive"
+        title={m.fonts_range_written_invalid({ value })}
+      >
+        {value}
+      </span>
+    );
+  }
+  const label = rangesLabel(ranges);
+  return (
+    <span className="max-w-64 truncate" title={`${label}\n${value}`}>
+      {label}
+    </span>
+  );
+}
+
+function CompositeNotes({ place }: { place: CompositePlace }) {
+  const { coverage, takenBy } = place;
+  if (coverage.effective.length === 0) {
+    return (
+      <p className="text-xs text-amber-700 dark:text-amber-400">
+        {m.fonts_overlap_hidden()}
+      </p>
+    );
+  }
+  return takenBy.map(({ number, label }) => (
+    <p
+      key={number}
+      className="truncate text-xs text-muted-foreground"
+      title={label}
+    >
+      {m.fonts_overlap_taken({ number, ranges: label })}
+    </p>
+  ));
 }
 
 function FaceRow({
   face,
   fontCss,
   styles,
+  number,
+  composite,
+  onMoveUp,
+  onMoveDown,
 }: {
   face: Face;
   fontCss: string;
   styles: FontStyles;
+  number?: number;
+  composite?: CompositePlace;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const { descriptors } = face;
   const samples = pickFaceSamples(descriptors['unicode-range']);
   const font = fontShorthandOf(face.family, descriptors);
@@ -307,18 +483,76 @@ function FaceRow({
           {problem}
         </p>
       ))}
+      {composite && <CompositeNotes place={composite} />}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>{label}</span>
-        {descriptors['unicode-range'] && (
-          <span
-            className="max-w-48 truncate font-mono"
-            title={descriptors['unicode-range']}
-          >
-            {descriptors['unicode-range']}
+        {number !== undefined && (
+          <span className="rounded bg-muted px-1.5 font-medium tabular-nums">
+            <span aria-hidden>{number}</span>
+            <span className="sr-only">
+              {m.fonts_face_number_aria({ number })}
+            </span>
           </span>
         )}
+        <span>{label}</span>
+        {face.source.kind === 'provider-copy' ? (
+          <span>{selectionLabel(face.source.selection)}</span>
+        ) : (
+          descriptors['unicode-range'] !== undefined && (
+            <RangeLabel value={descriptors['unicode-range']} />
+          )
+        )}
         <span>{sourceLabel(face.source)}</span>
-        <span className="ms-auto">
+        <span className="ms-auto flex items-center gap-1">
+          {isMovableHere(face) && (onMoveUp || onMoveDown) && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5"
+                disabled={!onMoveUp}
+                onClick={onMoveUp}
+                aria-label={m.fonts_move_up_aria()}
+                title={m.fonts_move_up_aria()}
+              >
+                <ArrowUp />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5"
+                disabled={!onMoveDown}
+                onClick={onMoveDown}
+                aria-label={m.fonts_move_down_aria()}
+                title={m.fonts_move_down_aria()}
+              >
+                <ArrowDown />
+              </Button>
+            </>
+          )}
+          {isEditableHere(face) && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil />
+                {m.fonts_edit_face_button()}
+              </Button>
+              {editing && (
+                <FaceEditorDialog
+                  face={face}
+                  fontCss={fontCss}
+                  open
+                  onOpenChange={setEditing}
+                />
+              )}
+            </>
+          )}
           {isInFontStylesheet(face) ? (
             <Button
               type="button"
