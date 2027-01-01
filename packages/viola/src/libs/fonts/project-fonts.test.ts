@@ -202,12 +202,46 @@ describe('readProjectFonts', () => {
     });
     expect(fonts).toHaveLength(1);
     expect(fonts[0].family).toBe('Noto Sans JP');
-    expect(fonts[0].faces).toHaveLength(124);
+    // The sheet splits the face into 124 rules
+    expect(fonts[0].faces).toHaveLength(1);
     expect(fonts[0].faces[0]).toMatchObject({
       source: { kind: 'external', url },
       rule: { path: 'fonts.css', kind: 'import', start: 0 },
       descriptors: { 'font-weight': '400', 'font-display': 'swap' },
     });
+  });
+
+  it('reads the subsets a fetched stylesheet splits a face into as one face', () => {
+    const url = 'https://kit.test/abc.css';
+    const face = (descriptors: string, family = 'Kit') =>
+      `@font-face { font-family: ${family}; src: url(k.woff2); ${descriptors} }`;
+    const { fonts } = read(
+      `@import "${url}";`,
+      new Map([
+        [
+          url,
+          [
+            face('font-weight: 400; unicode-range: U+0-FF;'),
+            face('font-weight: 700; unicode-range: U+0-FF;'),
+            face('unicode-range: U+100-1FF, U+3000; font-weight: 400;', 'kit'),
+            face('font-weight: 700;'),
+            face('font-style: italic; unicode-range: U+0-FF, oops;'),
+          ].join('\n'),
+        ],
+      ]),
+    );
+    expect(fonts).toHaveLength(1);
+    expect(fonts[0].faces.map((it) => it.descriptors)).toEqual([
+      { 'font-weight': '400', 'unicode-range': 'U+0000-01FF, U+3000' },
+      { 'font-weight': '700' },
+      { 'font-style': 'italic', 'unicode-range': 'U+0-FF, oops' },
+    ]);
+  });
+
+  it("keeps the subsets in the project's own CSS apart", () => {
+    const css = `@font-face { font-family: A; src: url(a.woff2); unicode-range: U+0-FF; }
+@font-face { font-family: A; src: url(b.woff2); unicode-range: U+100-1FF; }`;
+    expect(familyOf(css, 'A').faces).toHaveLength(2);
   });
 
   it('gathers a family across stylesheets regardless of case', () => {
