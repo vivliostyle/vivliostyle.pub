@@ -42,6 +42,7 @@ import { uploadProblemMessage } from '../media/font-section';
 import { type UploadProblem, uploadMediaFiles } from '../media/upload-media';
 import type { AddFontTabProps } from './add-font-tabs';
 import { FamilyConflictNotice } from './family-conflict-notice';
+import { FontFileFamilyName } from './font-file-family-name';
 import { faceLabel } from './labels';
 import {
   usedFontAssetPaths,
@@ -355,7 +356,10 @@ function FamilyGroupCard({
   return (
     <section className="rounded-md border">
       <h4 className="truncate border-b px-3 py-2 font-medium">
-        {group.family}
+        <FontFileFamilyName
+          metadata={group.files[0].metadata}
+          fallback={group.family}
+        />
       </h4>
       <ul className="divide-y">
         {group.files.map((file) => (

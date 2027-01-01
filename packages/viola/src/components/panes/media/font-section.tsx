@@ -9,6 +9,7 @@ import { Lightbulb, Trash2, Type, Upload } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import { getLocale } from '../../../generated/paraglide/runtime';
+import { fontFamilyOfMetadata } from '../../../libs/fonts/face-from-metadata';
 import type { ScriptGroupId } from '../../../libs/fonts/file/coverage';
 import type {
   EmbeddingPermission,
@@ -24,6 +25,7 @@ import { pickFontSamples } from '../../../libs/fonts/samples';
 import { formatFileSize, type MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 import { $project, $sandbox } from '../../../stores/accessors';
+import { FontFileFamilyName } from '../fonts/font-file-family-name';
 import type { UploadProblem } from './upload-media';
 
 const SCRIPT_GROUP_LABELS: Record<ScriptGroupId, () => string> = {
@@ -169,9 +171,6 @@ function FontCard({
   const error = metadata instanceof FontFileError ? metadata : undefined;
   const info = metadata instanceof FontFileError ? undefined : metadata;
   const names = info?.names ?? [];
-  const family =
-    resolveName(names, NAME_ID.typographicFamily, languages) ??
-    resolveName(names, NAME_ID.family, languages);
   const style =
     resolveName(names, NAME_ID.typographicSubfamily, languages) ??
     resolveName(names, NAME_ID.subfamily, languages);
@@ -200,7 +199,7 @@ function FontCard({
       >
         <span className="flex items-baseline gap-2">
           <span className="truncate font-medium">
-            {family ?? asset.filename}
+            <FontFileFamilyName metadata={info} fallback={asset.filename} />
           </span>
           {style && (
             <span className="shrink-0 text-xs text-muted-foreground">
@@ -280,7 +279,9 @@ function FontDetails({
   const rows: [label: string, value: React.ReactNode][] = [
     [
       m.media_font_family_label(),
-      name(NAME_ID.typographicFamily) ?? name(NAME_ID.family),
+      fontFamilyOfMetadata(metadata) && (
+        <FontFileFamilyName metadata={metadata} fallback="" />
+      ),
     ],
     [
       m.media_font_style_label(),

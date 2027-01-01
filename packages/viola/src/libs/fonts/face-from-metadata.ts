@@ -31,6 +31,18 @@ export function fontFamilyOfMetadata(
   return name?.trim() || undefined;
 }
 
+/** The family's name in the first of `languages` the font has one in, when it is not the name CSS uses. */
+export function localizedFontFamilyOfMetadata(
+  metadata: Pick<FontMetadata, 'names'>,
+  languages: readonly string[],
+): string | undefined {
+  const name = (
+    resolveName(metadata.names, NAME_ID.typographicFamily, languages) ??
+    resolveName(metadata.names, NAME_ID.family, languages)
+  )?.trim();
+  return name && name !== fontFamilyOfMetadata(metadata) ? name : undefined;
+}
+
 const formatNumber = (value: number) =>
   String(Math.round(value * 100) / 100).replace(/^-0$/, '0');
 
