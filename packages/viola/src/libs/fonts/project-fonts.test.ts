@@ -202,8 +202,8 @@ describe('readProjectFonts', () => {
     });
     expect(fonts).toHaveLength(1);
     expect(fonts[0].family).toBe('Noto Sans JP');
-    // The sheet splits the face into 124 rules
     expect(fonts[0].faces).toHaveLength(1);
+    expect(fonts[0].faces[0].subsets).toBe(124);
     expect(fonts[0].faces[0]).toMatchObject({
       source: { kind: 'external', url },
       rule: { path: 'fonts.css', kind: 'import', start: 0 },
@@ -236,6 +236,7 @@ describe('readProjectFonts', () => {
       { 'font-weight': '700' },
       { 'font-style': 'italic', 'unicode-range': 'U+0-FF, oops' },
     ]);
+    expect(fonts[0].faces.map((it) => it.subsets)).toEqual([2, 2, undefined]);
   });
 
   it("keeps the subsets in the project's own CSS apart", () => {

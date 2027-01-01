@@ -21,9 +21,9 @@ export function FontFileFamilyName({
     metadata && localizedFontFamilyOfMetadata(metadata, [getLocale()]);
   return (
     <>
-      {family ?? fallback}
+      {family ?? fallback}{' '}
       {localized && (
-        <span className="ms-2 text-xs font-normal text-muted-foreground">
+        <span className="ms-1 text-xs font-normal text-muted-foreground">
           {localized}
         </span>
       )}

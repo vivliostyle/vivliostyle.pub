@@ -59,6 +59,8 @@ export interface ProjectFontFace<ProviderId extends string> {
   descriptors: Record<string, string>;
   /** The tuple of a provider's request that asks for the face; none for the family's default face. */
   tuple?: Css2AxisValue[];
+  /** How many rules of an external stylesheet split the face by `unicode-range`; none for a single rule. */
+  subsets?: number;
 }
 
 export interface ProjectFont<ProviderId extends string> {
@@ -147,7 +149,7 @@ function unionUnicodeRange(
  */
 function readExternalFaces(
   rules: readonly FontFaceRule[],
-): { family: string; descriptors: Record<string, string> }[] {
+): Pick<ProjectFontFace<never>, 'family' | 'descriptors' | 'subsets'>[] {
   const faces = new Map<
     string,
     {
@@ -181,6 +183,7 @@ function readExternalFaces(
         ? unionUnicodeRange(ranges)
         : ranges[0] !== undefined && { 'unicode-range': ranges[0] }),
     },
+    ...(ranges.length > 1 && { subsets: ranges.length }),
   }));
 }
 

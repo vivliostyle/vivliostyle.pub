@@ -496,6 +496,8 @@ function FaceRow({
         <span>{label}</span>
         {face.source.kind === 'provider-copy' ? (
           <span>{selectionLabel(face.source.selection)}</span>
+        ) : face.subsets !== undefined ? (
+          <span>{m.fonts_face_subsets({ count: face.subsets })}</span>
         ) : (
           descriptors['unicode-range'] !== undefined && (
             <RangeLabel value={descriptors['unicode-range']} />
