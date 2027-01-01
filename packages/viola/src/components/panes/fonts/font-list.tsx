@@ -24,7 +24,7 @@ import {
   type ProjectFontRemoval,
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
-import { pickFaceSamples } from '../../../libs/fonts/samples';
+import { type FontSample, pickFontSamples } from '../../../libs/fonts/samples';
 import {
   ALL_CODE_POINTS,
   intersectRanges,
@@ -50,7 +50,9 @@ import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceLabel } from './labels';
 import { rangesLabel, selectionLabel } from './range-labels';
+import { useFaceCodePoints } from './use-face-code-points';
 import { useProjectFonts } from './use-project-fonts';
+import { useSampleLanguage } from './use-sample-language';
 
 type Face = ProjectFontFace<FontProviderId>;
 type FontStyles = ReturnType<typeof useSnapshot<typeof projectFontStyles>>;
@@ -157,6 +159,10 @@ export function FontList() {
   const fontCss =
     stylesheets.find((it) => it.path === FONT_STYLESHEET_PATH)?.css ?? '';
   const [composing, setComposing] = useState(false);
+  const language = useSampleLanguage();
+  const codePointsOf = useFaceCodePoints();
+  const samplesOf = (face: Face) =>
+    pickFontSamples(codePointsOf(face), language);
 
   return (
     // The grids here have one column that may shrink (`grid-cols-1`): an
@@ -195,6 +201,7 @@ export function FontList() {
               font={font}
               fontCss={fontCss}
               styles={styles}
+              samplesOf={samplesOf}
             />
           ))}
         </ul>
@@ -250,10 +257,12 @@ function FamilyCard({
   font,
   fontCss,
   styles,
+  samplesOf,
 }: {
   font: ProjectFont<FontProviderId>;
   fontCss: string;
   styles: FontStyles;
+  samplesOf: (face: Face) => FontSample[];
 }) {
   // A single face is deleted from its own row, which says what goes
   const removable =
@@ -319,6 +328,7 @@ function FamilyCard({
               face={face}
               fontCss={fontCss}
               styles={styles}
+              samples={samplesOf(face)}
               number={numbered ? i + 1 : undefined}
               composite={composites.get(face)}
               onMoveUp={before && (() => swap(before, face, fontCss))}
@@ -414,6 +424,7 @@ function FaceRow({
   face,
   fontCss,
   styles,
+  samples,
   number,
   composite,
   onMoveUp,
@@ -422,6 +433,7 @@ function FaceRow({
   face: Face;
   fontCss: string;
   styles: FontStyles;
+  samples: readonly FontSample[];
   number?: number;
   composite?: CompositePlace;
   onMoveUp?: () => void;
@@ -429,7 +441,6 @@ function FaceRow({
 }) {
   const [editing, setEditing] = useState(false);
   const { descriptors } = face;
-  const samples = pickFaceSamples(descriptors['unicode-range']);
   const font = fontShorthandOf(face.family, descriptors);
   // Every sync of the document's rules, also one that leaves the snapshot's
   // fields as they were, as when a font file is replaced at the same path
@@ -437,7 +448,11 @@ function FaceRow({
     (onChange) => subscribe(projectFontStyles, onChange),
     () => getVersion(projectFontStyles),
   );
-  const load = useFaceLoadState(font, samples.join(''), revision);
+  const load = useFaceLoadState(
+    font,
+    samples.map((it) => it.text).join(''),
+    revision,
+  );
   const problems = faceProblems(face, styles);
   const label = faceLabel(descriptors);
   // Absent while the document's rules catch up with the CSS, as for a face just added
@@ -452,7 +467,7 @@ function FaceRow({
         <div className="text-xl leading-normal" role="status">
           <span className="sr-only">{m.fonts_sample_loading()}</span>
           {samples.map((sample) => (
-            <span key={sample} className="flex h-[1lh] items-center">
+            <span key={sample.text} className="flex h-[1lh] items-center">
               <Skeleton className="h-[0.75lh] w-full" />
             </span>
           ))}
@@ -472,8 +487,13 @@ function FaceRow({
           }}
         >
           {samples.map((sample) => (
-            <span key={sample} className="block truncate">
-              {sample}
+            <span
+              key={sample.text}
+              lang={sample.lang}
+              dir="auto"
+              className="block truncate"
+            >
+              {sample.text}
             </span>
           ))}
         </div>

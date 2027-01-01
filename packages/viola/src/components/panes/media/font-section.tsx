@@ -24,6 +24,7 @@ import { pickFontSamples } from '../../../libs/fonts/samples';
 import { formatFileSize, type MediaAsset } from '../../../libs/media';
 import type { SandboxFile } from '../../../libs/sandbox/file';
 import { $project, $sandbox } from '../../../stores/accessors';
+import { useSampleLanguage } from '../fonts/use-sample-language';
 import type { UploadProblem } from './upload-media';
 
 const SCRIPT_GROUP_LABELS: Record<ScriptGroupId, () => string> = {
@@ -165,6 +166,7 @@ function FontCard({
   const sandboxSnap = useSnapshot($sandbox).valueOrThrow();
   const entryContext = sandboxSnap.vivliostyleConfig.entryContext || '';
   const languages = [getLocale()];
+  const sampleLanguage = useSampleLanguage();
 
   const error = metadata instanceof FontFileError ? metadata : undefined;
   const info = metadata instanceof FontFileError ? undefined : metadata;
@@ -175,7 +177,7 @@ function FontCard({
   const style =
     resolveName(names, NAME_ID.typographicSubfamily, languages) ??
     resolveName(names, NAME_ID.subfamily, languages);
-  const samples = info ? pickFontSamples(info.codePoints) : [];
+  const samples = info ? pickFontSamples(info.codePoints, sampleLanguage) : [];
 
   const handleDelete = () => {
     if (
@@ -211,11 +213,13 @@ function FontCard({
         {face ? (
           samples.map((sample) => (
             <span
-              key={sample}
+              key={sample.text}
+              lang={sample.lang}
+              dir="auto"
               className="block truncate text-xl leading-normal"
               style={{ fontFamily: `"${face.family}"` }}
             >
-              {sample}
+              {sample.text}
             </span>
           ))
         ) : (

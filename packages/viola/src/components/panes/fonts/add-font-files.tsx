@@ -48,6 +48,7 @@ import {
   useProjectFonts,
   useThemeFonts,
 } from './use-project-fonts';
+import { useSampleLanguage } from './use-sample-language';
 
 export interface FontFileEntry {
   path: string;
@@ -409,7 +410,7 @@ function FontFileRow({
   const style =
     resolveName(metadata.names, NAME_ID.typographicSubfamily, [getLocale()]) ??
     resolveName(metadata.names, NAME_ID.subfamily, [getLocale()]);
-  const [sample] = pickFontSamples(metadata.codePoints).toReversed();
+  const [sample] = pickFontSamples(metadata.codePoints, useSampleLanguage());
   const disabled = added || !!problem;
 
   return (
@@ -435,10 +436,12 @@ function FontFileRow({
         </span>
         {face && sample && (
           <span
+            lang={sample.lang}
+            dir="auto"
             className="block truncate text-lg leading-normal"
             style={{ fontFamily: `"${face.family}"` }}
           >
-            {sample}
+            {sample.text}
           </span>
         )}
         <span className="truncate text-xs text-muted-foreground">

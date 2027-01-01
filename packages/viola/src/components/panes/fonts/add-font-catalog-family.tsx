@@ -6,6 +6,7 @@ import { ChevronLeft } from '@v/ui/icon';
 import { Input } from '@v/ui/input';
 import { m } from '../../../generated/paraglide/messages';
 import type { FontCatalogFamily } from '../../../libs/fonts/catalog';
+import { subsetOfLanguage } from '../../../libs/fonts/catalog-search';
 import {
   type CatalogSampleFace,
   type CatalogSelection,
@@ -24,7 +25,10 @@ import {
 import { findFamilyConflict } from '../../../libs/fonts/family-conflicts';
 import type { FontProvider } from '../../../libs/fonts/provider';
 import { findProviderFamily } from '../../../libs/fonts/provider-imports';
-import { pickCatalogSample } from '../../../libs/fonts/samples';
+import {
+  type FontSample,
+  pickCatalogSample,
+} from '../../../libs/fonts/samples';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { setProviderFontFamily } from '../../../stores/actions/fonts';
 import type { FontProviderId } from '../../../stores/font-providers';
@@ -33,6 +37,7 @@ import { type SampleFonts, useSampleFont } from './catalog-samples';
 import { FamilyConflictNotice } from './family-conflict-notice';
 import { categoryLabel, faceLabel } from './labels';
 import { useProjectFonts, useThemeFonts } from './use-project-fonts';
+import { useSampleLanguage } from './use-sample-language';
 
 function axisLabel(tag: string) {
   switch (tag) {
@@ -124,12 +129,15 @@ function readDraft(
 export function CatalogFamilyDetail({
   provider,
   family,
+  subset,
   samples,
   onBack,
   onAdded,
 }: AddFontTabProps & {
   provider: FontProvider<FontProviderId>;
   family: FontCatalogFamily;
+  /** The subset the families are filtered by. */
+  subset?: string;
   samples: SampleFonts;
   onBack: () => void;
 }) {
@@ -162,7 +170,11 @@ export function CatalogFamilyDetail({
     { kind: 'provider', providerId: provider.id, url: '' },
     { projectFonts: project.fonts, themeFonts },
   );
-  const sampleText = pickCatalogSample(family);
+  const language = useSampleLanguage();
+  const sample = pickCatalogSample(
+    family,
+    subset ?? subsetOfLanguage(language),
+  );
 
   const handleSubmit = async () => {
     setBusy(true);
@@ -181,7 +193,7 @@ export function CatalogFamilyDetail({
     }
   };
 
-  const sampleProps = { provider, family: family.family, samples, sampleText };
+  const sampleProps = { provider, family: family.family, samples, sample };
 
   return (
     <section
@@ -381,7 +393,7 @@ interface SampleProps {
   provider: FontProvider;
   family: string;
   samples: SampleFonts;
-  sampleText: string;
+  sample: FontSample;
   face: CatalogSampleFace;
 }
 
@@ -389,30 +401,32 @@ function FaceSample({
   provider,
   family,
   samples,
-  sampleText,
+  sample: { text, lang },
   face,
 }: SampleProps) {
   const url = provider.buildStylesheetUrl({
     families: [sampleCss2Family(family, face)],
-    ...(provider.features.textSubset && { text: sampleText }),
+    ...(provider.features.textSubset && { text }),
   });
-  const sample = useSampleFont(samples, url, face, sampleText);
+  const loaded = useSampleFont(samples, url, face, text);
   return (
     <span
       aria-hidden
+      lang={loaded.state === 'failed' ? undefined : lang}
+      dir="auto"
       className="block truncate text-xl leading-8 data-[state=failed]:text-muted-foreground data-[state=loading]:text-muted-foreground"
-      data-state={sample.state}
+      data-state={loaded.state}
       style={
-        sample.state === 'loaded'
+        loaded.state === 'loaded'
           ? {
-              fontFamily: `"${sample.family}"`,
+              fontFamily: `"${loaded.family}"`,
               fontStyle: face.style,
               fontWeight: face.axes.wght,
             }
           : undefined
       }
     >
-      {sample.state === 'failed' ? m.fonts_sample_unavailable() : sampleText}
+      {loaded.state === 'failed' ? m.fonts_sample_unavailable() : text}
     </span>
   );
 }
