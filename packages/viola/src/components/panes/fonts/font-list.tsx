@@ -2,7 +2,7 @@ import { Suspense, useState, useSyncExternalStore } from 'react';
 import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { ArrowDown, ArrowUp, Combine, Pencil, Plus, Trash2 } from '@v/ui/icon';
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
@@ -171,7 +171,7 @@ export function FontList() {
             variant="outline"
             onClick={() => setComposing(true)}
           >
-            <Combine />
+            <Plus />
             {m.fonts_composite_new_button()}
           </Button>
         </div>
@@ -276,7 +276,7 @@ function FamilyCard({
               size="sm"
               onClick={() => setComposing(true)}
             >
-              <Combine />
+              <Plus />
               {m.fonts_composite_add_button()}
             </Button>
           )}
