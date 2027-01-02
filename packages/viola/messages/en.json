@@ -163,7 +163,7 @@
   "fonts_composite_add_part": "Add a part",
   "fonts_composite_add_title": "Add parts to “{family}”",
   "fonts_composite_copy_empty": "{family} has none of the characters chosen for it.",
-  "fonts_composite_description": "A composite font shows each kind of character in a font of its own. For each part, choose a font file of the project or a face of a web font service the project uses, and the characters it shows. Where parts overlap, the later part is used.",
+  "fonts_composite_description": "A composite font shows each kind of character in a font of its own. Choose the fonts to use from those added to the project, and the kinds of characters each one shows. Where several fonts are for the same kind of characters, later fonts override earlier ones.",
   "fonts_composite_family_exists": "The project already has this family. Add parts to it from its card in the list.",
   "fonts_composite_family_label": "Family name",
   "fonts_composite_files_group": "Font files",
