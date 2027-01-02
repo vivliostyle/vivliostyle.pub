@@ -153,16 +153,19 @@ function CompositeGroup({
             {sourceLabel(face.source)}
           </li>
         ))}
-        {runs.some((run) => run.face === undefined) && (
-          <li className="inline-flex items-center gap-1">
-            <span
-              className="h-0 w-2.5 border-b-2 border-dotted border-muted-foreground"
-              aria-hidden
-            />
-            {m.fonts_composite_sample_no_face()}
-          </li>
-        )}
       </ul>
+      {runs.some((run) => run.face === undefined) && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {/* A dotted line alone reads as an ellipsis */}
+          <span
+            className="underline decoration-dotted decoration-2 underline-offset-4"
+            aria-hidden
+          >
+            A
+          </span>
+          {m.fonts_composite_sample_no_face()}
+        </p>
+      )}
     </div>
   );
 }

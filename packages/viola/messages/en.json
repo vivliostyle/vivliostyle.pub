@@ -176,7 +176,7 @@
   "fonts_composite_remove_part": "Remove",
   "fonts_composite_sample_face": "Face {number}",
   "fonts_composite_sample_label": "Sample text",
-  "fonts_composite_sample_no_face": "In no face of the composite",
+  "fonts_composite_sample_no_face": "Shown in another font",
   "fonts_composite_style_label": "Faces to join",
   "fonts_composite_submit": "Add",
   "fonts_defined_in_custom_css": "Defined in {path}",

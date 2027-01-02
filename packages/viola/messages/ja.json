@@ -176,7 +176,7 @@
   "fonts_composite_remove_part": "削除",
   "fonts_composite_sample_face": "書体{number}",
   "fonts_composite_sample_label": "サンプルテキスト",
-  "fonts_composite_sample_no_face": "合成のどの書体にもない文字",
+  "fonts_composite_sample_no_face": "他のフォントで表示される文字",
   "fonts_composite_style_label": "合成先のスタイル",
   "fonts_composite_submit": "追加",
   "fonts_defined_in_custom_css": "{path}で定義",
