@@ -11,6 +11,7 @@ import {
   intersectRanges,
   parseUnicodeRange,
   readUnicodeRangeInput,
+  subtractRanges,
   unionRanges,
 } from '../../../libs/fonts/unicode-range';
 import {
@@ -103,7 +104,7 @@ export function UnicodeRangeField({
     // field shows what the checkboxes do not
     const rest =
       on && preset && invalid.length === 0
-        ? formatUnicodeRange(describeRanges(typedRanges, [preset]).rest)
+        ? formatUnicodeRange(subtractRanges(typedRanges, preset.ranges))
         : draft.rest;
     setTouched(true);
     onChange({ ...draft, presets, rest });

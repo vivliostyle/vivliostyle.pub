@@ -4,11 +4,9 @@ import { Input } from '@v/ui/input';
 import { Label } from '@v/ui/label';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../../generated/paraglide/messages';
-import type { CodePointRanges } from '../../../libs/fonts/file/cmap';
-import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import {
   assignCompositeFaces,
-  compositeCoverage,
+  faceCodePoints,
   groupCompositeFaces,
 } from '../../../libs/fonts/font-composition';
 import { serializeFontFamily } from '../../../libs/fonts/font-css';
@@ -18,9 +16,9 @@ import type {
 } from '../../../libs/fonts/project-fonts';
 import { compositeSampleOf } from '../../../libs/fonts/samples';
 import type { FontProviderId } from '../../../stores/font-providers';
-import { useFontFiles } from './add-font-files';
-import { faceLabel, sourceLabel } from './labels';
+import { faceLabel, sourceName } from './labels';
 import { faceColor } from './range-labels';
+import type { FaceGlyphs } from './use-face-glyphs';
 import { useSampleLanguage } from './use-sample-language';
 
 type Face = ProjectFontFace<FontProviderId>;
@@ -34,25 +32,15 @@ const firstToken = (value: string | undefined) => value?.trim().split(/\s+/)[0];
  */
 export function CompositeSample({
   font,
+  glyphsOf,
 }: {
   font: ProjectFont<FontProviderId>;
+  glyphsOf: FaceGlyphs;
 }) {
   const id = useId();
   const sample = compositeSampleOf(useSampleLanguage());
   const [written, setWritten] = useState<string>();
   const text = written ?? sample.text;
-  const files = useFontFiles();
-  // A face lacking a glyph passes the character to the faces before it
-  const glyphsOf = (face: Face): CodePointRanges | undefined => {
-    if (face.source.kind !== 'asset') {
-      return;
-    }
-    const { path } = face.source;
-    const metadata = files.find((it) => it.path === path)?.loaded?.metadata;
-    return metadata && !(metadata instanceof FontFileError)
-      ? metadata.codePoints
-      : undefined;
-  };
   const groups = groupCompositeFaces(font.faces).filter(
     (group) => group.faces.length > 1,
   );
@@ -96,14 +84,15 @@ function CompositeGroup({
   faces: readonly Face[];
   text: string;
   lang?: string;
-  glyphsOf: (face: Face) => CodePointRanges | undefined;
+  glyphsOf: FaceGlyphs;
   labelled: boolean;
 }) {
   const numbers = faces.map((face) => font.faces.indexOf(face) + 1);
   const runs = assignCompositeFaces(
-    compositeCoverage(faces.map((it) => it.descriptors)).map(
-      ({ codePoints }, i) => ({ codePoints, glyphs: glyphsOf(faces[i]) }),
-    ),
+    faces.map((face) => ({
+      codePoints: faceCodePoints(face.descriptors),
+      glyphs: glyphsOf(face),
+    })),
     text,
   );
   const { descriptors } = faces[0];
@@ -158,19 +147,22 @@ function CompositeGroup({
               aria-hidden
             />
             <span className="font-medium tabular-nums">{numbers[i]}</span>
-            {sourceLabel(face.source)}
+            {sourceName(face)}
           </li>
         ))}
-        {runs.some((run) => run.face === undefined) && (
-          <li className="inline-flex items-center gap-1">
-            <span
-              className="h-0 w-2.5 border-b-2 border-dotted border-muted-foreground"
-              aria-hidden
-            />
-            {m.fonts_composite_sample_no_face()}
-          </li>
-        )}
       </ul>
+      {runs.some((run) => run.face === undefined) && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {/* A dotted line alone reads as an ellipsis */}
+          <span
+            className="underline decoration-dotted decoration-2 underline-offset-4"
+            aria-hidden
+          >
+            A
+          </span>
+          {m.fonts_composite_sample_no_face()}
+        </p>
+      )}
     </div>
   );
 }

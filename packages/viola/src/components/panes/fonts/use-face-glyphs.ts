@@ -3,22 +3,20 @@ import { useSnapshot } from 'valtio';
 
 import type { CodePointRanges } from '../../../libs/fonts/file/cmap';
 import { FontFileError } from '../../../libs/fonts/file/sfnt';
+import { faceCodePoints } from '../../../libs/fonts/font-composition';
 import { fontFamilyKey } from '../../../libs/fonts/font-family-value';
 import type { ProjectFontFace } from '../../../libs/fonts/project-fonts';
 import { readStylesheetCoverage } from '../../../libs/fonts/stylesheet-coverage';
-import {
-  intersectRanges,
-  parseUnicodeRange,
-} from '../../../libs/fonts/unicode-range';
 import type { FontProviderId } from '../../../stores/font-providers';
 import { projectFontStyles } from '../../../stores/project-fonts';
 import { useFontFiles } from './add-font-files';
 
-/**
- * Tells the characters a face of the project has, or `undefined` while, or
- * when, nothing tells them.
- */
-export function useFaceCodePoints() {
+export type FaceGlyphs = (
+  face: ProjectFontFace<FontProviderId>,
+) => CodePointRanges | undefined;
+
+/** Tells the characters a face has; `undefined` while, or where, that is not known. */
+export function useFaceGlyphs(): FaceGlyphs {
   const { fetched } = useSnapshot(projectFontStyles);
   const files = useFontFiles();
   const coverageOf = useMemo(() => {
@@ -37,27 +35,23 @@ export function useFaceCodePoints() {
     };
   }, [fetched]);
 
-  return ({
-    family,
-    source,
-    descriptors,
-  }: ProjectFontFace<FontProviderId>): CodePointRanges | undefined => {
+  return ({ family, source, descriptors }) => {
+    // A provider says by the ranges of its rules what they have
     if (source.kind === 'provider') {
       return coverageOf(source.url, family);
     }
-    const written = descriptors['unicode-range'];
-    const range =
-      written === undefined ? undefined : parseUnicodeRange(written);
+    if (source.kind === 'provider-copy') {
+      return descriptors['unicode-range'] === undefined
+        ? undefined
+        : faceCodePoints(descriptors);
+    }
     if (source.kind !== 'asset') {
-      return range;
+      return;
     }
     const metadata = files.find((it) => it.path === source.path)?.loaded
       ?.metadata;
-    if (!metadata || metadata instanceof FontFileError) {
-      return range;
-    }
-    return range
-      ? intersectRanges(metadata.codePoints, range)
-      : metadata.codePoints;
+    return metadata && !(metadata instanceof FontFileError)
+      ? metadata.codePoints
+      : undefined;
   };
 }

@@ -2,14 +2,14 @@ import { Suspense, useState, useSyncExternalStore } from 'react';
 import { getVersion, subscribe, useSnapshot } from 'valtio';
 
 import { Button } from '@v/ui/button';
-import { ArrowDown, ArrowUp, Combine, Pencil, Plus, Trash2 } from '@v/ui/icon';
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
-  type CompositeFaceCoverage,
-  compositeCoverage,
   faceCodePoints,
   groupCompositeFaces,
+  knownCodePoints,
+  overriddenFaces,
 } from '../../../libs/fonts/font-composition';
 import {
   FontCssEditError,
@@ -27,8 +27,8 @@ import {
 import { type FontSample, pickFontSamples } from '../../../libs/fonts/samples';
 import {
   ALL_CODE_POINTS,
-  intersectRanges,
   parseUnicodeRange,
+  rangesEqual,
 } from '../../../libs/fonts/unicode-range';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $theme } from '../../../stores/accessors';
@@ -48,9 +48,9 @@ import { CustomCssLink } from './custom-css-link';
 import { FaceEditorDialog } from './face-editor-dialog';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
-import { faceLabel, hostOf, sourceLabel } from './labels';
-import { rangesLabel, selectionLabel } from './range-labels';
-import { useFaceCodePoints } from './use-face-code-points';
+import { faceLabel, hostOf, sourceName } from './labels';
+import { presetsLabel, rangesLabel } from './range-labels';
+import { type FaceGlyphs, useFaceGlyphs } from './use-face-glyphs';
 import { useProjectFonts } from './use-project-fonts';
 import { useSampleLanguage } from './use-sample-language';
 
@@ -159,10 +159,13 @@ export function FontList() {
   const fontCss =
     stylesheets.find((it) => it.path === FONT_STYLESHEET_PATH)?.css ?? '';
   const [composing, setComposing] = useState(false);
+  const glyphsOf = useFaceGlyphs();
   const language = useSampleLanguage();
-  const codePointsOf = useFaceCodePoints();
   const samplesOf = (face: Face) =>
-    pickFontSamples(codePointsOf(face), language);
+    pickFontSamples(
+      knownCodePoints(face.descriptors, glyphsOf(face)),
+      language,
+    );
 
   return (
     // The grids here have one column that may shrink (`grid-cols-1`): an
@@ -183,7 +186,7 @@ export function FontList() {
             variant="outline"
             onClick={() => setComposing(true)}
           >
-            <Combine />
+            <Plus />
             {m.fonts_composite_new_button()}
           </Button>
         </div>
@@ -202,6 +205,7 @@ export function FontList() {
               fontCss={fontCss}
               styles={styles}
               samplesOf={samplesOf}
+              glyphsOf={glyphsOf}
             />
           ))}
         </ul>
@@ -258,18 +262,20 @@ function FamilyCard({
   fontCss,
   styles,
   samplesOf,
+  glyphsOf,
 }: {
   font: ProjectFont<FontProviderId>;
   fontCss: string;
   styles: FontStyles;
   samplesOf: (face: Face) => FontSample[];
+  glyphsOf: FaceGlyphs;
 }) {
   // A single face is deleted from its own row, which says what goes
   const removable =
     font.faces.length > 1 && font.faces.every(isInFontStylesheet);
   const keys = faceKeys(font.faces);
   const numbered = font.faces.length > 1;
-  const composites = compositesOf(font);
+  const hidden = hiddenFacesOf(font, glyphsOf);
   // Reordered within the font stylesheet only, where the order is the source's
   const movable = font.faces.filter(isMovableHere);
   // A composite is made of the project's files and copies, which other sources would mix with
@@ -291,7 +297,7 @@ function FamilyCard({
               size="sm"
               onClick={() => setComposing(true)}
             >
-              <Combine />
+              <Plus />
               {m.fonts_composite_add_button()}
             </Button>
           )}
@@ -330,56 +336,37 @@ function FamilyCard({
               styles={styles}
               samples={samplesOf(face)}
               number={numbered ? i + 1 : undefined}
-              composite={composites.get(face)}
+              hidden={hidden.has(face)}
               onMoveUp={before && (() => swap(before, face, fontCss))}
               onMoveDown={after && (() => swap(face, after, fontCss))}
             />
           );
         })}
       </ul>
-      <CompositeSample font={font} />
+      <CompositeSample font={font} glyphsOf={glyphsOf} />
     </li>
   );
 }
 
-interface CompositePlace {
-  coverage: CompositeFaceCoverage;
-  /** The faces that take characters from it, as `takenBy`, by number. */
-  takenBy: { number: number; label: string }[];
+/** The faces never used, as later faces of their composite have all they would show. */
+function hiddenFacesOf(
+  font: ProjectFont<FontProviderId>,
+  glyphsOf: FaceGlyphs,
+): Set<Face> {
+  return new Set(
+    groupCompositeFaces(font.faces).flatMap(({ faces }) => {
+      const overridden = overriddenFaces(
+        faces.map((face) => ({
+          codePoints: faceCodePoints(face.descriptors),
+          glyphs: glyphsOf(face),
+        })),
+      );
+      return faces.filter((_, i) => overridden[i]);
+    }),
+  );
 }
 
-/** A copy has only the characters its provider does of those it was cut to. */
-const offeredBy = (face: Face) =>
-  face.source.kind === 'provider-copy'
-    ? faceCodePoints(face.descriptors)
-    : ALL_CODE_POINTS;
-
-function compositesOf(font: ProjectFont<FontProviderId>) {
-  const places = new Map<Face, CompositePlace>();
-  for (const group of groupCompositeFaces(font.faces)) {
-    if (group.faces.length < 2) {
-      continue;
-    }
-    const coverage = compositeCoverage(group.faces.map((it) => it.descriptors));
-    group.faces.forEach((face, i) => {
-      places.set(face, {
-        coverage: coverage[i],
-        takenBy: coverage[i].takenBy.map(({ index, ranges }) => {
-          const taker = group.faces[index];
-          return {
-            number: font.faces.indexOf(taker) + 1,
-            label: rangesLabel(
-              ranges,
-              intersectRanges(offeredBy(face), offeredBy(taker)),
-            ),
-          };
-        }),
-      });
-    });
-  }
-  return places;
-}
-
+/** Nothing for a range of every character, which a face without one has too. */
 function RangeLabel({ value }: { value: string }) {
   const ranges = parseUnicodeRange(value);
   if (!ranges) {
@@ -392,6 +379,9 @@ function RangeLabel({ value }: { value: string }) {
       </span>
     );
   }
+  if (rangesEqual(ranges, ALL_CODE_POINTS)) {
+    return null;
+  }
   const label = rangesLabel(ranges);
   return (
     <span className="max-w-64 truncate" title={`${label}\n${value}`}>
@@ -400,33 +390,13 @@ function RangeLabel({ value }: { value: string }) {
   );
 }
 
-function CompositeNotes({ place }: { place: CompositePlace }) {
-  const { coverage, takenBy } = place;
-  if (coverage.effective.length === 0) {
-    return (
-      <p className="text-xs text-amber-700 dark:text-amber-400">
-        {m.fonts_overlap_hidden()}
-      </p>
-    );
-  }
-  return takenBy.map(({ number, label }) => (
-    <p
-      key={number}
-      className="truncate text-xs text-muted-foreground"
-      title={label}
-    >
-      {m.fonts_overlap_taken({ number, ranges: label })}
-    </p>
-  ));
-}
-
 function FaceRow({
   face,
   fontCss,
   styles,
   samples,
   number,
-  composite,
+  hidden,
   onMoveUp,
   onMoveDown,
 }: {
@@ -435,7 +405,7 @@ function FaceRow({
   styles: FontStyles;
   samples: readonly FontSample[];
   number?: number;
-  composite?: CompositePlace;
+  hidden: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
 }) {
@@ -503,7 +473,11 @@ function FaceRow({
           {problem}
         </p>
       ))}
-      {composite && <CompositeNotes place={composite} />}
+      {hidden && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          {m.fonts_overlap_hidden()}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {number !== undefined && (
           <span className="rounded bg-muted px-1.5 font-medium tabular-nums">
@@ -513,15 +487,15 @@ function FaceRow({
             </span>
           </span>
         )}
+        <span>{sourceName(face)}</span>
         <span>{label}</span>
-        {face.source.kind === 'provider-copy' ? (
-          <span>{selectionLabel(face.source.selection)}</span>
-        ) : (
-          descriptors['unicode-range'] !== undefined && (
-            <RangeLabel value={descriptors['unicode-range']} />
-          )
-        )}
-        <span>{sourceLabel(face.source)}</span>
+        {face.source.kind === 'provider-copy'
+          ? face.source.selection !== 'all' && (
+              <span>{presetsLabel(face.source.selection)}</span>
+            )
+          : descriptors['unicode-range'] !== undefined && (
+              <RangeLabel value={descriptors['unicode-range']} />
+            )}
         <span className="ms-auto flex items-center gap-1">
           {isMovableHere(face) && (onMoveUp || onMoveDown) && (
             <>

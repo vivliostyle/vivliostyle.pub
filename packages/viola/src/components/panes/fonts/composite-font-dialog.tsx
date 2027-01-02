@@ -361,11 +361,6 @@ function CompositeFontForm({
             </Select>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          {font
-            ? m.fonts_composite_parts_note_add()
-            : m.fonts_composite_parts_note()}
-        </p>
         {sources === undefined ? (
           <Skeleton className="h-32 w-full" />
         ) : sources.length === 0 ? (
@@ -377,7 +372,8 @@ function CompositeFontForm({
             {parts.map((part, i) => (
               <PartFields
                 key={part.key}
-                number={i + 1}
+                // Added after the faces of the family, which the list numbers
+                number={(font?.faces.length ?? 0) + i + 1}
                 part={part}
                 sources={sources}
                 removable={parts.length > 1}
@@ -517,13 +513,6 @@ function PartFields({
             ))}
           </SelectContent>
         </Select>
-        {source?.kind === 'provider' && (
-          <p className="text-xs text-muted-foreground">
-            {m.fonts_composite_copy_note({
-              provider: providerName(source.providerId),
-            })}
-          </p>
-        )}
       </div>
       {source && (
         <UnicodeRangeField
