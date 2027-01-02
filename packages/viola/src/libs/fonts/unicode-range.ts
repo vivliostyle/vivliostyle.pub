@@ -49,7 +49,7 @@ function readToken(token: string): [number, number] | undefined {
  */
 export function parseUnicodeRange(value: string): CodePointRanges | undefined {
   const ranges: [number, number][] = [];
-  for (const token of value.split(',')) {
+  for (const token of value.replace(/\/\*[\s\S]*?\*\//g, ' ').split(',')) {
     const range = readToken(token);
     if (!range) {
       return;

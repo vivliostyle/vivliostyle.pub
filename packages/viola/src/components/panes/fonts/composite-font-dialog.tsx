@@ -361,11 +361,6 @@ function CompositeFontForm({
             </Select>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          {font
-            ? m.fonts_composite_parts_note_add()
-            : m.fonts_composite_parts_note()}
-        </p>
         {sources === undefined ? (
           <Skeleton className="h-32 w-full" />
         ) : sources.length === 0 ? (
@@ -518,13 +513,6 @@ function PartFields({
             ))}
           </SelectContent>
         </Select>
-        {source?.kind === 'provider' && (
-          <p className="text-xs text-muted-foreground">
-            {m.fonts_composite_copy_note({
-              provider: providerName(source.providerId),
-            })}
-          </p>
-        )}
       </div>
       {source && (
         <UnicodeRangeField

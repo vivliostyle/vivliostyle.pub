@@ -2,9 +2,9 @@ import { selectionKeyOf } from './face-descriptors';
 import { type CodePointRanges, hasCodePoint } from './file/cmap';
 import {
   ALL_CODE_POINTS,
+  containsRanges,
   intersectRanges,
   parseUnicodeRange,
-  subtractRanges,
   unionRanges,
 } from './unicode-range';
 
@@ -38,39 +38,29 @@ export function groupCompositeFaces<F extends { descriptors: Descriptors }>(
   return [...groups].map(([key, faces]) => ({ key, faces }));
 }
 
-export interface CompositeFaceCoverage {
+export interface CompositeFace {
   codePoints: CodePointRanges;
-  /** What the face is used for: its code points that no later face of the group takes. */
-  effective: CodePointRanges;
-  /** The code points that later faces take from it, by their index in the group. */
-  takenBy: { index: number; ranges: CodePointRanges }[];
+  /** The characters it has; `undefined` where that is not known. */
+  glyphs?: CodePointRanges;
 }
 
 /**
- * Where faces of a composite overlap, the face defined later wins: the
- * browser looks for a character from the last face back.
+ * Which faces of a composite are never used, as later ones, which win, have
+ * every character they would show. A later face not known to have a character
+ * is not taken to have it, as the browser would go on to the faces before it.
  */
-export function compositeCoverage(
-  faces: readonly Descriptors[],
-): CompositeFaceCoverage[] {
-  const codePoints = faces.map(faceCodePoints);
-  const effective: CodePointRanges[] = [];
+export function overriddenFaces(faces: readonly CompositeFace[]): boolean[] {
+  const result: boolean[] = [];
   let later: CodePointRanges = [];
   for (let i = faces.length - 1; i >= 0; i--) {
-    effective[i] = subtractRanges(codePoints[i], later);
-    later = unionRanges(later, codePoints[i]);
+    const { codePoints, glyphs } = faces[i];
+    const shown = glyphs ? intersectRanges(codePoints, glyphs) : codePoints;
+    result[i] = shown.length > 0 && containsRanges(later, shown);
+    if (glyphs) {
+      later = unionRanges(later, shown);
+    }
   }
-  return codePoints.map((ranges, i) => ({
-    codePoints: ranges,
-    effective: effective[i],
-    takenBy: effective
-      .slice(i + 1)
-      .map((other, j) => ({
-        index: i + 1 + j,
-        ranges: intersectRanges(ranges, other),
-      }))
-      .filter((it) => it.ranges.length > 0),
-  }));
+  return result;
 }
 
 export interface CompositeRun {
@@ -85,7 +75,7 @@ export interface CompositeRun {
  * it, as the browser does.
  */
 export function assignCompositeFaces(
-  faces: readonly { codePoints: CodePointRanges; glyphs?: CodePointRanges }[],
+  faces: readonly CompositeFace[],
   text: string,
 ): CompositeRun[] {
   const runs: CompositeRun[] = [];

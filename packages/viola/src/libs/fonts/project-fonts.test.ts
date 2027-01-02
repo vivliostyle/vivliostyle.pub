@@ -554,6 +554,14 @@ describe("copies of a provider's family", () => {
     expect(moved[0].descriptors).toEqual(copy.descriptors);
   });
 
+  it('reads the rules one by one once one is edited to another weight', () => {
+    const at = css.lastIndexOf('font-weight: 400');
+    const edited = `${css.slice(0, at)}font-weight: 700${css.slice(at + 'font-weight: 400'.length)}`;
+    const [mix] = read(edited).fonts;
+    expect(mix.faces).toHaveLength(1 + faces.length);
+    expect(mix.faces.every((it) => it.rule.kind === 'font-face')).toBe(true);
+  });
+
   it('reads the rules one by one once the copy is not of a known provider', () => {
     const unknown = css.replaceAll(url, 'https://elsewhere.test/css2?family=X');
     const [mix] = read(unknown).fonts;
