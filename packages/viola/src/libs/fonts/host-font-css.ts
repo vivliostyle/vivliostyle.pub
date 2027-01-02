@@ -332,13 +332,16 @@ export async function composeHostFontRules(
           : { root, url, kind: failure.kind },
       );
     }
-    const faces: string[] = [];
-    for (const { scanned, baseUrl } of tree.sheets) {
-      const read = readExternalFontCss(scanned, baseUrl, reservedFamilies);
-      faces.push(...read.faces);
-      reserved.push(...read.reserved.map((family) => ({ url: root, family })));
+    const reads = tree.sheets.map(({ scanned, baseUrl }) =>
+      readExternalFontCss(scanned, baseUrl, reservedFamilies),
+    );
+    for (const family of reads.flatMap((it) => it.reserved)) {
+      reserved.push({ url: root, family });
     }
-    facesByRoot.set(root, faces);
+    facesByRoot.set(
+      root,
+      reads.flatMap((it) => it.faces),
+    );
   }
   return {
     rules: parts.flatMap((part) =>

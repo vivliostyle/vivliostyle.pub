@@ -240,6 +240,20 @@ describe('readProjectFonts', () => {
     expect(fonts[0].faces.map((it) => it.subsets)).toEqual([2, 2, undefined]);
   });
 
+  it('merges however many subsets the stylesheets it imports have', () => {
+    const url = 'https://kit.test/abc.css';
+    const count = 5_000;
+    const css =
+      '@font-face{font-family:K;src:url(k);unicode-range:U+41}'.repeat(count);
+    const [font] = read(
+      `@import "${url}";`,
+      new Map([[url, Array(30).fill(css)]]),
+    ).fonts;
+    expect(font.faces).toMatchObject([
+      { subsets: count * 30, descriptors: { 'unicode-range': 'U+0041' } },
+    ]);
+  });
+
   it("keeps the subsets in the project's own CSS apart", () => {
     const css = `@font-face { font-family: A; src: url(a.woff2); unicode-range: U+0-FF; }
 @font-face { font-family: A; src: url(b.woff2); unicode-range: U+100-1FF; }`;

@@ -5,6 +5,7 @@ import {
   MAX_IMPORT_DEPTH,
   MAX_IMPORTED_STYLESHEETS,
 } from './stylesheet-tree';
+import { MAX_STYLESHEET_BYTES } from './stylesheet-url';
 
 const site = (sheets: Record<string, string>) =>
   vi.fn(async (url: string) => {
@@ -105,5 +106,17 @@ describe('loadStylesheetTree', () => {
         .slice(MAX_IMPORTED_STYLESHEETS - 1)
         .map((url) => ({ url, kind: 'limit' })),
     );
+  });
+
+  it('leaves out imports past the limit however many there are', async () => {
+    const count = 200_000;
+    const css = importsOf(Array.from({ length: count }, (_, i) => `${i}`));
+    expect(css.length).toBeLessThan(MAX_STYLESHEET_BYTES);
+    const { sheets, failures } = await loadStylesheetTree(
+      'https://a.test/root.css',
+      async (url) => (url.endsWith('root.css') ? css : ''),
+    );
+    expect(sheets).toHaveLength(MAX_IMPORTED_STYLESHEETS);
+    expect(failures).toHaveLength(count + 1 - MAX_IMPORTED_STYLESHEETS);
   });
 });

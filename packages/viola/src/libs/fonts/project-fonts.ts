@@ -20,8 +20,8 @@ import { type FontProvider, matchFontProvider } from './provider';
 import { type CopySelection, readCopySelection } from './provider-copy';
 import {
   formatUnicodeRange,
+  normalizeRanges,
   parseUnicodeRange,
-  unionRanges,
 } from './unicode-range';
 
 /** `ProviderId` is the union of the ids of the providers the CSS was read with. */
@@ -143,7 +143,7 @@ function unionUnicodeRange(
     value === undefined ? undefined : parseUnicodeRange(value),
   );
   return ranges.every((it) => it !== undefined)
-    ? { 'unicode-range': formatUnicodeRange(unionRanges(...ranges)) }
+    ? { 'unicode-range': formatUnicodeRange(normalizeRanges(ranges.flat())) }
     : {};
 }
 

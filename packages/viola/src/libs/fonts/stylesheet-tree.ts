@@ -96,14 +96,15 @@ export async function loadStylesheetTree(
           : undefined;
         if (resolved && !seen.has(resolved)) {
           seen.add(resolved);
-          node.children.push({
+          const child: Node = {
             url: resolved,
             baseUrl: resolved,
             children: [],
-          });
+          };
+          node.children.push(child);
+          level.push(child);
         }
       }
-      level.push(...node.children);
     }
   }
 
