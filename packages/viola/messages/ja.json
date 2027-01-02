@@ -162,7 +162,7 @@
   "fonts_composite_add_button": "フォントを追加",
   "fonts_composite_add_part": "フォントを追加",
   "fonts_composite_add_title": "「{family}」へのフォントの追加",
-  "fonts_composite_copy_empty": "{family}には選んだ文字がありません。",
+  "fonts_composite_copy_empty": "{family}には選んだ文字種がありません。",
   "fonts_composite_description": "合成フォントは文字の種類ごとに別のフォントを選んで表示します。プロジェクトに追加したフォントから使用するフォントを選び、表示する文字種を選んでください。同じ文字種を複数のフォントの対象にすると、後のフォントで上書きされます。",
   "fonts_composite_family_exists": "このファミリーはすでにプロジェクトにあります。一覧のファミリーの「フォントを追加」から追加してください。",
   "fonts_composite_family_label": "ファミリー名",
