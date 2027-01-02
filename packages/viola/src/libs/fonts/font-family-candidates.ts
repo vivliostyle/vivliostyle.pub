@@ -71,17 +71,18 @@ export function collectFontFamilyCandidates<ProviderId extends string>({
   failedStylesheets = [],
   usedFamilies = [],
 }: FontFamilyCandidateSources<ProviderId>): FontFamilyCandidateGroup[] {
-  const unloaded = new Set(
-    unloadedRules.map(({ sheet, start }) =>
-      sheet.kind === 'package' ? `package:${start}` : `${sheet.path}:${start}`,
-    ),
-  );
   const failed = new Set(failedStylesheets);
+  // A copy reads as one face that spans several rules, any of which may be unloaded
   const isLoaded =
     (origin: 'project' | 'theme') =>
     ({ rule, source }: ProjectFontFace<ProviderId>) =>
-      !unloaded.has(
-        `${origin === 'theme' ? 'package' : rule.path}:${rule.start}`,
+      !unloadedRules.some(
+        ({ sheet, start }) =>
+          (origin === 'theme'
+            ? sheet.kind === 'package'
+            : sheet.kind === 'project' && sheet.path === rule.path) &&
+          start >= rule.start &&
+          start < rule.end,
       ) &&
       !(
         (source.kind === 'provider' || source.kind === 'external') &&

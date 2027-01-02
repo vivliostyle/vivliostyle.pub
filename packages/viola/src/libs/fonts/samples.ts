@@ -1,4 +1,5 @@
 import { type CodePointRanges, coversText } from './file/cmap';
+import { parseUnicodeRange } from './unicode-range';
 
 const LATIN_SAMPLE = 'The quick brown fox jumps over the lazy dog 0123456789';
 
@@ -8,13 +9,34 @@ const JAPANESE_SAMPLES = [
   'いろはにほへと ちりぬるを わかよたれそ',
 ];
 
+/**
+ * Shown together, of those a font has in full, when it has neither the Latin
+ * nor a Japanese sample: a part of a composite font often has only one set.
+ */
+const SET_SAMPLES = [
+  'The quick brown fox jumps over the lazy dog',
+  '0123456789',
+  '春夏秋冬 花鳥風月',
+  'いろはにほへと',
+  'ＡＢＣａｂｃ１２３',
+  '「」『』（）、。・',
+];
+
+/**
+ * Text of every set a Japanese composite font is commonly split by, and some
+ * punctuation that is in none of them.
+ */
+export const COMPOSITE_SAMPLE =
+  '「吾輩は猫である」Typeset in 2026 ― ＡＢＣ１２３、カナ…';
+
 const FALLBACK_LENGTH = 24;
 // Private use characters stay: an icon font has nothing else
 const INVISIBLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Cn}\p{Z}]/u;
 
 /**
  * The sample texts a font can show in full: a Latin and a Japanese one, or,
- * for a font that has neither, the first characters it has.
+ * for a font that has neither, those of the sets it has, or else the first
+ * characters it has.
  */
 export function pickFontSamples(codePoints: CodePointRanges): string[] {
   const samples: string[] = [];
@@ -30,6 +52,10 @@ export function pickFontSamples(codePoints: CodePointRanges): string[] {
   if (samples.length > 0) {
     return samples;
   }
+  const sets = SET_SAMPLES.filter((text) => coversText(codePoints, text));
+  if (sets.length > 0) {
+    return [sets.join(' ')];
+  }
   let fallback = '';
   let count = 0;
   for (const [start, end] of codePoints) {
@@ -42,34 +68,6 @@ export function pickFontSamples(codePoints: CodePointRanges): string[] {
     if (count >= FALLBACK_LENGTH) break;
   }
   return fallback ? [fallback] : [];
-}
-
-const UNICODE_RANGE = /^u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?$/i;
-const MAX_CODE_POINT = 0x10ffff;
-
-/**
- * Reads the value of `unicode-range`. `undefined` for a value CSS would drop,
- * which leaves the face every character.
- */
-export function parseUnicodeRange(value: string): CodePointRanges | undefined {
-  const ranges: [number, number][] = [];
-  for (const token of value.split(',')) {
-    const match = token.trim().match(UNICODE_RANGE);
-    if (!match) {
-      return;
-    }
-    const [, first, last] = match;
-    if (first.includes('?') && (last || /\?[^?]/.test(first))) {
-      return;
-    }
-    const start = Number.parseInt(first.replace(/\?/g, '0'), 16);
-    const end = Number.parseInt(last ?? first.replace(/\?/g, 'f'), 16);
-    if (start > end || start > MAX_CODE_POINT) {
-      return;
-    }
-    ranges.push([start, Math.min(end, MAX_CODE_POINT)]);
-  }
-  return ranges.sort((a, b) => a[0] - b[0]);
 }
 
 /**
