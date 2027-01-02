@@ -224,7 +224,7 @@
   "fonts_installed_used_in": "Used in {path}",
   "fonts_move_down_aria": "Move down",
   "fonts_move_up_aria": "Move up",
-  "fonts_overlap_hidden": "Never used: the faces after it take all of its characters.",
+  "fonts_overlap_hidden": "Not used: later faces override all of its characters.",
   "fonts_pane_title": "Fonts",
   "fonts_problem_outside": "{url} is not a file of the project.",
   "fonts_problem_reserved_family": "The app's own text uses a font of this name, so the editor does not show it.",

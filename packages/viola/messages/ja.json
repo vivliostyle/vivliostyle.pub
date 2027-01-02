@@ -224,7 +224,7 @@
   "fonts_installed_used_in": "{path}で使用",
   "fonts_move_down_aria": "下へ移動",
   "fonts_move_up_aria": "上へ移動",
-  "fonts_overlap_hidden": "後の書体がすべての文字を受け持つため、使われていません。",
+  "fonts_overlap_hidden": "対象の文字がすべて後の書体で上書きされているため、使われません。",
   "fonts_pane_title": "フォント",
   "fonts_problem_outside": "{url}はプロジェクトのファイルではありません。",
   "fonts_problem_reserved_family": "アプリ自身の文字が同じ名前のフォントを使っているため、エディターには表示されません。",
