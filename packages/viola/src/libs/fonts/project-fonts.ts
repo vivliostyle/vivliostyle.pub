@@ -20,8 +20,8 @@ import { type FontProvider, matchFontProvider } from './provider';
 import { type CopySelection, readCopySelection } from './provider-copy';
 import {
   formatUnicodeRange,
+  normalizeRanges,
   parseUnicodeRange,
-  unionRanges,
 } from './unicode-range';
 
 /** `ProviderId` is the union of the ids of the providers the CSS was read with. */
@@ -60,6 +60,8 @@ export interface ProjectFontFace<ProviderId extends string> {
   descriptors: Record<string, string>;
   /** The tuple of a provider's request that asks for the face; none for the family's default face. */
   tuple?: Css2AxisValue[];
+  /** How many rules of an external stylesheet split the face by `unicode-range`; none for a single rule. */
+  subsets?: number;
 }
 
 export interface ProjectFont<ProviderId extends string> {
@@ -85,8 +87,11 @@ export interface ReadProjectFontsOptions<ProviderId extends string> {
   providers: readonly FontProvider<ProviderId>[];
   /** The config's `entryContext`, which relative URLs in the stylesheets name files of. */
   entryContext: string;
-  /** Fetched content of external stylesheets by URL, to read their families from. */
-  fetchedStylesheets?: ReadonlyMap<string, string>;
+  /**
+   * Fetched content of external stylesheets by URL, to read their families
+   * from: each with those it imports, in cascade order.
+   */
+  fetchedStylesheets?: ReadonlyMap<string, readonly string[]>;
 }
 
 function sourceOfUrl(
@@ -130,6 +135,62 @@ function descriptorsOf(
   return result;
 }
 
+/** The `unicode-range` of rules that make one face: none once one of them is for every character. */
+function unionUnicodeRange(
+  values: readonly (string | undefined)[],
+): Record<string, string> {
+  const ranges = values.map((value) =>
+    value === undefined ? undefined : parseUnicodeRange(value),
+  );
+  return ranges.every((it) => it !== undefined)
+    ? { 'unicode-range': formatUnicodeRange(normalizeRanges(ranges.flat())) }
+    : {};
+}
+
+/**
+ * Reads the `@font-face` rules an external stylesheet brings in, with those that
+ * split one face into subsets by `unicode-range` as the one face they make.
+ */
+function readExternalFaces(
+  rules: readonly FontFaceRule[],
+): Pick<ProjectFontFace<never>, 'family' | 'descriptors' | 'subsets'>[] {
+  const faces = new Map<
+    string,
+    {
+      family: string;
+      descriptors: Record<string, string>;
+      ranges: (string | undefined)[];
+    }
+  >();
+  for (const { family, descriptors: written } of rules) {
+    if (!family) {
+      continue;
+    }
+    const { 'unicode-range': range, ...descriptors } = descriptorsOf(written);
+    const key = JSON.stringify([
+      family.toLowerCase(),
+      ...Object.entries(descriptors).sort(([a], [b]) => (a < b ? -1 : 1)),
+    ]);
+    const face = faces.get(key);
+    if (face) {
+      face.ranges.push(range);
+    } else {
+      faces.set(key, { family, descriptors, ranges: [range] });
+    }
+  }
+  return [...faces.values()].map(({ family, descriptors, ranges }) => ({
+    family,
+    descriptors: {
+      ...descriptors,
+      // A face in one rule keeps its range as written, one CSS drops included
+      ...(ranges.length > 1
+        ? unionUnicodeRange(ranges)
+        : ranges[0] !== undefined && { 'unicode-range': ranges[0] }),
+    },
+    ...(ranges.length > 1 && { subsets: ranges.length }),
+  }));
+}
+
 /**
  * A copy of a provider's family reads as one face, which covers what its
  * rules cover together, unless an edit by hand made the browser select its
@@ -161,10 +222,6 @@ function readCopy<ProviderId extends string>(
   const { 'unicode-range': _, ...descriptors } = descriptorsOf(
     rules[0].descriptors,
   );
-  const ranges = rules.map((rule) => {
-    const written = rule.descriptors['unicode-range']?.value;
-    return written === undefined ? undefined : parseUnicodeRange(written);
-  });
   return {
     family,
     source: {
@@ -175,12 +232,12 @@ function readCopy<ProviderId extends string>(
       selection,
     },
     rule: { path, kind: 'copy', start: copy.start, end: copy.end },
-    descriptors: ranges.every((it) => it !== undefined)
-      ? {
-          ...descriptors,
-          'unicode-range': formatUnicodeRange(unionRanges(...ranges)),
-        }
-      : descriptors,
+    descriptors: {
+      ...descriptors,
+      ...unionUnicodeRange(
+        rules.map((rule) => rule.descriptors['unicode-range']?.value),
+      ),
+    },
   };
 }
 
@@ -251,16 +308,11 @@ export function readProjectFonts<ProviderId extends string>(
         }
         continue;
       }
-      const fetched = fetchedStylesheets?.get(url);
-      for (const face of fetched ? scanFontCss(fetched).faces : []) {
-        if (face.family) {
-          addFace({
-            family: face.family,
-            source: { kind: 'external', url },
-            rule,
-            descriptors: descriptorsOf(face.descriptors),
-          });
-        }
+      const fetched = fetchedStylesheets?.get(url) ?? [];
+      for (const face of readExternalFaces(
+        fetched.flatMap((it) => scanFontCss(it).faces),
+      )) {
+        addFace({ ...face, source: { kind: 'external', url }, rule });
       }
     }
 

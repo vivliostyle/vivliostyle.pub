@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CssScanner } from '../css/scanner';
+import { scanFontCss } from './font-css';
 import {
   composeHostFontRules,
   createStylesheetLoader,
@@ -333,11 +334,11 @@ describe('parseFontFamilyList', () => {
 
 describe('readExternalFontCss', () => {
   it('resolves URLs against the stylesheet', () => {
-    const css = `@import "nested.css";
-@font-face { font-family: X; src: url(files/x.woff2) format("woff2"), local(X); font-weight: 700; }
+    const css = `@font-face { font-family: X; src: url(files/x.woff2) format("woff2"), local(X); font-weight: 700; }
 .ignored { color: red; }`;
-    expect(readExternalFontCss(css, 'https://kit.test/a/k.css')).toEqual({
-      imports: ['https://kit.test/a/nested.css'],
+    expect(
+      readExternalFontCss(scanFontCss(css), 'https://kit.test/a/k.css'),
+    ).toEqual({
       reserved: [],
       faces: [
         '@font-face{font-family:"X";src:url("https://kit.test/a/files/x.woff2") format("woff2"), local("X");font-weight:700}',
@@ -347,7 +348,7 @@ describe('readExternalFontCss', () => {
 
   it('reads every face of a provider stylesheet', () => {
     const { faces } = readExternalFontCss(
-      notoSansJp,
+      scanFontCss(notoSansJp),
       'https://fonts.example.test/css2?family=Noto+Sans+JP',
     );
     expect(faces).toHaveLength(124);
@@ -370,7 +371,7 @@ describe('composeHostFontRules', () => {
       }
       return css;
     });
-    const { rules, failures } = await composeHostFontRules(
+    const { rules, fetched, failures } = await composeHostFontRules(
       [
         { kind: 'font-face', css: 'first' },
         { kind: 'stylesheet', url: 'https://a.test/a.css' },
@@ -387,10 +388,18 @@ describe('composeHostFontRules', () => {
     ]);
     expect(failures).toEqual([
       {
+        root: 'https://a.test/missing.css',
         url: 'https://a.test/missing.css',
+        kind: 'fetch',
         message: 'Failed to fetch https://a.test/missing.css',
       },
     ]);
+    expect(fetched).toEqual({
+      'https://a.test/a.css': [
+        sheets['https://a.test/b.css'],
+        sheets['https://a.test/a.css'],
+      ],
+    });
   });
 
   it('resolves URLs in a protocol-relative stylesheet', async () => {
@@ -424,12 +433,16 @@ describe('composeHostFontRules, for what reaches the app', () => {
       load,
       { reservedFamilies: ['menlo'] },
     );
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       rules: [
         '@font-face{font-family:"Kit";src:url("https://kit.test/k.woff2")}',
       ],
       failures: [
-        { url: 'http://plain.test/p.css', message: 'Unsupported URL scheme' },
+        {
+          root: 'https://kit.test/k.css',
+          url: 'http://plain.test/p.css',
+          kind: 'unsupported-scheme',
+        },
       ],
       reserved: [{ url: 'https://kit.test/k.css', family: 'Menlo' }],
     });

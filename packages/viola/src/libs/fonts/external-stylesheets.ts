@@ -1,9 +1,12 @@
-import { isFetchableStylesheetUrl } from './host-font-css';
 import {
   type ProjectFonts,
   type ReadProjectFontsOptions,
   readProjectFonts,
 } from './project-fonts';
+import {
+  isFetchableStylesheetUrl,
+  loadStylesheetTree,
+} from './stylesheet-tree';
 
 export interface ExternalStylesheetFonts<ProviderId extends string> {
   url: string;
@@ -46,8 +49,8 @@ function listExternalStylesheetFonts<ProviderId extends string>({
 /**
  * Lists the external stylesheets that the project's fonts are imported
  * through, each with the families it brings in. A provider's stylesheet names
- * its families in its URL; any other is fetched with `loadStylesheet` to read
- * them. An import the browser ignores brings in nothing, so it is left out.
+ * its families in its URL; any other is fetched with `loadStylesheet`, and
+ * so are those it imports, to read them. An import the browser ignores brings in nothing, so it is left out.
  */
 export async function readExternalStylesheetFonts<ProviderId extends string>(
   stylesheets: readonly { path: string; css: string }[],
@@ -66,10 +69,10 @@ export async function readExternalStylesheetFonts<ProviderId extends string>(
     .map(({ url }) => url);
   const fetchedStylesheets = new Map(
     await Promise.all(
-      [...new Set(unknownUrls)].map(
-        async (url) =>
-          [url, await loadStylesheet(url).catch(() => '')] as const,
-      ),
+      [...new Set(unknownUrls)].map(async (url) => {
+        const { sheets } = await loadStylesheetTree(url, loadStylesheet);
+        return [url, sheets.map((it) => it.css)] as const;
+      }),
     ),
   );
   return listExternalStylesheetFonts(

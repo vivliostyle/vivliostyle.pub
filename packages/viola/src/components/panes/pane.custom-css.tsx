@@ -87,7 +87,9 @@ function useFontFamilyPicker(
         projectFonts,
         themeFonts,
         unloadedRules: unresolved,
-        failedStylesheets: failures.map((it) => it.url),
+        failedStylesheets: failures
+          .filter((it) => it.url === it.root)
+          .map((it) => it.url),
         usedFamilies,
       }),
     [projectFonts, themeFonts, unresolved, failures, usedFamilies],

@@ -48,6 +48,7 @@ import { FaceEditorDialog } from './face-editor-dialog';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceName } from './labels';
+import { NestedImportProblems } from './nested-import-problems';
 import { presetsLabel, rangesLabel } from './range-labels';
 import { type FaceGlyphs, useFaceGlyphs } from './use-face-glyphs';
 import { useProjectFonts } from './use-project-fonts';
@@ -89,7 +90,11 @@ function faceProblems(face: Face, styles: FontStyles): string[] {
     });
   if (rule.kind === 'import' && 'url' in source) {
     for (const failure of styles.failures) {
-      if (failure.url === source.url) {
+      if (
+        failure.kind === 'fetch' &&
+        failure.root === source.url &&
+        failure.url === source.url
+      ) {
         problems.push(
           m.fonts_problem_stylesheet_failed({ message: failure.message }),
         );
@@ -467,13 +472,17 @@ function FaceRow({
         )}
         <span>{sourceName(face)}</span>
         <span>{label}</span>
-        {face.source.kind === 'provider-copy'
-          ? face.source.selection !== 'all' && (
-              <span>{presetsLabel(face.source.selection)}</span>
-            )
-          : descriptors['unicode-range'] !== undefined && (
-              <RangeLabel value={descriptors['unicode-range']} />
-            )}
+        {face.source.kind === 'provider-copy' ? (
+          face.source.selection !== 'all' && (
+            <span>{presetsLabel(face.source.selection)}</span>
+          )
+        ) : face.subsets !== undefined ? (
+          <span>{m.fonts_face_subsets({ count: face.subsets })}</span>
+        ) : (
+          descriptors['unicode-range'] !== undefined && (
+            <RangeLabel value={descriptors['unicode-range']} />
+          )
+        )}
         <span className="ms-auto flex items-center gap-1">
           {isMovableHere(face) && (onMoveUp || onMoveDown) && (
             <>
@@ -572,7 +581,7 @@ function StylesheetRow({
   const name = provider
     ? fontProviders.find((it) => it.id === provider.id)?.name
     : hostOf(url);
-  const failures = styles.failures.filter((it) => it.url === url);
+  const failures = styles.failures.filter((it) => it.root === url);
   return (
     <li className="grid grid-cols-1 gap-1 rounded-md border bg-card px-3 py-2">
       <p className="truncate font-mono text-xs" title={url}>
@@ -583,11 +592,18 @@ function StylesheetRow({
           {m.fonts_stylesheet_ignored()}
         </p>
       )}
-      {failures.map((failure) => (
-        <p key={failure.message} className="text-xs text-destructive">
-          {m.fonts_problem_stylesheet_failed({ message: failure.message })}
-        </p>
-      ))}
+      {failures.map(
+        (failure) =>
+          failure.kind === 'fetch' &&
+          failure.url === url && (
+            <p key={failure.url} className="text-xs text-destructive">
+              {m.fonts_problem_stylesheet_failed({ message: failure.message })}
+            </p>
+          ),
+      )}
+      <NestedImportProblems
+        failures={failures.filter((it) => it.url !== url)}
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>{name}</span>
         <span className="ms-auto">

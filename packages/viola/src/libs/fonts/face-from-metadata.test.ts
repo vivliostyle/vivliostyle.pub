@@ -5,6 +5,7 @@ import {
   fontAssetUrl,
   fontFaceFromMetadata,
   fontFamilyOfMetadata,
+  localizedFontFamilyOfMetadata,
 } from './face-from-metadata';
 import type { FontAxis, FontMetadata } from './file/metadata';
 import { NAME_ID } from './file/names';
@@ -43,6 +44,26 @@ const place = {
   stylesheetPath: 'fonts.css',
   entryContext: '',
 };
+
+describe('localizedFontFamilyOfMetadata', () => {
+  const names = [
+    { id: NAME_ID.family, language: 'en-US', value: 'Test Sans' },
+    { id: NAME_ID.family, language: 'ja', value: 'テスト' },
+  ];
+
+  it('gives the name in the language asked for beside the one CSS uses', () => {
+    expect(fontFamilyOfMetadata({ names })).toBe('Test Sans');
+    expect(localizedFontFamilyOfMetadata({ names }, ['ja'])).toBe('テスト');
+  });
+
+  it('gives nothing when that is the name CSS uses', () => {
+    expect(localizedFontFamilyOfMetadata({ names }, ['en'])).toBeUndefined();
+    expect(localizedFontFamilyOfMetadata({ names }, ['fr'])).toBeUndefined();
+    expect(
+      localizedFontFamilyOfMetadata({ names: [names[1]] }, ['ja']),
+    ).toBeUndefined();
+  });
+});
 
 describe('fontFamilyOfMetadata', () => {
   it('prefers the typographic family to the legacy one', () => {
