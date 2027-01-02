@@ -513,13 +513,6 @@ function PartFields({
             ))}
           </SelectContent>
         </Select>
-        {source?.kind === 'provider' && (
-          <p className="text-xs text-muted-foreground">
-            {m.fonts_composite_copy_note({
-              provider: providerName(source.providerId),
-            })}
-          </p>
-        )}
       </div>
       {source && (
         <UnicodeRangeField
