@@ -11,6 +11,10 @@ import { addStylesheetImport } from '../../../libs/fonts/font-css';
 import { readProjectFonts } from '../../../libs/fonts/project-fonts';
 import { matchFontProvider } from '../../../libs/fonts/provider';
 import {
+  loadStylesheetTree,
+  type StylesheetTreeFailure,
+} from '../../../libs/fonts/stylesheet-tree';
+import {
   importsStylesheetUrl,
   parseStylesheetUrl,
   StylesheetTooLargeError,
@@ -24,13 +28,19 @@ import { loadFontStylesheet } from '../../../stores/project-fonts';
 import type { AddFontTabProps } from './add-font-tabs';
 import { FamilyConflictNotice } from './family-conflict-notice';
 import { faceLabel, hostOf } from './labels';
+import { NestedImportProblems } from './nested-import-problems';
 import { useProjectFonts, useThemeFonts } from './use-project-fonts';
 
 const CHECK_DELAY_MS = 500;
 
 type Fetched =
   | { url: string; state: 'loading' }
-  | { url: string; state: 'loaded'; css: string }
+  | {
+      url: string;
+      state: 'loaded';
+      css: string[];
+      failures: StylesheetTreeFailure[];
+    }
   | { url: string; state: 'failed'; reason: string };
 
 function urlProblemMessage(problem: StylesheetUrlProblem) {
@@ -63,7 +73,7 @@ function fetchFailureReason(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Fetches an external stylesheet once its URL has stayed the same a while. */
+/** Fetches an external stylesheet, with those it imports, once its URL has stayed the same a while. */
 function useFetchedStylesheet(url: string | undefined): Fetched | undefined {
   const [fetched, setFetched] = useState<Fetched>();
   useEffect(() => {
@@ -73,18 +83,26 @@ function useFetchedStylesheet(url: string | undefined): Fetched | undefined {
     let cancelled = false;
     setFetched({ url, state: 'loading' });
     const timer = setTimeout(() => {
-      loadFontStylesheet(url).then(
-        (css) => {
-          if (!cancelled) setFetched({ url, state: 'loaded', css });
-        },
-        (error: unknown) => {
-          if (!cancelled) {
-            setFetched({
-              url,
-              state: 'failed',
-              reason: fetchFailureReason(error),
-            });
+      void loadStylesheetTree(url, loadFontStylesheet).then(
+        ({ sheets, failures }) => {
+          if (cancelled) {
+            return;
           }
+          const failure = failures.find((it) => it.url === url);
+          setFetched(
+            failure?.kind === 'fetch'
+              ? {
+                  url,
+                  state: 'failed',
+                  reason: fetchFailureReason(failure.error),
+                }
+              : {
+                  url,
+                  state: 'loaded',
+                  css: sheets.map((it) => it.css),
+                  failures,
+                },
+          );
         },
       );
     }, CHECK_DELAY_MS);
@@ -218,6 +236,19 @@ export function AddFontUrlTab({ onAdded }: AddFontTabProps) {
             <p className="text-xs text-destructive">
               {m.fonts_add_url_no_fonts()}
             </p>
+          )}
+          {fetched?.state === 'loaded' && (
+            <NestedImportProblems
+              failures={fetched.failures.map((it) =>
+                it.kind === 'fetch'
+                  ? {
+                      url: it.url,
+                      kind: it.kind,
+                      message: fetchFailureReason(it.error),
+                    }
+                  : it,
+              )}
+            />
           )}
           {fonts.length > 0 && (
             <ul className="grid grid-cols-1 gap-2">

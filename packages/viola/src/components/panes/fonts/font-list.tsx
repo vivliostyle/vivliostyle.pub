@@ -49,6 +49,7 @@ import { FaceEditorDialog } from './face-editor-dialog';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceLabel } from './labels';
+import { NestedImportProblems } from './nested-import-problems';
 import { rangesLabel, selectionLabel } from './range-labels';
 import { useProjectFonts } from './use-project-fonts';
 
@@ -89,7 +90,11 @@ function faceProblems(face: Face, styles: FontStyles): string[] {
     });
   if (rule.kind === 'import' && 'url' in source) {
     for (const failure of styles.failures) {
-      if (failure.url === source.url) {
+      if (
+        failure.kind === 'fetch' &&
+        failure.root === source.url &&
+        failure.url === source.url
+      ) {
         problems.push(
           m.fonts_problem_stylesheet_failed({ message: failure.message }),
         );
@@ -602,7 +607,7 @@ function StylesheetRow({
   const name = provider
     ? fontProviders.find((it) => it.id === provider.id)?.name
     : hostOf(url);
-  const failures = styles.failures.filter((it) => it.url === url);
+  const failures = styles.failures.filter((it) => it.root === url);
   return (
     <li className="grid grid-cols-1 gap-1 rounded-md border bg-card px-3 py-2">
       <p className="truncate font-mono text-xs" title={url}>
@@ -613,11 +618,18 @@ function StylesheetRow({
           {m.fonts_stylesheet_ignored()}
         </p>
       )}
-      {failures.map((failure) => (
-        <p key={failure.message} className="text-xs text-destructive">
-          {m.fonts_problem_stylesheet_failed({ message: failure.message })}
-        </p>
-      ))}
+      {failures.map(
+        (failure) =>
+          failure.kind === 'fetch' &&
+          failure.url === url && (
+            <p key={failure.url} className="text-xs text-destructive">
+              {m.fonts_problem_stylesheet_failed({ message: failure.message })}
+            </p>
+          ),
+      )}
+      <NestedImportProblems
+        failures={failures.filter((it) => it.url !== url)}
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>{name}</span>
         <span className="ms-auto">

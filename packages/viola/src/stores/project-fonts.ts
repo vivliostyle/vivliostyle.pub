@@ -21,8 +21,8 @@ export const projectFontStyles = proxy({
   unresolved: [] as UnresolvedFontRule[],
   failures: [] as HostFontStylesheetFailure[],
   reserved: [] as HostFontReservedFace[],
-  /** The content of each external stylesheet fetched, by the URL the CSS names it by. */
-  fetched: {} as Record<string, string>,
+  /** As `ComposedHostFontRules` has it. */
+  fetched: {} as Record<string, string[]>,
   /** The document's font rules may not yet be those of the project's CSS. */
   pending: false,
 });
@@ -146,20 +146,15 @@ function attachProjectFonts(project: Project): () => void {
       entryContext,
       assets: new Map(extracted.assets.map((it) => [it, sandbox.files[it]])),
     };
-    const fetched: Record<string, string> = {};
     const composed = await composeHostFontRules(
       extracted.parts,
-      async (url) => {
-        const css = await loadFontStylesheet(url);
-        fetched[url] = css;
-        return css;
-      },
+      loadFontStylesheet,
       { reservedFamilies },
     );
     if (disposed || run !== seq) {
       return;
     }
-    if (composed.failures.length > 0) {
+    if (composed.failures.some((it) => it.kind === 'fetch')) {
       // The loader throttles retries, so the next change of the project may try again
       lastInputs = undefined;
     }
@@ -167,7 +162,7 @@ function attachProjectFonts(project: Project): () => void {
     projectFontStyles.unresolved = extracted.unresolved;
     projectFontStyles.failures = composed.failures;
     projectFontStyles.reserved = composed.reserved;
-    projectFontStyles.fetched = fetched;
+    projectFontStyles.fetched = composed.fetched;
     projectFontStyles.pending = false;
   };
 

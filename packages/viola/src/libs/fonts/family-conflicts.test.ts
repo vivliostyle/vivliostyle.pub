@@ -28,7 +28,9 @@ const { fonts: projectFonts } = readProjectFonts([{ path: 'fonts.css', css }], {
   fetchedStylesheets: new Map([
     [
       'https://kit.example.test/abc.css',
-      '@font-face { font-family: "Kit Serif"; src: url(a.woff2); } @font-face { font-family: shared; src: url(b.woff2); }',
+      [
+        '@font-face { font-family: "Kit Serif"; src: url(a.woff2); } @font-face { font-family: shared; src: url(b.woff2); }',
+      ],
     ],
   ]),
 });

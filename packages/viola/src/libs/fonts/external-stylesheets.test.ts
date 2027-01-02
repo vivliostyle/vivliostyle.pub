@@ -71,6 +71,25 @@ describe('readExternalStylesheetFonts', () => {
     ]);
   });
 
+  it('lists the families of the stylesheets it imports as its own', async () => {
+    const available = new Map([
+      [
+        kitUrl,
+        '@import "nested.css"; @font-face { font-family: Kit; src: url(a.woff2); }',
+      ],
+      [
+        'https://kit.example.test/nested.css',
+        '@font-face { font-family: Nested; src: url(b.woff2); }',
+      ],
+    ]);
+    expect(
+      await list(
+        [{ path: 'fonts.css', css: `@import "${kitUrl}";` }],
+        available,
+      ).result,
+    ).toEqual([{ url: kitUrl, families: ['Nested', 'Kit'] }]);
+  });
+
   it('lists a stylesheet that could not be fetched without families', async () => {
     expect(
       await list([{ path: 'fonts.css', css: `@import "${kitUrl}";` }]).result,

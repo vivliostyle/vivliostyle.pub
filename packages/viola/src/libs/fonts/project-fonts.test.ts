@@ -31,7 +31,7 @@ const providers = [provider];
 
 const path = 'fonts.css';
 
-const read = (css: string, fetched?: Map<string, string>) =>
+const read = (css: string, fetched?: Map<string, string[]>) =>
   readProjectFonts([{ path, css }], {
     providers,
     entryContext: '',
@@ -198,7 +198,7 @@ describe('readProjectFonts', () => {
     const { fonts } = readProjectFonts([{ path: 'fonts.css', css }], {
       providers,
       entryContext: '',
-      fetchedStylesheets: new Map([[url, notoSansJp]]),
+      fetchedStylesheets: new Map([[url, [notoSansJp]]]),
     });
     expect(fonts).toHaveLength(1);
     expect(fonts[0].family).toBe('Noto Sans JP');
@@ -220,13 +220,14 @@ describe('readProjectFonts', () => {
       new Map([
         [
           url,
+          // Those of one face may come from stylesheets it imports
           [
             face('font-weight: 400; unicode-range: U+0-FF;'),
             face('font-weight: 700; unicode-range: U+0-FF;'),
             face('unicode-range: U+100-1FF, U+3000; font-weight: 400;', 'kit'),
             face('font-weight: 700;'),
             face('font-style: italic; unicode-range: U+0-FF, oops;'),
-          ].join('\n'),
+          ],
         ],
       ]),
     );
@@ -389,7 +390,7 @@ describe('removeProjectFont', () => {
     const css = `@import "${url}";\n`;
     const { fonts } = read(
       css,
-      new Map([[url, '@font-face { font-family: Kit; src: url(k.woff2); }']]),
+      new Map([[url, ['@font-face { font-family: Kit; src: url(k.woff2); }']]]),
     );
     const [face] = fonts[0].faces;
     expect(isRemovableFace(face)).toBe(false);

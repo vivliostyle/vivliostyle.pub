@@ -86,8 +86,11 @@ export interface ReadProjectFontsOptions<ProviderId extends string> {
   providers: readonly FontProvider<ProviderId>[];
   /** The config's `entryContext`, which relative URLs in the stylesheets name files of. */
   entryContext: string;
-  /** Fetched content of external stylesheets by URL, to read their families from. */
-  fetchedStylesheets?: ReadonlyMap<string, string>;
+  /**
+   * Fetched content of external stylesheets by URL, to read their families
+   * from: each with those it imports, in cascade order.
+   */
+  fetchedStylesheets?: ReadonlyMap<string, readonly string[]>;
 }
 
 function sourceOfUrl(
@@ -144,7 +147,7 @@ function unionUnicodeRange(
 }
 
 /**
- * Reads the `@font-face` rules of an external stylesheet, with those that
+ * Reads the `@font-face` rules an external stylesheet brings in, with those that
  * split one face into subsets by `unicode-range` as the one face they make.
  */
 function readExternalFaces(
@@ -297,9 +300,9 @@ export function readProjectFonts<ProviderId extends string>(
         }
         continue;
       }
-      const fetched = fetchedStylesheets?.get(url);
+      const fetched = fetchedStylesheets?.get(url) ?? [];
       for (const face of readExternalFaces(
-        fetched ? scanFontCss(fetched).faces : [],
+        fetched.flatMap((it) => scanFontCss(it).faces),
       )) {
         addFace({ ...face, source: { kind: 'external', url }, rule });
       }
