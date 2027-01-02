@@ -8,6 +8,7 @@ import { m } from '../../../generated/paraglide/messages';
 import {
   faceCodePoints,
   groupCompositeFaces,
+  knownCodePoints,
   overriddenFaces,
 } from '../../../libs/fonts/font-composition';
 import {
@@ -23,7 +24,7 @@ import {
   type ProjectFontRemoval,
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
-import { pickFaceSamples } from '../../../libs/fonts/samples';
+import { type FontSample, pickFontSamples } from '../../../libs/fonts/samples';
 import {
   ALL_CODE_POINTS,
   parseUnicodeRange,
@@ -51,6 +52,7 @@ import { faceLabel, hostOf, sourceName } from './labels';
 import { presetsLabel, rangesLabel } from './range-labels';
 import { type FaceGlyphs, useFaceGlyphs } from './use-face-glyphs';
 import { useProjectFonts } from './use-project-fonts';
+import { useSampleLanguage } from './use-sample-language';
 
 type Face = ProjectFontFace<FontProviderId>;
 type FontStyles = ReturnType<typeof useSnapshot<typeof projectFontStyles>>;
@@ -158,6 +160,12 @@ export function FontList() {
     stylesheets.find((it) => it.path === FONT_STYLESHEET_PATH)?.css ?? '';
   const [composing, setComposing] = useState(false);
   const glyphsOf = useFaceGlyphs();
+  const language = useSampleLanguage();
+  const samplesOf = (face: Face) =>
+    pickFontSamples(
+      knownCodePoints(face.descriptors, glyphsOf(face)),
+      language,
+    );
 
   return (
     // The grids here have one column that may shrink (`grid-cols-1`): an
@@ -196,6 +204,7 @@ export function FontList() {
               font={font}
               fontCss={fontCss}
               styles={styles}
+              samplesOf={samplesOf}
               glyphsOf={glyphsOf}
             />
           ))}
@@ -252,11 +261,13 @@ function FamilyCard({
   font,
   fontCss,
   styles,
+  samplesOf,
   glyphsOf,
 }: {
   font: ProjectFont<FontProviderId>;
   fontCss: string;
   styles: FontStyles;
+  samplesOf: (face: Face) => FontSample[];
   glyphsOf: FaceGlyphs;
 }) {
   // A single face is deleted from its own row, which says what goes
@@ -323,6 +334,7 @@ function FamilyCard({
               face={face}
               fontCss={fontCss}
               styles={styles}
+              samples={samplesOf(face)}
               number={numbered ? i + 1 : undefined}
               hidden={hidden.has(face)}
               onMoveUp={before && (() => swap(before, face, fontCss))}
@@ -382,6 +394,7 @@ function FaceRow({
   face,
   fontCss,
   styles,
+  samples,
   number,
   hidden,
   onMoveUp,
@@ -390,6 +403,7 @@ function FaceRow({
   face: Face;
   fontCss: string;
   styles: FontStyles;
+  samples: readonly FontSample[];
   number?: number;
   hidden: boolean;
   onMoveUp?: () => void;
@@ -397,7 +411,6 @@ function FaceRow({
 }) {
   const [editing, setEditing] = useState(false);
   const { descriptors } = face;
-  const samples = pickFaceSamples(descriptors['unicode-range']);
   const font = fontShorthandOf(face.family, descriptors);
   // Every sync of the document's rules, also one that leaves the snapshot's
   // fields as they were, as when a font file is replaced at the same path
@@ -405,7 +418,11 @@ function FaceRow({
     (onChange) => subscribe(projectFontStyles, onChange),
     () => getVersion(projectFontStyles),
   );
-  const load = useFaceLoadState(font, samples.join(''), revision);
+  const load = useFaceLoadState(
+    font,
+    samples.map((it) => it.text).join(''),
+    revision,
+  );
   const problems = faceProblems(face, styles);
   const label = faceLabel(descriptors);
   // Absent while the document's rules catch up with the CSS, as for a face just added
@@ -420,7 +437,7 @@ function FaceRow({
         <div className="text-xl leading-normal" role="status">
           <span className="sr-only">{m.fonts_sample_loading()}</span>
           {samples.map((sample) => (
-            <span key={sample} className="flex h-[1lh] items-center">
+            <span key={sample.text} className="flex h-[1lh] items-center">
               <Skeleton className="h-[0.75lh] w-full" />
             </span>
           ))}
@@ -440,8 +457,13 @@ function FaceRow({
           }}
         >
           {samples.map((sample) => (
-            <span key={sample} className="block truncate">
-              {sample}
+            <span
+              key={sample.text}
+              lang={sample.lang}
+              dir="auto"
+              className="block truncate"
+            >
+              {sample.text}
             </span>
           ))}
         </div>

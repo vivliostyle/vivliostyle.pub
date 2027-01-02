@@ -5,11 +5,12 @@ import { HardDrive } from '@v/ui/icon';
 import { m } from '../../../generated/paraglide/messages';
 import { serializeFontFamily } from '../../../libs/fonts/font-css';
 import { findInstalledFontFamilies } from '../../../libs/fonts/font-family-candidates';
-import { pickFaceSamples } from '../../../libs/fonts/samples';
+import { pickFontSamples } from '../../../libs/fonts/samples';
 import { collectUsedFontFamilies } from '../../../libs/fonts/used-families';
 import { $theme } from '../../../stores/accessors';
 import { CustomCssLink } from './custom-css-link';
 import { useProjectFonts, useThemeFonts } from './use-project-fonts';
+import { useSampleLanguage } from './use-sample-language';
 
 /**
  * Read only: a name goes only once no `font-family` value names it, which is
@@ -19,6 +20,7 @@ export function InstalledFontList() {
   const { stylesheets } = useSnapshot($theme).valueOrThrow();
   const { fonts } = useProjectFonts();
   const themeFonts = useThemeFonts();
+  const language = useSampleLanguage();
   const families = useMemo(
     () =>
       findInstalledFontFamilies(collectUsedFontFamilies(stylesheets), [
@@ -31,7 +33,7 @@ export function InstalledFontList() {
     return null;
   }
   // Nothing tells what an installed font covers
-  const samples = pickFaceSamples(undefined);
+  const samples = pickFontSamples(undefined, language);
   return (
     <section className="grid grid-cols-1 gap-2">
       <h3 className="text-l font-bold">{m.fonts_installed_section_title()}</h3>
@@ -56,8 +58,13 @@ export function InstalledFontList() {
                 }}
               >
                 {samples.map((sample) => (
-                  <span key={sample} className="block truncate">
-                    {sample}
+                  <span
+                    key={sample.text}
+                    lang={sample.lang}
+                    dir="auto"
+                    className="block truncate"
+                  >
+                    {sample.text}
                   </span>
                 ))}
               </div>

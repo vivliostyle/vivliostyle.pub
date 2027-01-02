@@ -14,11 +14,12 @@ import type {
   ProjectFont,
   ProjectFontFace,
 } from '../../../libs/fonts/project-fonts';
-import { COMPOSITE_SAMPLE } from '../../../libs/fonts/samples';
+import { compositeSampleOf } from '../../../libs/fonts/samples';
 import type { FontProviderId } from '../../../stores/font-providers';
 import { faceLabel, sourceName } from './labels';
 import { faceColor } from './range-labels';
 import type { FaceGlyphs } from './use-face-glyphs';
+import { useSampleLanguage } from './use-sample-language';
 
 type Face = ProjectFontFace<FontProviderId>;
 
@@ -37,7 +38,9 @@ export function CompositeSample({
   glyphsOf: FaceGlyphs;
 }) {
   const id = useId();
-  const [text, setText] = useState(COMPOSITE_SAMPLE);
+  const sample = compositeSampleOf(useSampleLanguage());
+  const [written, setWritten] = useState<string>();
+  const text = written ?? sample.text;
   const groups = groupCompositeFaces(font.faces).filter(
     (group) => group.faces.length > 1,
   );
@@ -51,7 +54,7 @@ export function CompositeSample({
         <Input
           id={id}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => setWritten(event.target.value)}
         />
       </div>
       {groups.map((group) => (
@@ -60,6 +63,7 @@ export function CompositeSample({
           font={font}
           faces={group.faces}
           text={text}
+          lang={sample.lang}
           glyphsOf={glyphsOf}
           labelled={groups.length > 1}
         />
@@ -72,12 +76,14 @@ function CompositeGroup({
   font,
   faces,
   text,
+  lang,
   glyphsOf,
   labelled,
 }: {
   font: ProjectFont<FontProviderId>;
   faces: readonly Face[];
   text: string;
+  lang?: string;
   glyphsOf: FaceGlyphs;
   labelled: boolean;
 }) {
@@ -98,6 +104,8 @@ function CompositeGroup({
         </p>
       )}
       <p
+        lang={lang}
+        dir="auto"
         className="text-xl leading-loose break-words"
         style={{
           fontFamily: serializeFontFamily(font.family),

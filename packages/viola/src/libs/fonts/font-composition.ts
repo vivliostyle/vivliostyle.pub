@@ -17,6 +17,19 @@ export function faceCodePoints(descriptors: Descriptors): CodePointRanges {
 }
 
 /**
+ * The code points a face can show: those of its `unicode-range` that its font
+ * has. `undefined` where neither is known.
+ */
+export function knownCodePoints(
+  descriptors: Descriptors,
+  glyphs: CodePointRanges | undefined,
+): CodePointRanges | undefined {
+  const value = descriptors['unicode-range'];
+  const range = value === undefined ? undefined : parseUnicodeRange(value);
+  return glyphs && range ? intersectRanges(range, glyphs) : (range ?? glyphs);
+}
+
+/**
  * Faces of a family that differ only in `unicode-range` make one composite
  * face, which the browser picks as one when matching the weight, style and
  * width of text. Groups are in the order of their first face, and the faces

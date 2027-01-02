@@ -288,6 +288,7 @@ function CatalogBrowser({
           <CatalogFamilyDetail
             provider={provider}
             family={selected}
+            subset={subset === ALL ? undefined : subset}
             samples={samples}
             onBack={() => {
               returnTo.current = selected.family;

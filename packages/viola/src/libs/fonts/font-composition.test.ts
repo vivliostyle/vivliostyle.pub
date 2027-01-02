@@ -5,6 +5,7 @@ import {
   assignCompositeFaces,
   faceCodePoints,
   groupCompositeFaces,
+  knownCodePoints,
   overriddenFaces,
 } from './font-composition';
 import { ALL_CODE_POINTS } from './unicode-range';
@@ -18,6 +19,32 @@ describe('faceCodePoints', () => {
     expect(faceCodePoints({ 'unicode-range': 'U+3041-3096' })).toEqual([
       [0x3041, 0x3096],
     ]);
+  });
+});
+
+describe('knownCodePoints', () => {
+  const kana = { 'unicode-range': 'U+3041-30FF' };
+
+  it('leaves out what the range covers but the font lacks', () => {
+    expect(
+      knownCodePoints(kana, [
+        [0x20, 0x7e],
+        [0x3041, 0x3096],
+      ]),
+    ).toEqual([[0x3041, 0x3096]]);
+    expect(knownCodePoints(kana, [[0x20, 0x7e]])).toEqual([]);
+  });
+
+  it('goes by the one that is known', () => {
+    expect(knownCodePoints(kana, undefined)).toEqual([[0x3041, 0x30ff]]);
+    expect(knownCodePoints({}, [[0x20, 0x7e]])).toEqual([[0x20, 0x7e]]);
+    expect(knownCodePoints({}, undefined)).toBeUndefined();
+  });
+
+  it('ignores a range CSS drops', () => {
+    const invalid = { 'unicode-range': 'kana' };
+    expect(knownCodePoints(invalid, [[0x20, 0x7e]])).toEqual([[0x20, 0x7e]]);
+    expect(knownCodePoints(invalid, undefined)).toBeUndefined();
   });
 });
 

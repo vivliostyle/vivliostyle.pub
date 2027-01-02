@@ -138,7 +138,10 @@ export function subsetOfLanguage(
         // Only the Chinese of Hong Kong has a subset of its own
         locale.language === 'zh',
     ) ??
-    LANGUAGE_SUBSETS.find((it) => it.script === locale.script);
+    LANGUAGE_SUBSETS.find(
+      // Subsets told by language or region have no script to match a tag of unknown script by
+      (it) => it.script !== undefined && it.script === locale.script,
+    );
   return match?.subset;
 }
 
