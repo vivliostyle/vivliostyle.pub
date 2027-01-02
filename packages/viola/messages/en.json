@@ -193,7 +193,7 @@
   "fonts_face_editor_changed": "The face could not be saved, as the font stylesheet has changed. Try again.",
   "fonts_face_editor_custom": "Other value…",
   "fonts_face_editor_custom_value_aria": "Value of {descriptor}",
-  "fonts_face_editor_description": "Changes the descriptors of this @font-face rule. Those left as they are stay as written.",
+  "fonts_face_editor_description": "Changes the descriptors of this face.",
   "fonts_face_editor_display": "Display (font-display)",
   "fonts_face_editor_duplicate_name": "This descriptor is given twice.",
   "fonts_face_editor_edited_apart": "This descriptor is edited above.",
