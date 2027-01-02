@@ -19,7 +19,7 @@ import type {
 import { COMPOSITE_SAMPLE } from '../../../libs/fonts/samples';
 import type { FontProviderId } from '../../../stores/font-providers';
 import { useFontFiles } from './add-font-files';
-import { faceLabel, sourceLabel } from './labels';
+import { faceLabel, sourceName } from './labels';
 import { faceColor } from './range-labels';
 
 type Face = ProjectFontFace<FontProviderId>;
@@ -150,7 +150,7 @@ function CompositeGroup({
               aria-hidden
             />
             <span className="font-medium tabular-nums">{numbers[i]}</span>
-            {sourceLabel(face.source)}
+            {sourceName(face)}
           </li>
         ))}
       </ul>

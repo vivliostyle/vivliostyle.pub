@@ -1,8 +1,10 @@
 import { m } from '../../../generated/paraglide/messages';
 import type { CodePointRanges } from '../../../libs/fonts/file/cmap';
-import type { CopySelection } from '../../../libs/fonts/provider-copy';
 import { formatUnicodeRange } from '../../../libs/fonts/unicode-range';
-import { describeRanges } from '../../../libs/fonts/unicode-range-presets';
+import {
+  describeRanges,
+  type UnicodeRangePresetId,
+} from '../../../libs/fonts/unicode-range-presets';
 import { presetLabel } from './unicode-range-field';
 
 /** Ranges by the presets they have in full, and the rest as code points. */
@@ -14,10 +16,8 @@ export function rangesLabel(ranges: CodePointRanges): string {
   ].join(m.fonts_range_separator());
 }
 
-export const selectionLabel = (selection: CopySelection) =>
-  selection === 'all'
-    ? m.fonts_range_all()
-    : selection.map(presetLabel).join(m.fonts_range_separator());
+export const presetsLabel = (presets: readonly UnicodeRangePresetId[]) =>
+  presets.map(presetLabel).join(m.fonts_range_separator());
 
 /**
  * Tells faces apart by color in a sample, and by number where a color alone

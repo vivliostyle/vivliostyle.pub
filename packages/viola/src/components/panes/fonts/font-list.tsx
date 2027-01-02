@@ -23,7 +23,11 @@ import {
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
-import { parseUnicodeRange } from '../../../libs/fonts/unicode-range';
+import {
+  ALL_CODE_POINTS,
+  parseUnicodeRange,
+  rangesEqual,
+} from '../../../libs/fonts/unicode-range';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $theme } from '../../../stores/accessors';
 import {
@@ -42,8 +46,8 @@ import { CustomCssLink } from './custom-css-link';
 import { FaceEditorDialog } from './face-editor-dialog';
 import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
-import { faceLabel, hostOf, sourceLabel } from './labels';
-import { rangesLabel, selectionLabel } from './range-labels';
+import { faceLabel, hostOf, sourceName } from './labels';
+import { presetsLabel, rangesLabel } from './range-labels';
 import { useProjectFonts } from './use-project-fonts';
 
 type Face = ProjectFontFace<FontProviderId>;
@@ -336,6 +340,7 @@ function hiddenFacesOf(font: ProjectFont<FontProviderId>): Set<Face> {
   );
 }
 
+/** Nothing for a range of every character, which a face without one has too. */
 function RangeLabel({ value }: { value: string }) {
   const ranges = parseUnicodeRange(value);
   if (!ranges) {
@@ -347,6 +352,9 @@ function RangeLabel({ value }: { value: string }) {
         {value}
       </span>
     );
+  }
+  if (rangesEqual(ranges, ALL_CODE_POINTS)) {
+    return null;
   }
   const label = rangesLabel(ranges);
   return (
@@ -443,15 +451,15 @@ function FaceRow({
             </span>
           </span>
         )}
+        <span>{sourceName(face)}</span>
         <span>{label}</span>
-        {face.source.kind === 'provider-copy' ? (
-          <span>{selectionLabel(face.source.selection)}</span>
-        ) : (
-          descriptors['unicode-range'] !== undefined && (
-            <RangeLabel value={descriptors['unicode-range']} />
-          )
-        )}
-        <span>{sourceLabel(face.source)}</span>
+        {face.source.kind === 'provider-copy'
+          ? face.source.selection !== 'all' && (
+              <span>{presetsLabel(face.source.selection)}</span>
+            )
+          : descriptors['unicode-range'] !== undefined && (
+              <RangeLabel value={descriptors['unicode-range']} />
+            )}
         <span className="ms-auto flex items-center gap-1">
           {isMovableHere(face) && (onMoveUp || onMoveDown) && (
             <>
