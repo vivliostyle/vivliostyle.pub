@@ -6,9 +6,7 @@ import { ArrowDown, ArrowUp, Combine, Pencil, Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
-  type CompositeFaceCoverage,
   compositeCoverage,
-  faceCodePoints,
   groupCompositeFaces,
 } from '../../../libs/fonts/font-composition';
 import {
@@ -25,11 +23,7 @@ import {
   type ProjectFontStylesheet,
 } from '../../../libs/fonts/project-fonts';
 import { pickFaceSamples } from '../../../libs/fonts/samples';
-import {
-  ALL_CODE_POINTS,
-  intersectRanges,
-  parseUnicodeRange,
-} from '../../../libs/fonts/unicode-range';
+import { parseUnicodeRange } from '../../../libs/fonts/unicode-range';
 import { FONT_STYLESHEET_PATH } from '../../../libs/user-stylesheets/config';
 import { $theme } from '../../../stores/accessors';
 import {
@@ -260,7 +254,7 @@ function FamilyCard({
     font.faces.length > 1 && font.faces.every(isInFontStylesheet);
   const keys = faceKeys(font.faces);
   const numbered = font.faces.length > 1;
-  const composites = compositesOf(font);
+  const hidden = hiddenFacesOf(font);
   // Reordered within the font stylesheet only, where the order is the source's
   const movable = font.faces.filter(isMovableHere);
   // A composite is made of the project's files and copies, which other sources would mix with
@@ -320,7 +314,7 @@ function FamilyCard({
               fontCss={fontCss}
               styles={styles}
               number={numbered ? i + 1 : undefined}
-              composite={composites.get(face)}
+              hidden={hidden.has(face)}
               onMoveUp={before && (() => swap(before, face, fontCss))}
               onMoveDown={after && (() => swap(face, after, fontCss))}
             />
@@ -332,42 +326,14 @@ function FamilyCard({
   );
 }
 
-interface CompositePlace {
-  coverage: CompositeFaceCoverage;
-  /** The faces that take characters from it, as `takenBy`, by number. */
-  takenBy: { number: number; label: string }[];
-}
-
-/** A copy has only the characters its provider does of those it was cut to. */
-const offeredBy = (face: Face) =>
-  face.source.kind === 'provider-copy'
-    ? faceCodePoints(face.descriptors)
-    : ALL_CODE_POINTS;
-
-function compositesOf(font: ProjectFont<FontProviderId>) {
-  const places = new Map<Face, CompositePlace>();
-  for (const group of groupCompositeFaces(font.faces)) {
-    if (group.faces.length < 2) {
-      continue;
-    }
-    const coverage = compositeCoverage(group.faces.map((it) => it.descriptors));
-    group.faces.forEach((face, i) => {
-      places.set(face, {
-        coverage: coverage[i],
-        takenBy: coverage[i].takenBy.map(({ index, ranges }) => {
-          const taker = group.faces[index];
-          return {
-            number: font.faces.indexOf(taker) + 1,
-            label: rangesLabel(
-              ranges,
-              intersectRanges(offeredBy(face), offeredBy(taker)),
-            ),
-          };
-        }),
-      });
-    });
-  }
-  return places;
+/** The faces never used, as later faces of their composite take every character. */
+function hiddenFacesOf(font: ProjectFont<FontProviderId>): Set<Face> {
+  return new Set(
+    groupCompositeFaces(font.faces).flatMap(({ faces }) => {
+      const coverage = compositeCoverage(faces.map((it) => it.descriptors));
+      return faces.filter((_, i) => coverage[i].effective.length === 0);
+    }),
+  );
 }
 
 function RangeLabel({ value }: { value: string }) {
@@ -390,32 +356,12 @@ function RangeLabel({ value }: { value: string }) {
   );
 }
 
-function CompositeNotes({ place }: { place: CompositePlace }) {
-  const { coverage, takenBy } = place;
-  if (coverage.effective.length === 0) {
-    return (
-      <p className="text-xs text-amber-700 dark:text-amber-400">
-        {m.fonts_overlap_hidden()}
-      </p>
-    );
-  }
-  return takenBy.map(({ number, label }) => (
-    <p
-      key={number}
-      className="truncate text-xs text-muted-foreground"
-      title={label}
-    >
-      {m.fonts_overlap_taken({ number, ranges: label })}
-    </p>
-  ));
-}
-
 function FaceRow({
   face,
   fontCss,
   styles,
   number,
-  composite,
+  hidden,
   onMoveUp,
   onMoveDown,
 }: {
@@ -423,7 +369,7 @@ function FaceRow({
   fontCss: string;
   styles: FontStyles;
   number?: number;
-  composite?: CompositePlace;
+  hidden: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
 }) {
@@ -483,7 +429,11 @@ function FaceRow({
           {problem}
         </p>
       ))}
-      {composite && <CompositeNotes place={composite} />}
+      {hidden && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          {m.fonts_overlap_hidden()}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {number !== undefined && (
           <span className="rounded bg-muted px-1.5 font-medium tabular-nums">

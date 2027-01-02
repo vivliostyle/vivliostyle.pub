@@ -2,7 +2,6 @@ import { selectionKeyOf } from './face-descriptors';
 import { type CodePointRanges, hasCodePoint } from './file/cmap';
 import {
   ALL_CODE_POINTS,
-  intersectRanges,
   parseUnicodeRange,
   subtractRanges,
   unionRanges,
@@ -42,8 +41,6 @@ export interface CompositeFaceCoverage {
   codePoints: CodePointRanges;
   /** What the face is used for: its code points that no later face of the group takes. */
   effective: CodePointRanges;
-  /** The code points that later faces take from it, by their index in the group. */
-  takenBy: { index: number; ranges: CodePointRanges }[];
 }
 
 /**
@@ -63,13 +60,6 @@ export function compositeCoverage(
   return codePoints.map((ranges, i) => ({
     codePoints: ranges,
     effective: effective[i],
-    takenBy: effective
-      .slice(i + 1)
-      .map((other, j) => ({
-        index: i + 1 + j,
-        ranges: intersectRanges(ranges, other),
-      }))
-      .filter((it) => it.ranges.length > 0),
   }));
 }
 

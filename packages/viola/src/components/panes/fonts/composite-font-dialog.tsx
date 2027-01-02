@@ -361,11 +361,6 @@ function CompositeFontForm({
             </Select>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          {font
-            ? m.fonts_composite_parts_note_add()
-            : m.fonts_composite_parts_note()}
-        </p>
         {sources === undefined ? (
           <Skeleton className="h-32 w-full" />
         ) : sources.length === 0 ? (

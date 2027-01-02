@@ -54,23 +54,11 @@ describe('compositeCoverage', () => {
       [0, 0x1f],
       [0x7f, 0x10ffff],
     ]);
-    expect(base.takenBy).toEqual([
-      {
-        index: 1,
-        ranges: [
-          [0x20, 0x2f],
-          [0x3a, 0x7e],
-        ],
-      },
-      { index: 2, ranges: [[0x30, 0x39]] },
-    ]);
     expect(latin.effective).toEqual([
       [0x20, 0x2f],
       [0x3a, 0x7e],
     ]);
-    expect(latin.takenBy).toEqual([{ index: 2, ranges: [[0x30, 0x39]] }]);
     expect(digits.effective).toEqual([[0x30, 0x39]]);
-    expect(digits.takenBy).toEqual([]);
   });
 
   it('tells a face that a later one hides in full', () => {
