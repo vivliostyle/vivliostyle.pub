@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import type { CodePointRanges } from './file/cmap';
 import {
   assignCompositeFaces,
-  compositeCoverage,
   faceCodePoints,
   groupCompositeFaces,
+  overriddenFaces,
 } from './font-composition';
 import { ALL_CODE_POINTS } from './unicode-range';
 
@@ -43,40 +44,54 @@ describe('groupCompositeFaces', () => {
   });
 });
 
-describe('compositeCoverage', () => {
-  it('gives the overlap to the face defined later', () => {
-    const [base, latin, digits] = compositeCoverage([
-      {},
-      { 'unicode-range': 'U+20-7E' },
-      { 'unicode-range': 'U+30-39' },
-    ]);
-    expect(base.effective).toEqual([
-      [0, 0x1f],
-      [0x7f, 0x10ffff],
-    ]);
-    expect(latin.effective).toEqual([
-      [0x20, 0x2f],
-      [0x3a, 0x7e],
-    ]);
-    expect(digits.effective).toEqual([[0x30, 0x39]]);
+describe('overriddenFaces', () => {
+  const digits: CodePointRanges = [[0x30, 0x39]];
+  const ascii: CodePointRanges = [[0x20, 0x7e]];
+
+  it('tells a face whose every character a later one has', () => {
+    expect(
+      overriddenFaces([
+        { codePoints: digits },
+        { codePoints: ALL_CODE_POINTS, glyphs: ascii },
+      ]),
+    ).toEqual([true, false]);
+    expect(
+      overriddenFaces([
+        { codePoints: ALL_CODE_POINTS, glyphs: digits },
+        { codePoints: ascii, glyphs: ascii },
+      ]),
+    ).toEqual([true, false]);
   });
 
-  it('tells a face that a later one hides in full', () => {
-    const [hidden] = compositeCoverage([
-      { 'unicode-range': 'U+30-39' },
-      { 'unicode-range': 'U+0-7F' },
-    ]);
-    expect(hidden.effective).toEqual([]);
+  it('keeps a face with characters the later ones lack', () => {
+    expect(
+      overriddenFaces([
+        { codePoints: ALL_CODE_POINTS, glyphs: [[0x3041, 0x3096]] },
+        { codePoints: ALL_CODE_POINTS, glyphs: ascii },
+      ]),
+    ).toEqual([false, false]);
+  });
+
+  it('claims nothing for a later face whose characters are not known', () => {
+    expect(
+      overriddenFaces([
+        { codePoints: digits, glyphs: digits },
+        { codePoints: ALL_CODE_POINTS },
+      ]),
+    ).toEqual([false, false]);
   });
 });
 
 describe('assignCompositeFaces', () => {
   it('splits text into runs by the face that shows them', () => {
-    const faces = compositeCoverage([
+    const descriptors: Record<string, string>[] = [
       {},
       { 'unicode-range': 'U+3041-30FF' },
       { 'unicode-range': 'U+30-39' },
-    ]);
+    ];
+    const faces = descriptors.map((it) => ({
+      codePoints: faceCodePoints(it),
+    }));
     expect(assignCompositeFaces(faces, '吾輩は猫2匹')).toEqual([
       { text: '吾輩', face: 0 },
       { text: 'は', face: 1 },

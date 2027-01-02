@@ -4,11 +4,9 @@ import { Input } from '@v/ui/input';
 import { Label } from '@v/ui/label';
 import { cn } from '@v/ui/lib/utils';
 import { m } from '../../../generated/paraglide/messages';
-import type { CodePointRanges } from '../../../libs/fonts/file/cmap';
-import { FontFileError } from '../../../libs/fonts/file/sfnt';
 import {
   assignCompositeFaces,
-  compositeCoverage,
+  faceCodePoints,
   groupCompositeFaces,
 } from '../../../libs/fonts/font-composition';
 import { serializeFontFamily } from '../../../libs/fonts/font-css';
@@ -18,9 +16,9 @@ import type {
 } from '../../../libs/fonts/project-fonts';
 import { COMPOSITE_SAMPLE } from '../../../libs/fonts/samples';
 import type { FontProviderId } from '../../../stores/font-providers';
-import { useFontFiles } from './add-font-files';
 import { faceLabel, sourceName } from './labels';
 import { faceColor } from './range-labels';
+import type { FaceGlyphs } from './use-face-glyphs';
 
 type Face = ProjectFontFace<FontProviderId>;
 
@@ -33,23 +31,13 @@ const firstToken = (value: string | undefined) => value?.trim().split(/\s+/)[0];
  */
 export function CompositeSample({
   font,
+  glyphsOf,
 }: {
   font: ProjectFont<FontProviderId>;
+  glyphsOf: FaceGlyphs;
 }) {
   const id = useId();
   const [text, setText] = useState(COMPOSITE_SAMPLE);
-  const files = useFontFiles();
-  // A face lacking a glyph passes the character to the faces before it
-  const glyphsOf = (face: Face): CodePointRanges | undefined => {
-    if (face.source.kind !== 'asset') {
-      return;
-    }
-    const { path } = face.source;
-    const metadata = files.find((it) => it.path === path)?.loaded?.metadata;
-    return metadata && !(metadata instanceof FontFileError)
-      ? metadata.codePoints
-      : undefined;
-  };
   const groups = groupCompositeFaces(font.faces).filter(
     (group) => group.faces.length > 1,
   );
@@ -90,14 +78,15 @@ function CompositeGroup({
   font: ProjectFont<FontProviderId>;
   faces: readonly Face[];
   text: string;
-  glyphsOf: (face: Face) => CodePointRanges | undefined;
+  glyphsOf: FaceGlyphs;
   labelled: boolean;
 }) {
   const numbers = faces.map((face) => font.faces.indexOf(face) + 1);
   const runs = assignCompositeFaces(
-    compositeCoverage(faces.map((it) => it.descriptors)).map(
-      ({ codePoints }, i) => ({ codePoints, glyphs: glyphsOf(faces[i]) }),
-    ),
+    faces.map((face) => ({
+      codePoints: faceCodePoints(face.descriptors),
+      glyphs: glyphsOf(face),
+    })),
     text,
   );
   const { descriptors } = faces[0];

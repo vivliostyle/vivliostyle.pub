@@ -6,8 +6,9 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@v/ui/icon';
 import { Skeleton } from '@v/ui/skeleton';
 import { m } from '../../../generated/paraglide/messages';
 import {
-  compositeCoverage,
+  faceCodePoints,
   groupCompositeFaces,
+  overriddenFaces,
 } from '../../../libs/fonts/font-composition';
 import {
   FontCssEditError,
@@ -48,6 +49,7 @@ import { fontShorthandOf, useFaceLoadState } from './face-load';
 import { InstalledFontList } from './installed-font-list';
 import { faceLabel, hostOf, sourceName } from './labels';
 import { presetsLabel, rangesLabel } from './range-labels';
+import { type FaceGlyphs, useFaceGlyphs } from './use-face-glyphs';
 import { useProjectFonts } from './use-project-fonts';
 
 type Face = ProjectFontFace<FontProviderId>;
@@ -155,6 +157,7 @@ export function FontList() {
   const fontCss =
     stylesheets.find((it) => it.path === FONT_STYLESHEET_PATH)?.css ?? '';
   const [composing, setComposing] = useState(false);
+  const glyphsOf = useFaceGlyphs();
 
   return (
     // The grids here have one column that may shrink (`grid-cols-1`): an
@@ -193,6 +196,7 @@ export function FontList() {
               font={font}
               fontCss={fontCss}
               styles={styles}
+              glyphsOf={glyphsOf}
             />
           ))}
         </ul>
@@ -248,17 +252,19 @@ function FamilyCard({
   font,
   fontCss,
   styles,
+  glyphsOf,
 }: {
   font: ProjectFont<FontProviderId>;
   fontCss: string;
   styles: FontStyles;
+  glyphsOf: FaceGlyphs;
 }) {
   // A single face is deleted from its own row, which says what goes
   const removable =
     font.faces.length > 1 && font.faces.every(isInFontStylesheet);
   const keys = faceKeys(font.faces);
   const numbered = font.faces.length > 1;
-  const hidden = hiddenFacesOf(font);
+  const hidden = hiddenFacesOf(font, glyphsOf);
   // Reordered within the font stylesheet only, where the order is the source's
   const movable = font.faces.filter(isMovableHere);
   // A composite is made of the project's files and copies, which other sources would mix with
@@ -325,17 +331,25 @@ function FamilyCard({
           );
         })}
       </ul>
-      <CompositeSample font={font} />
+      <CompositeSample font={font} glyphsOf={glyphsOf} />
     </li>
   );
 }
 
-/** The faces never used, as later faces of their composite take every character. */
-function hiddenFacesOf(font: ProjectFont<FontProviderId>): Set<Face> {
+/** The faces never used, as later faces of their composite have all they would show. */
+function hiddenFacesOf(
+  font: ProjectFont<FontProviderId>,
+  glyphsOf: FaceGlyphs,
+): Set<Face> {
   return new Set(
     groupCompositeFaces(font.faces).flatMap(({ faces }) => {
-      const coverage = compositeCoverage(faces.map((it) => it.descriptors));
-      return faces.filter((_, i) => coverage[i].effective.length === 0);
+      const overridden = overriddenFaces(
+        faces.map((face) => ({
+          codePoints: faceCodePoints(face.descriptors),
+          glyphs: glyphsOf(face),
+        })),
+      );
+      return faces.filter((_, i) => overridden[i]);
     }),
   );
 }

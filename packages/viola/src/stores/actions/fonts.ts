@@ -138,6 +138,7 @@ export type CompositeFontPart =
 export async function addCompositeFontParts(
   parts: readonly CompositeFontPart[],
 ) {
+  const project = $project.valueOrThrow();
   const inputs = await Promise.all(
     parts.map(async (part) => {
       if (part.kind === 'face') {
@@ -165,6 +166,8 @@ export async function addCompositeFontParts(
       };
     }),
   );
+  // Another project may have been opened during the fetch
+  invariant($project.value() === project, 'The project is no longer open');
   await editFontStylesheet((css) =>
     inputs.reduce(
       (out, input) =>

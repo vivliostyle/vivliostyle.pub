@@ -26,6 +26,14 @@ describe('parseUnicodeRange', () => {
     expect(parseUnicodeRange('U+30-39, U+0-2F, U+35-40')).toEqual([[0, 0x40]]);
   });
 
+  it('reads past comments', () => {
+    expect(parseUnicodeRange('U+41 /* A, B */, /* C */ U+43')).toEqual([
+      [0x41, 0x41],
+      [0x43, 0x43],
+    ]);
+    expect(parseUnicodeRange('U+4/* */1')).toBeUndefined();
+  });
+
   it('clamps a range past the last code point', () => {
     expect(parseUnicodeRange('U+10FF00-FFFFFF')).toEqual([
       [0x10ff00, 0x10ffff],

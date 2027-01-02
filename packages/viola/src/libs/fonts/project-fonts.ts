@@ -1,6 +1,7 @@
 import { resolveStylesheetUrl } from '../user-stylesheets/url';
 import type { Css2AxisValue, Css2Request } from './css2';
 import { describeCss2Face } from './css2';
+import { selectionKeyOf } from './face-descriptors';
 import {
   type FontCssCopy,
   FontCssEditError,
@@ -131,7 +132,8 @@ function descriptorsOf(
 
 /**
  * A copy of a provider's family reads as one face, which covers what its
- * rules cover together.
+ * rules cover together, unless an edit by hand made the browser select its
+ * rules apart.
  */
 function readCopy<ProviderId extends string>(
   copy: FontCssCopy,
@@ -148,6 +150,12 @@ function readCopy<ProviderId extends string>(
   const rules = copy.faces.map((index) => faces[index]);
   const family = rules[0]?.family;
   if (!match || !selection || !copiedFamily || !family) {
+    return;
+  }
+  const keys = new Set(
+    rules.map((rule) => selectionKeyOf(descriptorsOf(rule.descriptors))),
+  );
+  if (keys.size > 1) {
     return;
   }
   const { 'unicode-range': _, ...descriptors } = descriptorsOf(
