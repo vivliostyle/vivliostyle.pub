@@ -107,6 +107,10 @@ describe('subsetOfLanguage', () => {
     expect(subsetOfLanguage('')).toBeUndefined();
     expect(subsetOfLanguage('not a tag')).toBeUndefined();
   });
+
+  it('tells no subset for a language of no known script', () => {
+    expect(subsetOfLanguage('mul')).toBeUndefined();
+  });
 });
 
 describe('catalogLanguageOptions', () => {

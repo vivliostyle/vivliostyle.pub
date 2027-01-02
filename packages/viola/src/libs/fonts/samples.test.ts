@@ -65,6 +65,12 @@ describe('pickFontSamples', () => {
     expect(texts(undefined, 'not a tag')).toHaveLength(1);
   });
 
+  it('shows only Latin in a book of no known script', () => {
+    expect(pickFontSamples(undefined, 'mul').map((it) => it.lang)).toEqual([
+      'en',
+    ]);
+  });
+
   it('shows the name of a language whose script has no sample', () => {
     expect(pickFontSamples(undefined, 'ka')[0]).toEqual({
       text: 'ქართული',
