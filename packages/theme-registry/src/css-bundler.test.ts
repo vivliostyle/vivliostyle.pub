@@ -7,11 +7,12 @@ import {
   locateThemeFileFromImportPath,
   resolvePackageExports,
 } from './css-bundler';
-import { fetchPackageContent } from './index';
+import { fetchPackageContent, fetchPackageDirectory } from './index';
 import {
   contentCache,
   directorySourceMap,
   fileMap,
+  metadataCache,
   mountPackageContent,
   type RegistryUrl,
 } from './store';
@@ -290,6 +291,7 @@ beforeEach(() => {
   contentCache.clear();
   directorySourceMap.clear();
   fileMap.clear();
+  metadataCache.clear();
 });
 
 describe('bundleCss', () => {
@@ -454,5 +456,54 @@ describe('fetchPackageContent', () => {
     await fetchPackageContent(treeOf(v2, v2Source));
     expect(fileMap.has('node_modules/pkg/theme.css')).toBe(true);
     expect(fileMap.has('node_modules/pkg/removed.css')).toBe(false);
+  });
+});
+
+describe('fetchPackageDirectory', () => {
+  const publish = (version: string, files: Record<string, string>) => {
+    const tarball = `https://registry.npmjs.org/my-theme/-/${version}.tgz`;
+    contentCache.set(
+      tarball as RegistryUrl,
+      Object.entries(files).map(
+        ([name, content]) =>
+          ({ name, fileData: encoder.encode(content) }) as TarLocalFile,
+      ),
+    );
+    return pkg({
+      name: 'my-theme',
+      version,
+      dist: { tarball } as PackageJson['dist'],
+    });
+  };
+  beforeEach(() => {
+    metadataCache.set('my-theme', {
+      versions: {
+        '1.0.0': publish('1.0.0', {
+          'theme.css': '',
+          'templates/a/config.json': 'old',
+          'templates/a/img/x.svg': 'x',
+          'templates/ab/config.json': 'ab',
+        }),
+        '2.0.0': publish('2.0.0', { 'templates/a/config.json': 'new' }),
+      },
+      'dist-tags': { latest: '2.0.0' },
+    });
+  });
+  const load = (directory: string, version = '1.0.0') =>
+    fetchPackageDirectory({ packageName: 'my-theme', version, directory });
+
+  it('takes the directory from the exact version without mounting it', async () => {
+    const files = await load('./templates/a');
+    expect(Object.keys(files)).toEqual(['config.json', 'img/x.svg']);
+    expect(new TextDecoder().decode(files['config.json'])).toBe('old');
+    expect(fileMap.size).toBe(0);
+  });
+
+  it('rejects versions and directories that do not exist', async () => {
+    await expect(load('./templates/a', '3.0.0')).rejects.toThrow(
+      'Cannot find package my-theme@3.0.0',
+    );
+    await expect(load('./templates/b')).rejects.toThrow('has no files in');
+    await expect(load('../other')).rejects.toThrow('escapes the package');
   });
 });

@@ -2,16 +2,17 @@ import {
   DEFAULT_PROJECT_AUTHOR,
   DEFAULT_PROJECT_TITLE,
 } from '@vivliostyle/cli/constants';
-import type { BuildTask } from '@vivliostyle/cli/schema';
-import { deepClone } from 'valtio/utils';
 
 import { generateProjectId } from '../../libs/generate-id';
 import { $draftProject, $projects, $sandboxes, $session } from '../accessors';
-import { type OfficialTemplateId, officialTemplates } from '../catalog';
 import { Project, type ProjectEntry, type ProjectId } from '../proxies/project';
 import { Sandbox } from '../proxies/sandbox';
 import { discoverProjects } from './discover-projects';
 import { deleteLocalProject } from './local-project';
+import {
+  type ThemeTemplate,
+  withTemplateSource,
+} from './resolve-template-source';
 
 export interface SetupProjectFromDraftResult {
   projectId: ProjectId;
@@ -19,12 +20,12 @@ export interface SetupProjectFromDraftResult {
 }
 
 export async function setupProjectFromDraft({
-  templateValue,
+  template,
 }: {
-  templateValue: string;
+  /** The id of an official template, or a template a theme package provides. */
+  template: string | ThemeTemplate;
 }): Promise<SetupProjectFromDraftResult> {
   const $$draftProject = $draftProject.valueOrThrow();
-  const template = officialTemplates[templateValue as OfficialTemplateId];
 
   $projects.currentProjectId = null;
 
@@ -82,23 +83,29 @@ export async function setupProjectFromDraft({
   try {
     const cli = await sandbox.cli.createRemotePromise();
     const themePackageName =
-      (await $$draftProject.theme.installPromise)?.packageName ??
-      '@vivliostyle/theme-base';
+      typeof template === 'string'
+        ? ((await $$draftProject.theme.installPromise)?.packageName ??
+          '@vivliostyle/theme-base')
+        : template.packageName;
 
     // Empty values would send `vivliostyle create` into its interactive
     // prompts, which never resolve inside the worker.
-    await cli.setupTemplate({
+    const bibliography = {
       title: $$draftProject.bibliography.title || DEFAULT_PROJECT_TITLE,
       author: $$draftProject.bibliography.author || DEFAULT_PROJECT_AUTHOR,
       language: $$draftProject.bibliography.language || 'en',
-      template: template.source,
-      theme: themePackageName,
-    });
+    };
+    // The initial files would otherwise land among those of the template.
+    await sandbox.synced();
+    await withTemplateSource({ template, cli }, (source) =>
+      cli.setupTemplate({
+        ...bibliography,
+        template: source,
+        theme: themePackageName,
+      }),
+    );
     await sandbox.saveMemoryToFileSystem();
-    await sandbox.initializeProjectFiles({
-      themePackageName,
-      entry: deepClone(sandbox.vivliostyleConfig.entry) as BuildTask['entry'],
-    });
+    sandbox.completeTemplateFiles(bibliography);
     // The entry is listed before setup ends, so the user can delete it meanwhile.
     if ($sandboxes.value[projectId] !== sandbox) {
       throw new Error(`Project deleted during setup: ${projectId}`);
@@ -107,10 +114,8 @@ export async function setupProjectFromDraft({
       projectId,
       sandboxPromise: Promise.resolve(sandbox),
     });
-    await Promise.all([
-      project.setupPromise,
-      project.theme.install(themePackageName),
-    ]);
+    await project.setupPromise;
+    await project.theme.installPromise;
     if ($projects.value[projectId] !== project) {
       throw new Error(`Project deleted during setup: ${projectId}`);
     }

@@ -10,8 +10,11 @@ import {
 } from '../../libs/editor';
 import { generateId } from '../../libs/generate-id';
 import { SandboxFile } from '../../libs/sandbox/file';
-import { toConfigThemeEntries } from '../../libs/user-stylesheets/config';
-import { officialThemes } from '../catalog';
+import {
+  findThemePackage,
+  replaceEntryThemePackage,
+  updateThemeEntries,
+} from '../../libs/user-stylesheets/config';
 import { account } from './account';
 import { Content, type ContentId } from './content';
 import { Sandbox } from './sandbox';
@@ -125,9 +128,10 @@ export class Project {
     const sandbox = await this.sandboxPromise;
     this.sandbox = sandbox;
     await this.restoreProjectFromFileSystem();
-    this.bibliography.title = sandbox.vivliostyleConfig.title || '';
-    this.bibliography.author = sandbox.vivliostyleConfig.author || '';
-    this.bibliography.language =
+    // The new project form takes input before the draft is set up.
+    this.bibliography.title ||= sandbox.vivliostyleConfig.title || '';
+    this.bibliography.author ||= sandbox.vivliostyleConfig.author || '';
+    this.bibliography.language ??=
       sandbox.vivliostyleConfig.language ?? detectBrowserLanguage();
     this.toc.enabled = Boolean(sandbox.vivliostyleConfig.toc);
     if (typeof sandbox.vivliostyleConfig.toc === 'object') {
@@ -188,11 +192,9 @@ export class Project {
     }
     this.content.readingOrder = readingOrder;
     await this.theme.loadStylesheets(sandbox);
-    if (
-      Array.isArray(sandbox.vivliostyleConfig.theme) &&
-      sandbox.vivliostyleConfig.theme[0] in officialThemes
-    ) {
-      this.theme.install(sandbox.vivliostyleConfig.theme[0]);
+    const themePackage = findThemePackage(sandbox.vivliostyleConfig.theme);
+    if (themePackage && !this.theme.installPromise) {
+      this.theme.install(themePackage.specifier);
     }
   }
 
@@ -320,7 +322,8 @@ export class Project {
     if (!installedTheme?.packageName || this.theme.stylesheets.length === 0) {
       return;
     }
-    const entries = toConfigThemeEntries(
+    const entries = updateThemeEntries(
+      sandbox.vivliostyleConfig.theme,
       installedTheme.packageName,
       this.theme.stylesheets.map((it) => it.path),
     );
@@ -332,7 +335,19 @@ export class Project {
       return;
     }
     sandbox.updateVivliostyleConfig((config) => {
-      config.theme = entries;
+      const previous = findThemePackage(config.theme)?.packageName;
+      if (previous && previous !== installedTheme.packageName) {
+        config.entry = replaceEntryThemePackage(
+          config.entry,
+          previous,
+          installedTheme.packageName,
+        );
+      }
+      config.theme = updateThemeEntries(
+        config.theme,
+        installedTheme.packageName,
+        this.theme.stylesheets.map((it) => it.path),
+      );
     });
   }
 }
