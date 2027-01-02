@@ -377,7 +377,8 @@ function CompositeFontForm({
             {parts.map((part, i) => (
               <PartFields
                 key={part.key}
-                number={i + 1}
+                // Added after the faces of the family, which the list numbers
+                number={(font?.faces.length ?? 0) + i + 1}
                 part={part}
                 sources={sources}
                 removable={parts.length > 1}
